@@ -45,14 +45,44 @@ function repeatable(seed) {
 }
 if (typeof module !== 'undefined') module.exports = { signatureFor, repeatable }
 
-if (typeof document !== 'undefined') initCardEvents()
-let cardRequest, clickVoice
+let cardRequest
 const cardAudio = typeof Audio === 'undefined' ? null : new Audio()
-if (cardAudio) cardAudio.preload = 'none'
+function canPlayTheme() {
+  const { offline, noHoverMusic, mute } = data.prefs
+  return (
+    !offline &&
+    !noHoverMusic &&
+    !mute &&
+    !active() &&
+    !document.hidden &&
+    audio.paused &&
+    previewAudio.paused
+  )
+}
+function carryingTheme() {
+  return (
+    page === 'game' &&
+    cardRequest?.entered &&
+    gameId === cardRequest.id &&
+    canPlayTheme()
+  )
+}
+function showTheme() {
+  if (!carryingTheme() || cardAudio.paused || $('#themeStop')) return
+  const stop = document.createElement('button')
+  stop.id = 'themeStop'
+  stop.title = 'Detener muestra · ' + cardRequest.title
+  stop.setAttribute('aria-label', stop.title)
+  stop.innerHTML = '<span class="meter" aria-hidden="true"></span><span></span>'
+  stop.lastChild.textContent = cardRequest.title
+  stop.onclick = stopCardMusic
+  $('#bar .actions').prepend(stop)
+}
 function stopCardMusic() {
   clearTimeout(cardRequest?.timer)
-  if (cardRequest?.item) cardRequest.item.classList.remove('cardPlaying')
+  cardRequest?.item?.classList.remove('cardPlaying')
   cardRequest = null
+  document.getElementById('themeStop')?.remove()
   if (cardAudio.hasAttribute('src')) {
     cardAudio.pause()
     cardAudio.removeAttribute('src')
@@ -61,52 +91,42 @@ function stopCardMusic() {
 }
 function hoverSong(item) {
   stopCardMusic()
-  if (
-    page !== 'home' ||
-    !item ||
-    data.prefs.offline ||
-    data.prefs.noHoverMusic ||
-    data.prefs.mute ||
-    active() ||
-    $('dialog').open
-  )
-    return
+  if (page !== 'home' || !canPlayTheme() || $('dialog').open) return
   const g = game(item.dataset.id)
   if (!g) return
-  const state = { item }
+  const state = { item, id: g.id, entered: false }
   cardRequest = state
   const valid = () =>
     state === cardRequest &&
-    item.isConnected &&
-    page === 'home' &&
     !$('dialog').open &&
-    !document.hidden &&
-    audio.paused &&
-    previewAudio.paused &&
-    !active()
+    (state.entered
+      ? carryingTheme()
+      : page === 'home' && state.item.isConnected && canPlayTheme())
   state.timer = setTimeout(async () => {
-    if (!valid()) return
     try {
+      if (!valid()) return
       const favorite = data.favorites.find(
         (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
       )
       const track =
         favorite?.datos || (await call('cardTheme', { query: g.titulo }))
       if (!track || !valid()) return
+      state.title = track.title || g.titulo
       cardAudio.volume = 0.32
       cardAudio.src = 'album://sample/' + track.id
       await cardAudio.play()
-      if (valid()) item.classList.add('cardPlaying')
+      if (state !== cardRequest) return
+      state.item?.classList.add('cardPlaying')
+      showTheme()
     } catch {
       if (state === cardRequest) stopCardMusic()
     }
   }, 390)
 }
 function initCardEvents() {
-  window.addEventListener(
-    'DOMContentLoaded',
-    () => (cardAudio.onended = stopCardMusic),
-  )
+  cardAudio.preload = 'none'
+  cardAudio.onended = stopCardMusic
+  previewAudio.addEventListener('play', stopCardMusic)
   document.addEventListener('pointerover', (e) => {
     const item = e.target.closest('.tile[data-home]')
     if (item && !item.contains(e.relatedTarget) && e.pointerType !== 'touch')
@@ -116,9 +136,6 @@ function initCardEvents() {
     const item = cardRequest?.item
     if (item && item.contains(e.target) && !item.contains(e.relatedTarget))
       stopCardMusic()
-  })
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopCardMusic()
   })
   window.addEventListener('blur', stopCardMusic)
   document.addEventListener(
@@ -131,34 +148,22 @@ function initCardEvents() {
   document.addEventListener(
     'click',
     (e) => {
-      const item = e.target.closest('.tile[data-home]')
-      stopCardMusic()
-      if (clickVoice) {
-        const previous = clickVoice
-        clickVoice = null
-        previous.pause()
+      if (page !== 'home') return
+      const item = e.target.closest('.tile[data-home][data-act=open]')
+      if (!item) return stopCardMusic()
+      if (cardRequest?.item !== item) hoverSong(item)
+      // Transfer ownership before draw removes the card, including a pending lookup.
+      if (cardRequest) {
+        cardRequest.entered = true
+        cardRequest.item = null
       }
-      if (
-        !item ||
-        page !== 'home' ||
-        active() ||
-        data.prefs.mute ||
-        !previewAudio.paused ||
-        !audio.paused
-      )
-        return
-      const g = game(item.dataset.id)
-      const profile = signatureFor(g, classify(g))
-
-      if (profile.motif === 'silk' && !data.prefs.offline) {
-        const clip = (clickVoice = new Audio('album://click/silk'))
-        clip.volume = 0.42
-        clip.play().catch(() => {
-          if (clip === clickVoice && !data.prefs.mute)
-            accentSound(profile, false)
-        })
-      } else accentSound(profile, false)
+      if (!data.prefs.mute && !active()) {
+        const g = game(item.dataset.id)
+        const profile = signatureFor(g, classify(g))
+        if (profile.motif !== 'silk') accentSound(profile, false)
+      }
     },
     true,
   )
 }
+if (typeof document !== 'undefined') initCardEvents()

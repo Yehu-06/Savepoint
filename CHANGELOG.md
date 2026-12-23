@@ -27,3 +27,9 @@ Referencia original del museo Eclipse, las firmas visuales y la música en tarje
 - Acceso desde la barra superior y Ajustes. Se elimina el formulario de Steam por juego.
 - Importación y actualización automáticas de la biblioteca y los logros personales. Búsqueda, horas y estado de sincronización en el menú de cuenta.
 - Sesión recordable en Windows con almacenamiento cifrado local y cierre que elimina la credencial. Se conservan los datos de la biblioteca.
+
+## 0.11.2 · Música y navegación
+
+- Las muestras de Inicio continúan en la ficha. Las barras junto al título dejan libre la ilustración y el botón de la cabecera permite detener la reproducción.
+- Se elimina la voz de Silksong y la solicitud externa que la descargaba.
+- El inicio traza el emblema y sus órbitas antes de dar paso a la biblioteca. Nuevo indicador lateral, entrada escalonada de la ficha y pestañas con el color del juego.

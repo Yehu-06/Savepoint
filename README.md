@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.11.1
+# Savepoint · Vista previa 0.11.2
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\cuenta-steam\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\cuenta-steam\Savepoint-0.11.1-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\armonia\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\armonia\Savepoint-0.11.2-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Primera aventura
 
@@ -26,9 +26,9 @@ Abre **Trofeos** para ver la sala global. En **Mis vitrinas**, elige un juego o 
 - En Minecraft Java, pulsa **Vincular avances Java** y elige el JSON de tu jugador en saves / mundo / advancements. El archivo se lee al vincular y se vigila durante una sesión registrada. Usa la misma partida y mundo. Un archivo de otra persona o mundo produciría atribuciones incorrectas.
 - **Avisos** permite elegir esquina, duración, escala, volumen y captura opcional. Para esta última activa también las capturas en la ficha. Las revelaciones completas esperan si hay una partida activa. Puedes repetirlas y guardar una postal del podio.
 
-En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 390 ms para escuchar una muestra de Deezer. Al salir, hacer clic o cambiar de ventana se detiene. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
+En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 390 ms para escuchar una muestra de Deezer. Al abrir la ficha desde la tarjeta continúa la misma muestra, incluso al cambiar de pestaña. Pulsa las barras de la cabecera para detenerla. También se detiene al retirar el puntero sin entrar, salir de la ficha o cambiar de ventana. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
 
-Al hacer clic en una tarjeta se reproduce un sonido breve. Silksong solicita en línea el [clip de voz de Myinstants](https://www.myinstants.com/en/instant/hornet-shhaa-hollow-knight-62955/). La aplicación no distribuye la grabación. Sin red se usa un sonido sintetizado.
+Las barras junto al título indican que está sonando una muestra. Silksong abre sin voz de clic. Otros juegos mantienen un efecto breve sintetizado.
 
 El GLB original se conserva en las revelaciones. El podio utiliza cinco diseños SVG universales. **Personalizar** permite indicar una frase, un personaje, recuerdos y destacados. El modo ligero omite el espectáculo 3D.
 

@@ -1,4 +1,4 @@
-// Motivos sintetizados para la interfaz y la ceremonia. La muestra musical solo vive en Inicio.
+// Motivos sintetizados para la interfaz y la ceremonia. La muestra musical se gestiona en signature.js.
 function accentSound({ motif, seed }, long) {
   if (
     data.prefs.mute ||

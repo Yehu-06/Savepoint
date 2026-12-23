@@ -155,13 +155,14 @@ async function refresh() {
   presentEarned()
 }
 function go(next) {
+  const prior = $('aside button.selected')?.getBoundingClientRect()
   page = next
   filter = query = ''
   onlyFav = false
   choice = null
   draw()
   window.scrollTo(0, 0)
-  revealMenu(next)
+  revealMenu(next, prior)
 }
 function visit(id, a) {
   if (data.steamOnline) call('prioritizeSteam', { id }).catch(() => {})
@@ -529,7 +530,7 @@ function settings() {
     steamAccountPanel() +
     heading('Experiencia') +
     `<article class="pad">${check('mute', 'Silenciar sonidos de interfaz', data.prefs.mute)}
-    ${check('noHoverMusic', 'Desactivar muestras al pasar el ratón en Inicio', data.prefs.noHoverMusic)}
+    ${check('noHoverMusic', 'Desactivar muestras automáticas de Inicio y las fichas', data.prefs.noHoverMusic)}
     ${check('skipIntro', 'Omitir animación de inicio', data.prefs.skipIntro)}
     ${btn('intro', 'Ver presentación', 'sparkles')}
     ${motionSettings()}
@@ -556,7 +557,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.11.1 · Steam</p>`
+    `<p>Savepoint · 0.11.2</p>`
   )
 }
 function tick() {
@@ -565,7 +566,7 @@ function tick() {
     $('#running').textContent = clock(Math.max(0, Date.now() - active().inicio))
 }
 function draw() {
-  stopCardMusic()
+  if (!carryingTheme()) stopCardMusic()
   endExhibit()
   if (data.prefs.quiet && page === 'awards') page = 'home'
   $('nav').innerHTML = Object.entries(pages)
@@ -624,6 +625,7 @@ function draw() {
       : '') +
     views[page]()
   chromeUI()
+  showTheme()
   if (page === 'awards' && roomId) startExhibit()
   planCapsule()
   if (page === 'music') {

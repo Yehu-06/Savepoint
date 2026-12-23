@@ -11,7 +11,7 @@
     #091727 38%,
     #050a14 80%
   );
-  animation: vanish 0.53s 2.82s ease-in both;
+  isolation: isolate;
 }
 #intro canvas {
   position: absolute;
@@ -37,7 +37,16 @@
   letter-spacing: -0.06em;
   line-height: 1.16;
   margin: 18px 0 8px;
-  animation: signature 1.08s 0.8s both;
+  animation: signature 0.96s 0.79s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  background: linear-gradient(
+    104deg,
+    #dff9f8 30%,
+    #fff 48%,
+    #8df5de 68%,
+    #efffff 86%
+  );
+  background-clip: text;
+  color: transparent;
 }
 .seal p {
   font-size: 12px;
@@ -60,14 +69,6 @@
 #intro button:focus-visible kbd {
   border-color: #76dfcf;
 }
-@keyframes vanish {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
 @keyframes formSeal {
   0% {
     opacity: 0;
@@ -85,12 +86,14 @@
 @keyframes signature {
   0% {
     opacity: 0;
-    filter: blur(15px);
-    letter-spacing: 0.08em;
+    transform: translateY(18px) scale(0.94);
+    clip-path: inset(0 50%);
+    letter-spacing: 0.015em;
   }
   100% {
     opacity: 1;
-    filter: none;
+    transform: none;
+    clip-path: inset(0);
     letter-spacing: -0.06em;
   }
 }
@@ -525,5 +528,53 @@ body[data-page='music'] .song [data-music='heart'].on img {
   #volumeSample,
   #deck > .icon {
     display: none;
+  }
+}
+
+/* El contorno se traza antes de encender el núcleo. */
+.seal .mark path:first-child,
+.seal .mark ellipse {
+  stroke-dasharray: 155;
+  animation: inkOrbit 1.1s 0.13s cubic-bezier(0.3, 0.72, 0.28, 1) backwards;
+}
+.seal .mark ellipse {
+  animation-delay: 0.46s;
+  stroke: #ffe4ad;
+}
+.seal .mark path:nth-child(2) {
+  transform-origin: center;
+  animation: kindle 0.86s 0.59s cubic-bezier(0.2, 0.9, 0.28, 1) both;
+}
+.seal p::before,
+.seal p::after {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 52px;
+  height: 1px;
+  margin: 0 15px;
+  background: linear-gradient(90deg, transparent, #ffdcacb3);
+}
+.seal p::after {
+  transform: rotate(180deg);
+}
+@keyframes inkOrbit {
+  from {
+    stroke-dashoffset: 155;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes kindle {
+  0% {
+    transform: scale(0) rotate(-65deg);
+  }
+  75% {
+    transform: scale(1.19);
+    fill: white;
+  }
+  100% {
+    transform: scale(1);
   }
 }

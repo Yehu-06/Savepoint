@@ -88,13 +88,13 @@ function tone(kind) {
     }
   } catch {}
 }
-function dismissIntro() {
+function dismissIntro(completed = false) {
   clearTimeout(introTimer)
   cancelAnimationFrame(introFrame)
   const root = document.getElementById('intro')
   if (root.hidden) return
   root.hidden = true
-  if (page === 'home') revealMenu('home')
+  if (page === 'home' && completed !== true) revealMenu('home')
   root.replaceChildren()
   document
     .querySelectorAll('body>main,body>aside,#deck')
@@ -108,6 +108,7 @@ function showIntro(replay = false) {
   if (!replay && (data.prefs.skipIntro || !animated())) return
   dismissIntro()
   const root = $('#intro')
+  root.style.opacity = '1'
   root.hidden = false
   root.innerHTML =
     '<canvas aria-hidden="true"></canvas><div class="seal">' +
@@ -141,6 +142,10 @@ function showIntro(replay = false) {
   const start = performance.now()
   function loop(time) {
     const t = Math.max(0, (time - start) / 1000)
+    if (t > 2.73) {
+      const fade = Math.min(1, (t - 2.73) / 0.61)
+      root.style.opacity = String(1 - fade * fade * (3 - 2 * fade))
+    }
     ctx.clearRect(0, 0, w, h)
     if (t < 1.6) {
       for (let n = 0; n < 7; n++) {
@@ -180,6 +185,24 @@ function showIntro(replay = false) {
       ctx.arc(x, y, 0.4 + particle.b * 1.2, 0, tau)
       ctx.fill()
     }
+    // Dos destellos recorren la órbita en sentidos opuestos.
+    for (const direction of [-1, 1]) {
+      const phase = direction * (gather * tau + t * 0.82)
+      for (let j = 0; j < 32; j++) {
+        const angle = phase - direction * j * 0.021
+        ctx.globalAlpha = (1 - j / 32) * gather * Math.max(0, 1 - release * 4)
+        ctx.fillStyle = direction > 0 ? '#fff1be' : '#cafffa'
+        ctx.beginPath()
+        ctx.arc(
+          Math.cos(angle) * unit * 0.16,
+          Math.sin(angle) * unit * 0.048,
+          j ? 1.1 : 3,
+          0,
+          tau,
+        )
+        ctx.fill()
+      }
+    }
     for (let i = 0; i < 4; i++) {
       ctx.globalAlpha = Math.min(1, t) * (0.42 - i * 0.085)
       ctx.strokeStyle = i === 0 ? '#ffe9b5' : '#88fce9'
@@ -197,6 +220,16 @@ function showIntro(replay = false) {
     }
     ctx.restore()
     const flare = Math.exp(-Math.pow((t - 1.43) * 5, 2))
+    if (flare > 0.01) {
+      const sweep = ctx.createLinearGradient(0, 0, w, 0)
+      sweep.addColorStop(0, 'transparent')
+      sweep.addColorStop(0.5, '#dcfff8')
+      sweep.addColorStop(1, 'transparent')
+      ctx.globalAlpha = flare * 0.68
+      ctx.fillStyle = sweep
+      ctx.fillRect(0, cy, w, 1.3)
+      ctx.globalAlpha = 1
+    }
     const light = ctx.createRadialGradient(
       cx,
       cy,
@@ -212,7 +245,7 @@ function showIntro(replay = false) {
     if (t < 3.36) introFrame = requestAnimationFrame(loop)
   }
   introFrame = requestAnimationFrame(loop)
-  introTimer = setTimeout(dismissIntro, 3370)
+  introTimer = setTimeout(() => dismissIntro(true), 3370)
 }
 document.addEventListener(
   'keydown',

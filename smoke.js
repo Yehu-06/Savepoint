@@ -10,6 +10,12 @@
     if (!test) throw Error(msg)
   }
   const snap = async (name) => {
+    if (['hover', 'listening', 'home', 'detail', 'library'].includes(name)) {
+      const entrances = $('#content')
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect.getComputedTiming().endTime <= 2000)
+      await Promise.allSettled(entrances.map((a) => a.finished))
+    }
     await Promise.all(
       Array.from(document.images)
         .filter((x) => x.getBoundingClientRect().top < innerHeight)
@@ -279,7 +285,7 @@
       )
     }
     showIntro(true)
-    await new Promise((resolve) => setTimeout(resolve, 1130))
+    await new Promise((resolve) => setTimeout(resolve, 820))
     await snap('intro')
     dismissIntro()
     const art = await call('details', { ref: 's1091500' })
@@ -376,10 +382,39 @@
     )
     hover(silkId)
     await until(() => cardAudio.currentTime > 0.25)
+    assert(
+      getComputedStyle(card(silkId).querySelector('.thumb'), '::after')
+        .backgroundColor === 'rgba(0, 0, 0, 0)',
+      'Portada sin velo',
+    )
+    card(silkId).scrollIntoView({block:'center',behavior:'instant'})
+    await snap('hover')
+    const position = cardAudio.currentTime,
+      source = cardAudio.src
+    let interruptions = 0
+    const interrupted = () => interruptions++
+    cardAudio.addEventListener('pause', interrupted)
+    cardAudio.addEventListener('loadstart', interrupted)
     card(silkId).click()
-    assert(cardAudio.paused && page === 'game', 'Clic detiene muestra')
-    await until(() => clickVoice?.currentTime > 0.03)
-    console.log('Voz de clic reproducida')
+    assert(
+      !cardAudio.paused && page === 'game' && $('#themeStop'),
+      'Clic conserva muestra',
+    )
+    await action('tab-diary')
+    await until(() => cardAudio.currentTime > position + 0.35)
+    assert(!interruptions && source === cardAudio.src, 'Continúa sin recarga')
+    cardAudio.removeEventListener('pause', interrupted)
+    cardAudio.removeEventListener('loadstart', interrupted)
+    await snap('listening')
+    $('#themeStop').click()
+    assert(cardAudio.paused && !$('#themeStop'), 'Detener desde la ficha')
+    go('home')
+    card(id).click()
+    await until(
+      () =>
+        cardAudio.src.endsWith('/1144909952') && cardAudio.currentTime > 0.2,
+    )
+    console.log('Continuidad de música y entrada rápida verificadas')
     await action('gallery', id)
     assert(
       !$('.showcase [data-act=roomListen]') &&

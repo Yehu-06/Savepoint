@@ -40,3 +40,9 @@ La barra superior y Ajustes ofrecen una sola conexión a Steam. La biblioteca y 
 Pasaron 38 pruebas Node, el recorrido de interfaz, el museo y el catálogo en vivo. Se comprobó el cifrado en Windows con un secreto de prueba y la eliminación al cerrar sesión. El paquete dist\cuenta-steam ejecutó --prueba --museo con salida 0. El instalador local sigue sin firmar. SHA-256 F4D3FE29B57CE50C736BC42554E61B234F7B02D7B7ACEC8A5F2ABBEC32BF5DDD.
 
 Prueba adicional con node_modules\.bin\electron.cmd scripts/steam-flow.cjs después de compilar. El recorrido usa un perfil temporal y respuestas controladas de identidad y API, comprueba los controles reales, la importación de dos juegos, el buscador, la vitrina, los logros obtenidos y pendientes y el cierre de sesión. El primer intento dejó la ventana oculta, lo que pospone las actualizaciones de interfaz. Con la ventana activa sin foco el flujo se completó. Queda validar la autorización externa y los permisos de una cuenta real.
+
+## Música y navegación · 0.11.2
+
+La tarjeta de Inicio y su ficha comparten el mismo reproductor y la misma solicitud. La muestra depende de la disponibilidad de Deezer y termina al finalizar el fragmento. Los cambios de sección, el silencio y las sesiones activas cancelan la reproducción.
+
+Pasaron 38 pruebas Node y los recorridos de interfaz, música, movimiento, catálogo, aventuras y museo. La prueba musical verificó una muestra de 29,99 s, continuidad sin pausa ni recarga al abrir y redibujar la ficha, clic rápido, parada manual y silencio en vitrina. Se revisó la animación de entrada con renderizado fuera de pantalla. El ejecutable de dist\armonia terminó --prueba --musica con salida 0. Instalador x64 sin firma, SHA-256 7953901CDDF566A79FEAF812C27B9361CE8DBAB7391BC549379DFE804CFA01A9.

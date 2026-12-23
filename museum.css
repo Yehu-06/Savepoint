@@ -700,17 +700,6 @@
     opacity: 1;
   }
 }
-.tile.cardPlaying .thumb:after {
-  content: '♫';
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  padding: 4px 11px;
-  background: #05121ddd;
-  color: #99ffe9;
-  border-radius: 20px;
-  font-size: 18px;
-}
 body:has(.premiere) {
   overflow: hidden;
 }

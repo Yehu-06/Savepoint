@@ -153,33 +153,6 @@ async function launch() {
   protocol.handle('album', async (request) => {
     const url = new URL(request.url)
     const id = Number(url.pathname.slice(1))
-    if (url.hostname === 'click' && url.pathname === '/silk') {
-      try {
-        const result = await fetch(
-          'https://www.myinstants.com/media/sounds/hornet_shaa_CihLs8A.mp3',
-          {
-            redirect: 'error',
-            signal: AbortSignal.any([
-              request.signal,
-              AbortSignal.timeout(2000),
-            ]),
-          },
-        )
-        if (
-          result.ok &&
-          result.headers.get('content-type')?.startsWith('audio/mpeg') &&
-          Number(result.headers.get('content-length')) < 180000
-        ) {
-          return new Response(result.body, {
-            headers: {
-              'Content-Type': 'audio/mpeg',
-              'Cache-Control': 'private, max-age=3600',
-            },
-          })
-        }
-      } catch {}
-      return new Response(null, { status: 404 })
-    }
     if (url.hostname === 'sample') {
       try {
         return await music.sample(
@@ -410,6 +383,8 @@ async function launch() {
             'soundtrack',
             'intro',
             'songs',
+            'listening',
+            'hover',
             'echo',
             'atlas',
             'paths',

@@ -58,7 +58,7 @@ function motionSettings() {
     '.</p>'
   )
 }
-function revealMenu(kind) {
+function revealMenu(kind, prior) {
   if (!animated()) return
   const target = $('#content')
   const enter = kind === 'game'
@@ -72,6 +72,18 @@ function revealMenu(kind) {
       ? transitionSource
       : null
   const easing = 'cubic-bezier(.16,.88,.26,1)'
+  const current = $('aside button.selected')
+  if (current && prior) {
+    const dy = prior.top - current.getBoundingClientRect().top
+    if (dy)
+      current.animate(
+        [
+          { transform: 'translateY(' + dy + 'px)' },
+          { transform: 'translateY(0)' },
+        ],
+        { pseudoElement: '::before', duration: 420, easing },
+      )
+  }
   if (enter) {
     const hero = target.querySelector('.scene')
     const rect = hero.getBoundingClientRect()
@@ -95,6 +107,15 @@ function revealMenu(kind) {
         { transform: 'scale(1)', filter: 'brightness(1)' },
       ],
       { duration: 960, easing },
+    )
+    hero.querySelectorAll('section > *').forEach((part, i) =>
+      part.animate(
+        [
+          { opacity: 0, transform: 'translateY(13px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 460, delay: 100 + i * 48, easing, fill: 'backwards' },
+      ),
     )
     burst(hero, x, y)
     const label = hero.querySelector('section small')
@@ -120,17 +141,19 @@ function revealMenu(kind) {
       [
         {
           opacity: 0.25,
-          transform: tabSwitch || kind==='home' ? 'translateY(12px)' : 'translateX(19px)',
+          transform:
+            tabSwitch || kind === 'home'
+              ? 'translateY(12px)'
+              : 'translateX(19px)',
         },
         { opacity: 1, transform: 'none' },
       ],
       { duration: 370, easing },
     )
   }
+  if (tabSwitch) return
   const targets = target.querySelectorAll(
-    tabSwitch
-      ? '.tabs ~ article,.tabs ~ .grid > article'
-      : '.tile,.metric,.grid > article,.line,.tabs button,.branch,.pathAction,.capsuleItem',
+    '.tile,.metric,.grid > article,.line,.tabs button,.branch,.pathAction,.capsuleItem',
   )
   Array.from(targets)
     .slice(0, 14)

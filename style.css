@@ -344,7 +344,9 @@ article,
   background: transparent;
   text-align: left;
 }
-.tile:hover,
+.tile:hover {
+  background: none;
+}
 .photo:hover {
   background: none;
   transform: translateY(-3px);
