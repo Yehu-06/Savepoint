@@ -94,6 +94,8 @@ function dismissIntro(completed = false) {
   const root = document.getElementById('intro')
   if (root.hidden) return
   root.hidden = true
+  SavepointMotion.releaseSeal()
+  SavepointMotion.introChanged()
   if (page === 'home' && completed !== true) revealMenu('home')
   root.replaceChildren()
   document
@@ -105,18 +107,25 @@ function dismissIntro(completed = false) {
   }
 }
 function showIntro(replay = false) {
-  if (!replay && (data.prefs.skipIntro || !animated())) return
+  if (!animated()) {
+    if (replay)
+      notify(
+        'Activa las animaciones en Ajustes para ver la presentación sin una partida en curso.',
+      )
+    return
+  }
+  if (!replay && data.prefs.skipIntro) return
   dismissIntro()
   const root = $('#intro')
   root.style.opacity = '1'
   root.hidden = false
   root.innerHTML =
-    '<canvas aria-hidden="true"></canvas><div class="seal">' +
-    monogram() +
-    '<h1>Savepoint</h1><p>Tu historia sigue aquí</p></div><button type="button">Saltar <kbd>Esc</kbd></button>'
+    '<canvas aria-hidden="true"></canvas><div class="seal"></div><button type="button">Saltar <kbd>Esc</kbd></button>'
   document
     .querySelectorAll('body>main,body>aside,#deck')
     .forEach((el) => (el.inert = true))
+  SavepointMotion.introChanged()
+  SavepointMotion.seal(root.querySelector('.seal'))
   root.querySelector('button').onclick = dismissIntro
   root.querySelector('button').focus({ preventScroll: true })
   tone('intro')

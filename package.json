@@ -1,6 +1,6 @@
 {
   "name": "savepoint",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Biblioteca y diario personal de videojuegos",
   "author": "Savepoint",
   "private": true,
@@ -16,7 +16,8 @@
     "model": "esbuild eclipse.mjs --bundle --minify --format=iife --global-name=Exhibit --outfile=assets/exhibit.js",
     "dist": "npm run model && npm run build && electron-builder --win nsis --x64",
     "typecheck": "tsc --noEmit",
-    "build": "tsc && compile.cmd",
+    "movement": "node scripts/motion-build.cjs",
+    "build": "tsc && npm run movement && compile.cmd",
     "pretest": "npm run build",
     "prestart": "npm run build",
     "bench": "node scripts/sql.cjs && node scripts/bench.cjs && node scripts/bench.cjs --linked"
@@ -27,7 +28,10 @@
     "electron-builder": "26.18.0",
     "esbuild": "^0.28.2",
     "gltf-validator": "^2.0.0-dev.3.10",
+    "motion": "12.43.0",
     "prettier": "^3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "three": "^0.188.0",
     "typescript": "5.9.3"
   },
@@ -79,6 +83,9 @@
       "smoke.js",
       "ProcessWatch.exe",
       "generated/**/*.cjs",
+      "generated/movement.js",
+      "generated/movement.css",
+      "generated/movement-licenses.txt",
       "ledger.cjs",
       "providers.cjs",
       "openid.cjs",

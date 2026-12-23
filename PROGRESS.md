@@ -68,3 +68,10 @@ Vista previa en dist/momentos, ejecutable probado en perfil aislado. Pasaron 43 
 ## 0.15.0 · Jugar hoy
 
 49 pruebas de Node, typecheck, Electron, movimiento, recorridos, catálogo, música y museo correctos con perfiles aislados. Verificadas entradas desde Biblioteca y Recuerdos con muestras de Deezer. El ejecutable de dist/hoy completó --prueba y --prueba --descubrir con código 0. Capturas en dist/Revision-0.15.0. Instalador sin firma SHA-256 AC90382B0A45DE813619B57E9BA714B700AC96071C8939370F2179FE1406B646. Precisión sin medir con usuarios reales. Instant Gaming y Eneba solo abren búsquedas.
+## 0.16.0 · Movimiento
+
+Se verificaron typecheck, npm.cmd test (49 pruebas y la interfaz de Electron), test:motion, test:museum, test:journey, test:catalog, test:music, --descubrir y --momentos con perfiles aislados. Windows indicó movimiento reducido. La prueba de vitrinas solicita explícitamente la ceremonia completa y test:motion comprueba también el modo reducido. No se modificaron las preferencias del equipo.
+
+El recorrido sin audio de dist/Revision-0.16.0/movement.webm dura unos 11 segundos a 1366 × 768. Para repetirlo en PowerShell, limpia ELECTRON_RUN_AS_NODE, establece $env:SP_RECORD='movement' y ejecuta node_modules\.bin\electron.cmd scripts/visual.cjs. La captura usa datos de prueba y emula la preferencia de movimiento normal. Al estar fuera de foco no muestra la luz ambiental.
+
+Paquete x64 independiente sin firma en dist/movimiento. Savepoint.exe terminó con código 0 en --prueba y --prueba --movimiento. No se instaló sobre la distribución anterior. SHA256 del instalador 10CDA1CA641769B8326F51100939FB704680054108F5040B5FAC7AAE5FF64E34.

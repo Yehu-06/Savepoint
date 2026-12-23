@@ -864,7 +864,7 @@ async function launch() {
     win.webContents.on('console-message', (event) => console.log(event.message))
   await win.loadFile('index.html')
   if (test) {
-    if (process.argv.includes('--movimiento')) win.webContents.send('intro')
+    // The motion smoke test verifies the system preference before starting the intro.
     await win.webContents.executeJavaScript(
       fs.readFileSync(path.join(__dirname, 'smoke.js'), 'utf8'),
     )

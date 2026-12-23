@@ -13,7 +13,7 @@ function preferred(g) {
 }
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
 function motionMode() {
-  return data.prefs.motion || (data.prefs.still ? 'reduced' : 'full')
+  return data.prefs.motion || (data.prefs.still ? 'reduced' : 'system')
 }
 function motionAllowed() {
   return (
@@ -32,6 +32,7 @@ function animated() {
 function syncMotion() {
   document.body.classList.toggle('still', !motionAllowed())
   document.body.classList.toggle('resting', !!active() || !document.hasFocus())
+  SavepointMotion.sync(animated(), document.hasFocus())
   if (!animated()) {
     cancelFlight()
     if (!$('#intro').hidden) dismissIntro(true)
@@ -135,6 +136,7 @@ function revealMenu(kind, prior) {
     fly($('#content'), [{ opacity: 0.85 }, { opacity: 1 }], 125)
     return
   }
+  SavepointMotion.navigation(kind)
   const rise = [
     { opacity: 0, transform: 'translateY(10px)' },
     { opacity: 1, transform: 'none' },
@@ -169,19 +171,14 @@ function revealMenu(kind, prior) {
     fly(hero.querySelector('section'), rise, 225, origin ? 170 : 0)
     fly($('.lastEntry'), rise, 180, origin ? 290 : 65)
   } else if (kind === 'tab') {
-    fly($('.tabBody'), rise, 180)
+    return
   } else if (kind === 'return') {
     const item = $('.bookcase .picked .thumb')
     if (source && item) travel(source, item.getBoundingClientRect(), true)
     else fly($('#content'), [{ opacity: 0.6 }, { opacity: 1 }], 150)
   } else {
     fly($('#content'), rise, 220)
-    fly(
-      $('#content .bookcase, #content .rail, #content .grid, #content .vSteps'),
-      rise,
-      230,
-      40,
-    )
+    fly($('#content .grid:not(.filmGrid), #content .vSteps'), rise, 230, 40)
   }
 }
 function burst(parent, x, y) {

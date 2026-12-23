@@ -166,7 +166,7 @@
     assert($('dialog [data-act="pr-login"]'), 'Acceso a la cuenta global')
     await snap('account')
     await action('cancel')
-    await call('prefs', { offline: true, mute: true })
+    await call('prefs', { offline: true, mute: true, motion: 'full' })
     const titles = [
       'Cyberpunk 2077',
       'Minecraft: Java Edition',
@@ -287,6 +287,13 @@
     return
   }
   if (await call('motionTest')) {
+    assert(
+      motionMode() === 'system' && animated() === !systemMotion.matches,
+      'Preferencia inicial de Windows',
+    )
+    await call('prefs', { ...data.prefs, motion: 'full' })
+    await refresh()
+    showIntro(true)
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const until = async (fn) => {
       for (let i = 0; i < 60; i++) {
@@ -309,7 +316,20 @@
       }),
     )
     await until(() => frame !== canvas.toDataURL())
+    await until(
+      () =>
+        document.querySelectorAll('.rbTitle [aria-hidden=true]').length === 9,
+    )
+    const letters = [
+      ...document.querySelectorAll('.rbTitle [aria-hidden=true]'),
+    ]
+    await until(() =>
+      letters.every((el) => Number(getComputedStyle(el).opacity) > 0.98),
+    )
+    assert($('.seal .mark ellipse'), 'Órbita de la marca')
+    await snap('intro')
     dismissIntro()
+    assert(!$('.rbTitle'), 'Desmontar presentación')
     await call('game', { titulo: 'Prueba', info: {}, nombre: 'Aventura' })
     await refresh()
     const moves = async (el, property) => {
@@ -321,9 +341,34 @@
     }
     go('library')
     await moves($('#content'), 'transform')
+    assert($('.bookcase .tile').getAnimations().length, 'Aparición de tarjeta')
+    const thumb = $('.tiles .thumb')
+    thumb.dispatchEvent(
+      new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
+    )
+    await until(() => $('.rbSpot'))
+    const rect = thumb.getBoundingClientRect()
+    await wait(40)
+    thumb.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + 22,
+        clientY: rect.top + 48,
+      }),
+    )
+    await until(() => Number($('.spotlight-card__light')?.style.opacity) > 0)
+    thumb.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
+    assert(!$('.rbSpot'), 'Liberar el reflejo')
     $('.tiles [data-act=open]').click()
     await moves($('.scene'), 'clipPath')
     await moves($('#travel'), 'transform')
+    await action('tab-profile')
+    await moves($('.tabBody'), 'translate')
+    modal('Prueba', '<div class="busy">Preparando biblioteca…</div>')
+    await until(() => $('.busy .shiny-text'))
+    await moves($('dialog'), 'scale')
+    $('dialog').close()
+    await until(() => !$('.shiny-text'))
     go('library')
     assert(document.activeElement.dataset.id === '1', 'Foco al volver')
     await until(() => !$('#travel'))
@@ -341,6 +386,13 @@
       !animated() && document.body.classList.contains('still'),
       'No se reduce',
     )
+    modal('Sin movimiento', '<div class="busy">Preparando biblioteca…</div>')
+    await wait(50)
+    assert(
+      !$('.shiny-text,.aura,.rbSpot') && !$('dialog').getAnimations().length,
+      'Sin efectos al reducir',
+    )
+    $('dialog').close()
     await change('full')
     assert(animated(), 'No se reactivan los efectos')
     visit(1)
@@ -433,6 +485,8 @@
         String(condition) + ' ' + score.error + ' ' + $('#toast').textContent,
       )
     }
+    await call('prefs', { ...data.prefs, motion: 'full' })
+    await refresh()
     showIntro(true)
     await new Promise((resolve) => setTimeout(resolve, 820))
     await snap('intro')

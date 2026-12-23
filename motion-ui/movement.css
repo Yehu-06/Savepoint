@@ -1,0 +1,144 @@
+/* Complementos de luz bajo los paneles existentes. */
+#ambientLight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.aura {
+  position: absolute;
+  width: min(80vw, 1050px);
+  height: min(75vh, 690px);
+  right: 1%;
+  top: -32%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--glow, #89f4db) 13%, transparent),
+    transparent 70%
+  );
+}
+.aura.secondary {
+  left: 2%;
+  top: 43%;
+  width: min(68vw, 940px);
+  height: min(80vh, 740px);
+  background: radial-gradient(ellipse, #456fd321, transparent 71%);
+}
+.seal .rbTitle {
+  font-size: clamp(46px, 6.1vw, 96px);
+  letter-spacing: -0.06em;
+  line-height: 1.16;
+  margin: 18px 0 8px;
+  height: 1.16em;
+  min-width: 5.6em;
+}
+.seal .rbTitle p {
+  font: inherit;
+  font-weight: 800;
+  text-shadow: 0 3px 20px #061625af;
+  text-transform: none;
+  letter-spacing: inherit;
+  justify-content: center;
+  margin: 0;
+  animation: none;
+}
+.seal .rbTag,
+.seal:has(.rbTitle) .mark {
+  animation: none;
+}
+.seal:has(.rbTitle) .mark {
+  color: #a7ffec;
+  overflow: visible;
+}
+.seal .rbTag {
+  margin: 12px auto 0;
+}
+.rbMotion dialog[open],
+.rbMotion .busy {
+  animation: none;
+}
+.rbMotion dialog[open]::backdrop {
+  animation: spShade 0.22s ease-out;
+}
+@keyframes spShade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.rbMotion .dsLoad,
+.rbMotion .busy {
+  color: var(--mint);
+  letter-spacing: 0.015em;
+}
+.rbMotion .dsLoad {
+  animation: none;
+}
+.rbMotion .dsLoad > span,
+.rbMotion .busy > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.rbMotion .dsLoad > span:before,
+.rbMotion .busy > span:before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  display: inline-block;
+  border: 1.5px solid var(--mint);
+  border-radius: 2px;
+  animation: spPulse 1.64s cubic-bezier(0.33, 0, 0.33, 1) infinite;
+}
+@keyframes spPulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: rotate(45deg) scale(0.74);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(135deg) scale(1);
+  }
+  100% {
+    transform: rotate(225deg) scale(0.74);
+  }
+}
+.rbMotion .journeyOpen,
+.rbMotion .clipCard {
+  position: relative;
+}
+.rbLight,
+.rbLight .rbSpot {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: 4;
+  background: transparent;
+  overflow: hidden;
+  box-shadow: none;
+}
+.rbLight .spotlight-card__border,
+.rbLight .spotlight-card__grain {
+  display: none;
+}
+.rbMotion aside nav button:not(.selected):hover {
+  background-color: #82ffe711;
+}
+.rbMotion aside nav button .icon {
+  transition: translate 0.18s ease-out;
+}
+.rbMotion aside nav button:hover .icon {
+  translate: 2px 0;
+}
+.rbMotion button.primary:not(:disabled):hover {
+  box-shadow: 0 4px 20px #81ffe32b;
+}
+body.still,
+body.still * {
+  scroll-behavior: auto !important;
+}

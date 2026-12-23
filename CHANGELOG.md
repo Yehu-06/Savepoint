@@ -50,3 +50,8 @@ Descubrir incorpora afinidad personalizada, deseados, filtros, consulta de Steam
 ## 0.15.0 · Jugar hoy
 
 Jugar hoy separa biblioteca y recomendaciones externas. Se amplían el catálogo y las señales de afinidad. Solo se muestra el precio de Steam. Las fichas inician el tema disponible desde cualquier sección.
+## 0.16.0 · Movimiento · 23 de diciembre de 2026
+
+- Presentación con trazado del emblema y aparición progresiva de Savepoint.
+- Transiciones en el menú lateral, pestañas, tarjetas y ventanas, reflejo bajo el puntero, brillo de carga y luz ambiental.
+- La preferencia inicial sigue el movimiento reducido de Windows. Se conservan las elecciones explícitas y la reducción durante las partidas.

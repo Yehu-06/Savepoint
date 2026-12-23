@@ -34,33 +34,68 @@ module.exports = async function record(run, cdp, output, mode) {
     }
   })()
  `)
-  const plan = [
-    [650, '$(\'.bookcase [data-id="1"]\').focus()'],
-    [1050, '$(\'.bookcase [data-id="1"]\').click()'],
-    [2150, "$('[data-act=moreGame]').click()"],
-    [
-      3060,
-      "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))",
-    ],
-    [3550, "$('#bar [data-act=library]').click()"],
-  ]
+  const showcase = mode === 'movement'
+  const plan = showcase
+    ? [
+        [0, "go('home');showIntro(true)"],
+        [4190, "go('library')"],
+        [5250, '$(\'.bookcase [data-id="1"]\').click()'],
+        [6430, "await action('tab-profile')"],
+        [7250, "await action('tab-diary')"],
+        [7990, "await action('journeys')"],
+        [9250, "$('dialog').close()"],
+        [9720, "go('library')"],
+      ]
+    : [
+        [650, '$(\'.bookcase [data-id="1"]\').focus()'],
+        [1050, '$(\'.bookcase [data-id="1"]\').click()'],
+        [2150, "$('[data-act=moreGame]').click()"],
+        [
+          3060,
+          "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))",
+        ],
+        [3550, "$('#bar [data-act=library]').click()"],
+      ]
   const start = Date.now()
-  let count = 0
-  while (Date.now() - start < 4650) {
+  let count = 0,
+    drawn = Promise.resolve()
+  while (Date.now() - start < (showcase ? 10900 : 4650)) {
     if (plan.length && Date.now() - start >= plan[0][0])
       await run(plan.shift()[1])
     const frame = await cdp('Page.captureScreenshot', {
       format: 'jpeg',
-      quality: 90,
+      quality: showcase ? 86 : 90,
       optimizeForSpeed: true,
     })
-    await run("await captureTest.frame('" + frame.data + "')")
+    await drawn
+    drawn = run("await captureTest.frame('" + frame.data + "')")
     count++
-    await new Promise((r) => setTimeout(r, 12))
+    if (!showcase) {
+      await drawn
+      await new Promise((r) => setTimeout(r, 12))
+    }
   }
+  await drawn
   const video = await run('return await captureTest.finish()')
   fs.writeFileSync(output, Buffer.from(video, 'base64'))
   console.log('video', mode, count)
+  if (showcase) {
+    const { BrowserWindow } = require('electron')
+    const checker = new BrowserWindow({
+      show: false,
+      webPreferences: { sandbox: true, contextIsolation: true },
+    })
+    try {
+      await checker.loadURL('data:text/html,<video muted></video>')
+      const size = await checker.webContents.executeJavaScript(
+        `(async()=>{const v=document.querySelector('video');v.muted=true;v.src='data:video/webm;base64,${video}';await v.play();return [v.videoWidth,v.videoHeight]})()`,
+      )
+      if (size[0] !== 1366 || size[1] !== 768) throw Error('Vídeo ilegible')
+      console.log('decoded', size)
+    } finally {
+      checker.destroy()
+    }
+  }
   await run(
     `delete window.captureTest;data.prefs.motion='full';if('${mode}'==='active')data.sessions.pop();draw()`,
   )

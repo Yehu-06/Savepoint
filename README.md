@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.15.0
+# Savepoint · Vista previa 0.16.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\hoy\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\hoy\Savepoint-0.15.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\movimiento\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\movimiento\Savepoint-0.16.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Jugar hoy
 
@@ -62,7 +62,7 @@ En la ficha de una aventura, **Cápsula del tiempo** permite escribir una carta 
 
 Consulta todas las cartas en **Recuerdos**. Al llegar la fecha, las pendientes de abrir aparecerán también en Inicio. Si Savepoint estaba cerrado, aparecerán la próxima vez que lo abras. Las cartas ya abiertas se pueden volver a leer. 
 
-En Ajustes → Experiencia puedes elegir Animaciones de Savepoint. Activadas permite verlas incluso cuando Windows solicita movimiento reducido. Seguir a Windows usa la preferencia del equipo. Reducir el movimiento desactiva los efectos. Si ya tenías marcada la antigua opción de reducir movimiento, se conserva. Ver presentación permite reproducir la introducción a petición. Para comprobar la animación ejecuta npm.cmd run test:motion. Las animaciones nuevas se reducen durante las sesiones de juego. Prueba los recorridos con npm.cmd run test:journey en una biblioteca temporal.
+En Ajustes → Experiencia puedes elegir Animaciones de Savepoint. Activadas permite verlas incluso cuando Windows solicita movimiento reducido. Seguir a Windows es el ajuste predeterminado si no has elegido un modo y usa la preferencia del equipo. Reducir el movimiento desactiva los efectos. Si ya tenías marcada la antigua opción de reducir movimiento, se conserva. Ver presentación reproduce la introducción cuando las animaciones están habilitadas y no hay una sesión de juego activa. Para comprobar la animación ejecuta npm.cmd run test:motion. Las animaciones nuevas se reducen durante las sesiones de juego. Prueba los recorridos con npm.cmd run test:journey en una biblioteca temporal.
 
 ## Resonancia · música y recuerdos
 
@@ -104,7 +104,7 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/hoy. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/movimiento. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 

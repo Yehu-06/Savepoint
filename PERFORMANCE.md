@@ -52,3 +52,8 @@ node scripts/bench.cjs --cycle --linked registró ventana oculta, seguimiento ac
 ## 0.13.0 · Clips sorpresa
 
 En espera, WindowClip consumió 0,03125 s de CPU en 53 s y alcanzó 18,82 MB residentes en la última muestra. El benchmark general con la ventana oculta registró 151,46 MiB privados sin juego y 151,49 MiB con juego vinculado. El benchmark general no mide la grabación. Ver CLIPS.md para los límites y pruebas pendientes.
+## 0.16.0 · Movimiento
+
+npm.cmd run bench con ventana oculta registró 0 animaciones activas en ambas muestras. Sin juego vinculado se midieron 0,01145 % de CPU y 150,95 MiB privados. Con juego vinculado se midieron 0,01370 % y 157,94 MiB. Son muestras locales en segundo plano. No miden los FPS de un juego ni el coste de la animación visible.
+
+La aparición escalonada examina hasta 24 tarjetas y limita el retraso a 232 ms. Solo se monta un reflejo de tarjeta a la vez. La luz ambiental se suspende al perder el foco, al abrir un diálogo y durante la partida.

@@ -20,7 +20,7 @@ const db = require('../store.cjs')(
 db.actions.prefs({ mute: true, skipIntro: true })
 db.close()
 setTimeout(() => app.exit(2), 150000).unref()
-app.on('browser-window-created', (_, win) => {
+app.once('browser-window-created', (_, win) => {
   win.setOpacity(0)
   win.setSkipTaskbar(true)
   win.show = () => win.showInactive()
@@ -44,6 +44,7 @@ app.on('browser-window-created', (_, win) => {
       )
       await run(`const art=${JSON.stringify(art)}
 for(const [i,titulo] of ['Cyberpunk 2077','Baldur’s Gate 3','Persona 3 Reload','Elden Ring','Hollow Knight','The Witcher 3','Hades'].entries()){
+if(${process.env.SP_RECORD === 'movement'}&&i>=5&&!art[i].poster)continue
 await call('game',{titulo,nombre:i?'Mi partida':'Nómada',info:{estado:i?'Pendiente de jugar':'Jugando',fav:!i,tint:art[i].tint},foto:art[i].poster,fondo:art[i].hero})
 }
 await call('memory',{aventura:1,fecha:1797374400000,nota:'Volver al mirador de Japantown al caer la noche. Antes de irme, tengo que llamar a Judy.'})
@@ -77,6 +78,42 @@ await refresh();spotlightId=1`)
               'return [innerWidth,innerHeight,document.documentElement.scrollWidth]',
             ),
           )
+        }
+        if (process.env.SP_RECORD === 'movement') {
+          await cdp('Emulation.setEmulatedMedia', {
+            features: [
+              { name: 'prefers-reduced-motion', value: 'no-preference' },
+            ],
+          })
+          await run("data.prefs.motion='system';draw()")
+          await require('./record.cjs')(
+            run,
+            cdp,
+            path.join(dir, 'movement.webm'),
+            'movement',
+          )
+          await run("go('library')")
+          await wait(600)
+          const b = await run(
+            "const r=$('.bookcase .thumb').getBoundingClientRect();return [r.left+50,r.top+60]",
+          )
+          for (const dx of [0, 20, 40]) {
+            await cdp('Input.dispatchMouseEvent', {
+              type: 'mouseMoved',
+              x: b[0] + dx,
+              y: b[1],
+            })
+            await wait(80)
+          }
+          await shot('glow', 320)
+          await run(
+            "modal('Catálogo','<div class=\"busy\">Buscando juegos…</div>')",
+          )
+          await shot('loader', 450)
+          await run("$('dialog').close();showIntro(true)")
+          await shot('seal', 2110)
+          app.exit(0)
+          return
         }
         await run("go('home')")
         await shot('home')
@@ -225,7 +262,10 @@ await refresh();spotlightId=1`)
       }
       app.exit(0)
     } catch (e) {
-      console.error(e.message.slice(0, 320), e.stack.slice(-360))
+      console.error(
+        String(e?.message || e).slice(0, 320),
+        String(e?.stack || '').slice(-360),
+      )
       app.exit(1)
     }
   })

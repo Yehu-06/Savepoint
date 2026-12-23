@@ -42,3 +42,8 @@ discover.cjs centraliza proveedores, caché y enlaces por identificador. affinit
 ## 0.15.0 · Jugar hoy
 
 Jugar hoy comparte el catálogo y las señales locales de Descubrir. affinity.cjs prepara los lotes con etiquetas editoriales y vuelve a puntuar tras consultar Steam. El proceso principal limita los enlaces a Steam, SteamDB, Instant Gaming y Eneba. La entrada común visit transfiere o inicia la muestra en signature.js. Se repite en la ficha y respeta las preferencias de sonido.
+## 0.16.0 · Animaciones
+
+El renderer mantiene el DOM de Savepoint. motion-ui/index.jsx monta raíces pequeñas de React para el emblema y el nombre, las cargas, la tarjeta bajo el puntero y la luz ambiental. Web Animations controla las entradas de tarjetas, navegación, pestañas y ventanas. Se conserva el traspaso de portada entre vistas. journey.js resuelve la preferencia y la sesión de juego. El modo automático sigue prefers-reduced-motion.
+
+npm.cmd run movement, incluido en build, agrupa React, Motion, componentes, CSS y avisos en generated con esbuild. No hace falta red en tiempo de ejecución para estos efectos. Fuentes JS con CSS del registro de [React Bits](https://reactbits.dev/get-started/installation) en motion-ui/react-bits junto a su licencia MIT con Commons Clause. [BlurText](https://reactbits.dev/r/BlurText-JS-CSS.json) presenta el nombre, [ShinyText](https://reactbits.dev/r/ShinyText-JS-CSS.json) ilumina los estados de carga y [SpotlightCard](https://reactbits.dev/r/SpotlightCard-JS-CSS.json) recibe también initialPointer para situar el reflejo al entrar.
