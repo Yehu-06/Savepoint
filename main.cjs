@@ -16,6 +16,18 @@ const fs = require('node:fs')
 const { tracker, monitor } = require('./generated/tracker.cjs')
 const { accepts } = require('./generated/ipc.cjs')
 const test = process.argv.includes('--prueba')
+const keys = {
+  key: process.env.SAVEPOINT_ITAD_KEY,
+  client: process.env.SAVEPOINT_IGDB_ID,
+  secret: process.env.SAVEPOINT_IGDB_SECRET,
+}
+for (const k of [
+  'SAVEPOINT_ITAD_KEY',
+  'SAVEPOINT_IGDB_ID',
+  'SAVEPOINT_IGDB_SECRET',
+])
+  delete process.env[k]
+let discover
 app.setName('savepoint')
 if (test)
   app.setPath(
@@ -109,6 +121,26 @@ async function launch() {
   for (const name of ['unlock-screen', 'resume'])
     powerMonitor.on(name, () => moments.lock(false))
   const catalog = require('./catalog.cjs').catalog()
+  const provider = require('./discover.cjs')
+  const artDir = path.join(app.getPath('userData'), 'discover-art')
+  discover = provider.discovery(
+    db.discovery,
+    provider.providers(keys),
+    async (r) => {
+      const f = path.join(artDir, r.id + '.jpg')
+      try {
+        return await fs.promises.readFile(f)
+      } catch {}
+      if (db.preferences().offline || db.active()) return
+      const bytes = jpeg(await catalog.discoveryArt(r), 960)
+      if (bytes)
+        try {
+          await fs.promises.mkdir(artDir, { recursive: true })
+          await fs.promises.writeFile(f, bytes)
+        } catch {}
+      return bytes
+    },
+  )
   const announce = (id, items) => alerts.announce(id, items)
   const vault = test
     ? null
@@ -195,6 +227,17 @@ async function launch() {
   protocol.handle('album', async (request) => {
     const url = new URL(request.url)
     const id = Number(url.pathname.slice(1))
+    if (url.hostname === 'discover') {
+      const bytes = await discover.art(id).catch(() => null)
+      if (bytes)
+        return new Response(bytes, {
+          headers: { 'Content-Type': 'image/jpeg' },
+        })
+      return new Response(
+        await fs.promises.readFile(path.join(__dirname, 'assets/odyssey.png')),
+        { headers: { 'Content-Type': 'image/png' } },
+      )
+    }
     if (url.hostname === 'sample') {
       try {
         return await music.sample(
@@ -329,7 +372,8 @@ async function launch() {
       backgroundThrottling: !test,
       offscreen:
         test &&
-        (process.argv.includes('--momentos') ||
+        (process.argv.includes('--descubrir') ||
+          process.argv.includes('--momentos') ||
           process.argv.includes('--movimiento') ||
           process.argv.includes('--museo')),
       sandbox: true,
@@ -338,7 +382,8 @@ async function launch() {
   })
   if (
     test &&
-    (process.argv.includes('--momentos') ||
+    (process.argv.includes('--descubrir') ||
+      process.argv.includes('--momentos') ||
       process.argv.includes('--movimiento') ||
       process.argv.includes('--museo'))
   )
@@ -387,6 +432,24 @@ async function launch() {
     }
   })
   async function handle(action, p = {}) {
+    if (test && action === 'discoverTest')
+      return process.argv.includes('--descubrir')
+    if (action === 'discover') return discover.list(p.focus)
+    if (action === 'discoverMore') {
+      if (
+        (test && !process.argv.includes('--descubrir')) ||
+        db.active() ||
+        db.preferences().offline
+      )
+        return discover.list(p.focus)
+      return discover.next(p.focus)
+    }
+    if (action === 'discoverSignal') return discover.mark(p.id, p.signal)
+    if (action === 'discoverShop') {
+      const url = discover.link(p.id, p.shop)
+      if (!url) throw Error('Oferta no disponible.')
+      return require('electron').shell.openExternal(url)
+    }
     switch (action) {
       case 'momentPermit':
         return moments.permit(p.id, p.value)
@@ -457,7 +520,24 @@ async function launch() {
     if (test && action === 'soundTest') return process.argv.includes('--musica')
     if (action === 'search') return catalog.search(p.query)
     if (action === 'details') {
-      const { poster, hero, ...info } = await catalog.details(p.ref)
+      const match = /^s(\d+)$/.exec(p.ref)
+      const row = match && discover.lookup(Number(match[1]))
+      if (row) catalog.register(row)
+      const { poster, hero, ...info } =
+        row && db.preferences().offline
+          ? {
+              name: row.name,
+              appid: row.id,
+              ref: p.ref,
+              source: 'Steam',
+              genre: row.genres[0],
+              styleTags: row.genres,
+              studio: row.studio,
+              year: row.year,
+              description: row.description,
+              poster: await discover.art(row.id),
+            }
+          : await catalog.details(p.ref)
       const convert = (b, w) => {
         const bytes = jpeg(b, w)
         return bytes
@@ -540,6 +620,8 @@ async function launch() {
           app.getPath('userData'),
           [
             'home',
+            'discover',
+            'offers',
             'clipInbox',
             'clipReview',
             'clipSmall',
@@ -823,6 +905,7 @@ app.on('before-quit', (event) => {
 })
 app.on('window-all-closed', () => app.quit())
 app.on('will-quit', () => {
+  discover?.close()
   moments?.close()
   globalShortcut.unregisterAll()
   clearInterval(beat)

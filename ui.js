@@ -2,6 +2,7 @@ const $ = (s) => document.querySelector(s)
 const pages = {
   home: ['Inicio', 'house'],
   library: ['Biblioteca', 'library'],
+  discover: ['Descubrir', 'compass'],
   album: ['Recuerdos', 'images'],
   history: ['Mi historia', 'network'],
   people: ['Personajes', 'users'],
@@ -691,6 +692,7 @@ function draw() {
     home,
     library,
     game: detail,
+    discover: discoverView,
     history: influenceMap,
     music: musicView,
     people: globalCards,
@@ -1062,6 +1064,7 @@ audio.onended = () => {
   if (next) play(next.id)
 }
 async function action(key, id) {
+  if (key.startsWith('ds-')) return discoverAction(key.slice(3), id)
   if (key.startsWith('mc-')) return momentAction(key.slice(3), id)
   if (key === 'railToggle') {
     localStorage.setItem(

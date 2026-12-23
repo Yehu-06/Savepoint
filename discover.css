@@ -1,0 +1,336 @@
+#discover {
+  max-width: 1540px;
+  margin: auto;
+  padding-bottom: 60px;
+}
+.dsTop,
+.dsPrice,
+.dsDeal,
+.dsTabs,
+#dsFilters > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dsTop {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.dsTop h1 {
+  font-size: clamp(28px, 3vw, 48px);
+  margin: 7px 0 14px;
+  letter-spacing: -0.05em;
+}
+.dsTop select,
+#dsFilters select,
+#dsFilters input {
+  width: auto;
+}
+.dsTabs {
+  overflow-x: auto;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.dsTabs button {
+  background: transparent;
+  border: 0;
+  color: var(--quiet);
+  padding: 10px 13px;
+  white-space: nowrap;
+}
+.dsTabs button.on,
+.dsTabs button:hover {
+  background: #98ffde1c;
+  color: var(--mint);
+}
+#dsFilters {
+  margin: 12px 0 18px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+#dsFilters > div {
+  flex-wrap: wrap;
+  padding: 16px;
+  background: #102033;
+  border-radius: 12px;
+}
+#dsFilters input[type='number'] {
+  width: 90px;
+  display: block;
+}
+#dsFilters label {
+  font-size: 13px;
+  margin: 0;
+}
+.dsHero,
+.dsCard,
+.dsLoad {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #87d0de30;
+  border-radius: 20px;
+  background: #0e1a2a;
+  transition:
+    transform 0.28s,
+    border-color 0.28s;
+}
+.dsHero {
+  height: clamp(315px, 26vw, 435px);
+  background: #091729;
+}
+.dsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(315px, 100%), 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+button.dsOpen {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  white-space: normal;
+  color: inherit;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.dsOpen > img,
+.dsDetail > img {
+  display: block;
+  aspect-ratio: 460/215;
+  width: 100%;
+  object-fit: cover;
+  transition: transform 0.6s;
+}
+.dsOpen:hover > img {
+  transform: scale(1.035);
+}
+.dsCard:hover,
+.dsHero:hover {
+  border-color: var(--mint);
+}
+.dsCard:hover {
+  transform: translateY(-3px);
+}
+.dsHero .dsOpen > img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 70%;
+  height: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 45%);
+  object-position: center;
+}
+.dsCopy {
+  padding: 20px;
+  position: relative;
+  z-index: 1;
+}
+.dsHero .dsCopy {
+  width: 53%;
+  padding: 20px 0 70px 4%;
+  text-shadow: 0 2px 6px #000;
+}
+.dsCopy h2 {
+  margin: 10px 0;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+  color: white;
+  line-height: 1.04;
+}
+.dsHero h2 {
+  font-size: clamp(29px, 3.3vw, 56px);
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dsScore,
+.dsDetail b,
+.dsDeal.best b {
+  color: var(--mint);
+}
+.dsScore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.dsCopy small,
+.dsCopy p,
+.dsFoot p,
+.dsDeal span {
+  color: #b4c7da;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.dsCopy p {
+  margin: 10px 0 16px;
+}
+.dsPrice b {
+  color: #091422;
+  background: var(--mint);
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.dsPrice strong {
+  font-size: 19px;
+  color: white;
+}
+.dsPrice span {
+  font-size: 12px;
+  color: #b4c7da;
+}
+.dsHeroActions {
+  position: absolute;
+  left: 4%;
+  bottom: 7%;
+  display: flex;
+  gap: 9px;
+  z-index: 2;
+}
+#discover article > button.mini {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  background: #081121dd;
+  border-radius: 50%;
+  z-index: 3;
+}
+#discover article > button.mini.on {
+  background: #246251;
+}
+.dsFoot {
+  text-align: center;
+  padding: 25px;
+}
+.dsLoad {
+  height: 320px;
+  background: linear-gradient(115deg, #112836, #234056, #112836);
+  background-size: 230% 100%;
+  animation: dsLoading 1.5s ease infinite alternate;
+}
+@keyframes dsLoading {
+  to {
+    background-position: 100%;
+  }
+}
+dialog:has(.dsDetail) {
+  width: min(930px, 94vw);
+}
+.dsDetail {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 20px;
+}
+.dsDetail > img {
+  border-radius: 12px;
+}
+.dsDeal {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr auto;
+  padding: 10px;
+  border-bottom: 1px solid #7391b227;
+  font-size: 14px;
+}
+.dsDeal i {
+  display: inline-block;
+  font-size: 11px;
+  width: 36px;
+  color: var(--mint);
+  font-style: normal;
+}
+.dsDeal.best {
+  background: #8cffe212;
+  border-radius: 9px;
+}
+@media (max-width: 980px) {
+  .dsHero .dsOpen > img {
+    opacity: 0.48;
+  }
+  .dsHero .dsCopy {
+    width: 80%;
+  }
+  .dsDetail {
+    grid-template-columns: 1fr;
+  }
+  .dsDeal {
+    grid-template-columns: 1fr auto;
+  }
+  .dsDeal span {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsLoad {
+    animation: none;
+  }
+}
+.dsTop h1 {
+  max-width: none;
+  width: auto;
+}
+.dsDeal b {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dsDeal b img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.dsDeal > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+dialog:has(.dsDetail) .heading {
+  margin-top: 20px;
+}
+.dsHero .dsOpen > img {
+  mask-image: linear-gradient(90deg, transparent, #0004 24%, #000 58%);
+}
+.dsHero .dsCopy {
+  text-shadow:
+    0 1px 5px #07111f,
+    0 2px 12px #07111f;
+}
+.dsHero .dsCopy p {
+  max-width: 85%;
+}
+.dsHero .dsCopy small,
+.dsHero .dsCopy p {
+  color: #ebf6ff;
+}
+.dsTop h1 {
+  white-space: normal;
+  text-wrap: balance;
+}
+@media (min-width: 1000px) {
+  .dsTop > div:first-child {
+    min-width: 55%;
+  }
+}
+.dsLoad {
+  display: grid;
+  place-items: center;
+  color: var(--mint);
+}
+dialog:has(.dsDetail) .heading {
+  flex-wrap: wrap;
+}
+.dsTop h1 {
+  max-width: 900px;
+}
+.dsCard .dsCopy h2 {
+  overflow-wrap: anywhere;
+}

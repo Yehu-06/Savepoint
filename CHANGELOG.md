@@ -44,3 +44,6 @@ Referencia original del museo Eclipse, las firmas visuales y la música en tarje
 ## 0.13.0 · Clips sorpresa
 
 Clips sorpresa opcionales por juego, revisión de hasta seis propuestas y guardado de hasta tres recuerdos por sesión. Reproductor con búsqueda, miniaturas, notas, favoritos y control desde la bandeja.
+## 0.14.0 · Descubrir
+
+Descubrir incorpora afinidad personalizada, deseados, filtros, consulta de Steam en euros y enlaces a SteamDB e IsThereAnyDeal.

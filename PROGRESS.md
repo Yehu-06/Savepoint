@@ -62,3 +62,6 @@ Pendiente de otra entrega. Afinar los estados vacíos de Personajes y Estadísti
 ## 0.13.0 · Clips sorpresa
 
 Vista previa en dist/momentos, ejecutable probado en perfil aislado. Pasaron 43 pruebas. Pendiente completar la captura automática en primer plano y medir el impacto en juegos reales. Ver CLIPS.md.
+## 0.14.0 · Descubrir
+
+47 pruebas correctas y verificación del ejecutable en dos recorridos con perfil aislado. Steam en vivo, proveedores opcionales con respuestas controladas. Ver DESCUBRIR.md.

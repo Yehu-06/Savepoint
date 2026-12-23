@@ -292,6 +292,13 @@ function catalog(request = fetch) {
       )
     return loading.get(id)
   }
-  return { search, details, thumbnail, steamArt }
+  return {
+    search,
+    details,
+    thumbnail,
+    steamArt,
+    discoveryArt: (r) => image(r.image, asset(r.id, 'header')),
+    register: (r) => remember([steam(r.id, r.name, r.image)]),
+  }
 }
 module.exports = { catalog, safeImage }

@@ -1,6 +1,10 @@
 // The main process owns the allowlist. Domain-specific checks stay in the services.
 const commands = {
   state: [],
+  discover: [],
+  discoverMore: [],
+  discoverSignal: ['id'],
+  discoverShop: ['id'],
   momentSettings: [],
   momentFolder: [],
   momentPermit: ['id'],
@@ -53,6 +57,7 @@ const commands = {
 } as const
 export type Command = keyof typeof commands
 const diagnostics = new Set([
+  'discoverTest',
   'momentTest',
   'museumTest',
   'motionTest',
@@ -89,6 +94,15 @@ export function accepts(
   if (p.id !== undefined && !id(p.id)) return false
   if (['search', 'albums', 'cardTheme'].includes(action))
     return typeof p.query === 'string' && p.query.length <= 512
+  if (action === 'discoverSignal')
+    return (
+      typeof p.signal === 'string' &&
+      ['', 'wish', 'hide', 'played', 'like'].includes(p.signal)
+    )
+  if (action === 'discoverShop')
+    return typeof p.shop === 'string' && p.shop.length <= 48
+  if (action === 'discover' || action === 'discoverMore')
+    return p.focus === undefined || id(p.focus)
   const draft = (row: unknown) =>
     record(row) &&
     typeof row.title === 'string' &&

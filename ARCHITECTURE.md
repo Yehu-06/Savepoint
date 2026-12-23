@@ -36,3 +36,6 @@ La vinculación manual por juego se ha retirado del puente y la interfaz. Steam 
 ## 0.13.0 · Clips sorpresa
 
 El proceso principal controla moments.cjs y WindowClip.exe. El auxiliar comprueba ejecutable, proceso y ventana en primer plano, captura esa ventana con Windows Graphics Capture y codifica H.264 sin audio. El planificador consume tiempo elegible y conserva el primer y último candidato con cuatro intermedios por muestreo de reservorio. SQLite conserva los permisos, sesiones, estados, borradores y referencias a recuerdos. Los binarios permanecen en disco. El protocolo album sirve rangos por identificador. Se comprueba cada destino antes de confirmar la transacción y limpiar temporales.
+## 0.14.0 · Descubrir
+
+discover.cjs centraliza proveedores, caché y enlaces por identificador. affinity.cjs ordena fichas con señales locales. La persistencia usa la tabla discovery inicializada desde store.cjs. La vista se comunica por el puente validado en src/ipc.cts. Ver DESCUBRIR.md.

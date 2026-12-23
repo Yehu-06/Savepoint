@@ -30,6 +30,62 @@
     )
     return bridge.call('snapshot', name)
   }
+  if (await call('discoverTest')) {
+    await call('game', {
+      titulo: 'Hollow Knight',
+      nombre: 'Mi aventura',
+      info: {
+        appid: 367520,
+        nota: 10,
+        fav: true,
+        genero: 'Indie',
+        estado: 'Historia completada',
+      },
+    })
+    await refresh()
+    go('discover')
+    for (let i = 0; i < 240 && !$('.dsHero'); i++)
+      await new Promise((r) => setTimeout(r, 200))
+    assert($('.dsHero'), 'Descubrir ' + $('#discover')?.textContent)
+    const id = Number($('.dsHero .dsOpen').dataset.id)
+    await discoverAction('wish', id)
+    assert(
+      (await call('discover')).rows.find((r) => r.id === id).signal === 'wish',
+      'Deseado',
+    )
+    assert(
+      !(await call('discover')).rows.some((r) => r.id === 367520),
+      'Excluir biblioteca',
+    )
+    await snap('discover')
+    await discoverAction('open', id)
+    assert($('.dsDeal'), 'Comparador')
+    await snap('offers')
+    $('dialog').close()
+    await discoverAction('similar', id)
+    assert(
+      !(await call('discover', { focus: id })).rows.some((r) => r.id === id),
+      'Sin repetición',
+    )
+    await discoverAction('reset')
+    await discoverAction('hide', id)
+    assert(!document.querySelector('.dsOpen[data-id="' + id + '"]'), 'Ocultar')
+    await discoverAction('section', 8)
+    assert(document.querySelector('.dsOpen[data-id="' + id + '"]'), 'Recuperar')
+    await discoverAction('undo', id)
+    await discoverAction('section', 0)
+    await discoverAction('add', id)
+    assert($('form [name=titulo]'), 'Ficha de alta')
+    $('form').requestSubmit()
+    for (let i = 0; i < 80 && page !== 'game'; i++)
+      await new Promise((r) => setTimeout(r, 100))
+    assert(
+      page === 'game' &&
+        !(await call('discover')).rows.some((r) => r.id === id),
+      'Añadir y excluir',
+    )
+    return
+  }
   if (await call('momentTest')) {
     await refresh()
     go('album')

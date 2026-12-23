@@ -27,14 +27,14 @@ function open(file, now = Date.now) {
   if (
     version === 1 &&
     file !== ':memory:' &&
-    !one("SELECT 1 FROM sqlite_master WHERE name='momentos'")
+    !one("SELECT 1 FROM sqlite_master WHERE name='discovery'")
   ) {
-    const dest = file + '.antes-clips-' + now() + '.sqlite'
+    const dest = file + '.antes-descubrir-' + now() + '.sqlite'
     backup(dest)
     const copy = new DatabaseSync(dest, { readOnly: true })
     try {
       if (copy.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
-        throw Error('No se pudo verificar la copia previa a Clips.')
+        throw Error('No se pudo verificar la copia previa a Descubrir.')
     } finally {
       copy.close()
     }
@@ -557,6 +557,7 @@ function open(file, now = Date.now) {
   return {
     actions,
     moments,
+    discovery: require('./discover.cjs').storage({ db, run, one, all, unpack }),
     ledger,
     backup,
     exportCopy: (dest) =>
