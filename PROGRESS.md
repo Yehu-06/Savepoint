@@ -101,3 +101,11 @@ Pasaron typecheck, npm.cmd test (49 pruebas e interfaz), test:motion, test:music
 ## 0.21.0 · De portada a panorámica
 
 Transición adaptada del HTML y vídeo de referencia. Se verificaron Inicio con Cyberpunk 2077 y Biblioteca con Elden Ring en un perfil temporal. Pasaron typecheck, 49 pruebas generales, interfaz, test:motion, test:music con muestra real de 29,99 s y test:journey. El ejecutable de dist/expansion terminó con código 0 tanto en --prueba como en --prueba --movimiento. Grabación sin audio en dist/Revision-0.21.0/inicio.webm. Instalador x64 sin firma, sin instalar. SHA-256 1CAE23E65D78ADCD6F8209ED42B192769B4E2847D124D35C5E3B706F242189BD.
+
+## 0.22.0 · Biblioteca y cronología
+
+Pasaron typecheck, 54 pruebas Node, Electron, test:journey, test:music, test:motion, test:museum y test:catalog. El recorrido de aventuras abre la panorámica de Project Zomboid obtenida por AppID, comprueba el guardado, 14 retos locales, la retirada y restauración de un juego, personajes, cronología y mapa. La prueba musical reprodujo una muestra de 29,99 s. Se verificaron los metadatos de Unshaken, Elden Ring y Welcome To Los Santos con Deezer. Sin coincidencia fiable para Project Zomboid. Referencias de diseño de retos en https://projectzomboid.com/blog/the-game/ y del álbum en https://www.rockstargames.com/newswire/article/25o241181789aa/The-Music-of-Red-Dead-Redemption-2-Original-Soundtrack-Out-Now.
+
+La cuenta de Steam se simuló en las pruebas de incorporación, minutos y exclusión. No se usó una cuenta personal ni se midió el retardo del proveedor. Los juegos sin guía dependen de las mecánicas identificables en la descripción. No se midieron bibliotecas grandes en esta versión.
+
+Capturas de prueba en dist/Revision-0.22.0. Ejecutable x64 independiente en dist/cronologia con salida 0 en --prueba y --prueba --viajes. Instalador sin firmar ni instalar. SHA-256 13C2EA061B281F1CBCE1037E5F69E6B6E472B6EC699E2DDF457DF6E9729467B0.

@@ -248,11 +248,17 @@ async function launch() {
         return new Response(null, { status: 503 })
       }
     }
-    if (url.hostname === 'steamart') {
+    if (url.hostname === 'steamart' || url.hostname === 'steamhero') {
+      const wide = url.hostname === 'steamhero'
       try {
         const { info } = db.ledger.game(id)
         if (info.steamOwner && !db.preferences().offline && !db.active()) {
-          const art = jpeg(await catalog.steamArt(Number(info.appid)), 520)
+          const art = jpeg(
+            await catalog.steamArt(Number(info.appid), wide),
+            wide ? 1920 : 520,
+          )
+          if (wide && art && art.length < 3500000)
+            db.cacheHero(id, info.appid, art)
           if (art)
             return new Response(art, {
               headers: {
@@ -262,6 +268,7 @@ async function launch() {
             })
         }
       } catch {}
+      if (wide) return new Response(null, { status: 404 })
       return new Response(
         await fs.promises.readFile(path.join(__dirname, 'assets/odyssey.png')),
         {
@@ -446,6 +453,7 @@ async function launch() {
     trayMenu()
   }
   win.on('closed', () => alerts.close())
+  win.on('focus', () => steam.checkLibrary().catch(() => {}))
   win.on('close', (e) => {
     if (!test)
       try {
@@ -674,6 +682,10 @@ async function launch() {
             'hover',
             'echo',
             'atlas',
+            'importedHero',
+            'chronology',
+            'cast',
+            'knox',
             'paths',
             'capsules',
             'letter',
@@ -725,10 +737,20 @@ async function launch() {
     if (action === 'loginSteam')
       return steam.login((url) => require('electron').shell.openExternal(url))
     if (action === 'accountSteam') return steam.connect(p.key, p.remember)
+    if (action === 'removeGame' || action === 'restoreGame') {
+      const remove = action === 'removeGame'
+      db.setRemoved(p.id, remove)
+      if (remove) steam.exclude(p.id)
+      else steam.checkLibrary(true).catch(() => {})
+      restart()
+      return
+    }
     if (action === 'refreshSteam') return steam.refresh()
     if (action === 'prioritizeSteam') return steam.prioritize(p.id)
     if (action === 'logoutSteam') return steam.logout()
     if (action === 'noticePrefs') return alerts.configure(p)
+    if (action === 'upgradeGoals')
+      return db.ledger.create(p.id, '', '', '', true)
     if (action === 'generate') return services.generate(p.id, p.edition)
     if (action === 'advances') {
       if (p.unlink) return services.link(p.id, null)
@@ -761,10 +783,16 @@ async function launch() {
       services.changes(p.id, () => db.ledger.plus(p.id))
       return
     }
-    if (action === 'state')
+    if (action === 'state') {
+      const state = db.snapshot(),
+        momentsState = moments.snapshot()
+      const hidden = new Set(state.removedGames.map((g) => g.id))
+      momentsState.clips = momentsState.clips.filter(
+        (c) => !hidden.has(c.juego),
+      )
       return {
-        ...db.snapshot(),
-        moments: moments.snapshot(),
+        ...state,
+        moments: momentsState,
         file,
         monitorError,
         connected: steam.ids(),
@@ -772,6 +800,7 @@ async function launch() {
         steamStatus: steam.status(),
         notices: alerts.prefs(),
       }
+    }
     if (action === 'location' && !test) {
       if (db.active())
         throw Error('Termina la sesión antes de cambiar de carpeta.')

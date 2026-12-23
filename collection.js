@@ -217,6 +217,7 @@ function displayRoom(g) {
  ${podium(items, g.titulo, total ? `<strong>${won} / ${total}</strong> · ${hasSteam ? 'Steam' : 'Savepoint'} ${p.hidePct ? '' : ' · ' + pct.toLocaleString('es-ES') + ' %'}<progress value="${won}" max="${total}"></progress>` : 'Sin catálogo')}
  <div class="actions vButtons">${controls}${!plus && (!total || awards.some((x) => x.tier === 'eclipse')) ? btn('pr-plus', 'Conceder Eclipse Plus', 'sparkles') : ''}
  ${!collection && !hasSteam ? btn('pr-generate', 'Generar logros', 'plus', g.id, 'primary') : ''}
+ ${collection && !hasSteam && /^project zomboid$/i.test(g.titulo.trim()) && !data.medals.some((m) => m.juego === g.id && (m.source === 'award' || m.code.startsWith('knox-'))) ? btn('pr-upgrade', 'Actualizar retos de Knox', 'sparkles', g.id, 'primary') : ''}
  ${steamGameStatus(g.id)}
  ${collection && !hasSteam && /^minecraft\b/i.test(g.titulo) ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
  ${p.epitaph ? '<h3>' + esc(p.epitaph) + '</h3>' : ''}
@@ -461,6 +462,12 @@ async function collectionAction(key, id) {
       `<div class="vFocus plus">${prize('plus')}<p>Solo tú puedes conceder esta distinción. Confirma que has completado todo el contenido de ${esc(g.titulo)}, incluso lo que queda fuera de los logros.</p></div><label class="check"><input type="checkbox" required>He completado todo el juego</label>`,
       () => call('plus', { id: g.id }),
     )
+  if (key === 'upgrade')
+    return modal(
+      'Actualizar retos de Knox',
+      '<p>Se sustituirán los retos pendientes genéricos por 14 desafíos de Project Zomboid. Se conservan los logros conseguidos, editados o destacados. Las nuevas metas se confirman a mano.</p>',
+      () => call('upgradeGoals', { id: g.id }),
+    )
   if (key === 'generate')
     return modal(
       'Generar logros de Savepoint',
@@ -615,6 +622,9 @@ function steamAccountPanel() {
     steamPortrait() +
     '<div>' +
     steamAccountSummary() +
+    (data.steamOnline
+      ? '<small>Sincronización automática cada 90 segundos y al volver a Savepoint.</small>'
+      : '') +
     '</div></div>' +
     (data.steamOnline
       ? (s.checked < s.total

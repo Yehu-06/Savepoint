@@ -1058,3 +1058,131 @@ test('Cerrar la cuenta cancela una descarga pendiente y el modo local conserva e
   assert.equal(db.steamData(1), null)
   assert.equal(s.ids().length, 0)
 })
+
+test('Borrado reversible, segunda sincronización y recuperación de vínculos', (t) => {
+  const { db, api } = example(t),
+    profile = { steamid: '76561198000000000' },
+    list = [{ id: 12, name: 'Juego', minutes: 1 }]
+  api.memory({ aventura: 1, fecha: 100, nota: 'Mi recuerdo' })
+  db.link(1, 'game.exe')
+  db.reconcileSteam(profile, list)
+  db.cacheHero(1, 12, Buffer.from('abc'))
+  assert.equal(db.snapshot().games[0].fondo, 1)
+  db.start(1)
+  assert.throws(() => db.setRemoved(1, true), /sesión/)
+  db.end(1)
+  db.setRemoved(1, true)
+  assert.deepEqual(db.reconcileSteam(profile, list), [])
+  const state = db.snapshot()
+  for (const key of ['games', 'sessions', 'paths', 'memories'])
+    assert.equal(state[key].length, 0)
+  assert.equal(db.links().length, 0)
+  db.setRemoved(1, false)
+  assert.equal(db.reconcileSteam(profile, list)[0].id, 1)
+  assert.equal(db.snapshot().memories[0].nota, 'Mi recuerdo')
+  assert.equal(db.links().length, 1)
+})
+test('Steam recoge altas y minutos en segundo plano sin rescatar retirados', async (t) => {
+  const { db } = example(t),
+    steamid = '76561198000000000',
+    games = [{ appid: 2, name: 'Juego' }]
+  const request = async (url) => ({
+    ok: true,
+    json: async () =>
+      url.pathname.includes('GetOwnedGames')
+        ? { response: { games } }
+        : url.pathname.includes('GetPlayerSummaries')
+          ? { response: { players: [{ steamid }] } }
+          : {
+              playerstats: {
+                steamID: steamid,
+                success: true,
+                achievements: [],
+              },
+            },
+  })
+  const s = require('./steam.cjs')(
+    db,
+    () => {},
+    request,
+    () => {},
+    { login: async () => steamid, delay: 0 },
+  )
+  t.after(() => s.stop())
+  await s.login()
+  await s.connect('f'.repeat(32))
+  games.push({ appid: 3, name: 'Nuevo' })
+  games[0].playtime_forever = 65
+  await s.checkLibrary(true)
+  assert.equal(
+    db.snapshot().games.find((g) => g.id === 1).info.steamMinutes,
+    65,
+  )
+  assert.equal(db.snapshot().games.length, 2)
+  db.setRemoved(1, true)
+  s.exclude(1)
+  await s.checkLibrary(true)
+  assert.equal(db.snapshot().games.length, 1)
+  assert.deepEqual(s.ids(), [2])
+})
+test('Knox reemplaza metas genéricas una sola vez y conserva favoritas', (t) => {
+  const { db, api } = example(t)
+  db.ledger.create(1, '', '', '')
+  const first = db.ledger.list()[0]
+  db.ledger.edit({ id: first.id, op: 'star' })
+  api.game({ id: 1, titulo: 'Project Zomboid', info: {} })
+  for (let i = 0; i < 2; i++) db.ledger.create(1, '', '', '', true)
+  const list = db.ledger.list()
+  assert.equal(list.filter((m) => m.code.startsWith('knox-')).length, 14)
+  assert.ok(list.find((m) => m.id === first.id)?.favorite)
+  assert.equal(list.length, 15)
+})
+test('Red Dead Redemption II elige la grabación del álbum oficial', async () => {
+  const service = require('./music.cjs').musicService(async (url) => {
+    assert.ok(url.endsWith('/track/688442482'))
+    return {
+      ok: true,
+      json: async () => ({
+        id: 688442482,
+        preview: 'ok',
+        title: 'Unshaken',
+        artist: { name: "D'Angelo" },
+        album: { id: 123, title: 'The Music of Red Dead Redemption 2' },
+      }),
+    }
+  })
+  for (const title of [
+    'Red Dead Redemption 2',
+    'Red Dead Redemption II',
+    'Red Dead Redemption 2: Ultimate Edition',
+  ])
+    assert.equal((await service.theme(title)).title, 'Unshaken')
+})
+
+test('La selección musical descarta imitaciones, álbumes homónimos y secuelas', async () => {
+  const service = require('./music.cjs').musicService(async (url) => {
+    if (url.includes('search/album'))
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            'Orbital Soundtrack Type',
+            'Music from Orbital 2 Soundtrack',
+            'Orbital',
+            'The Music of Orbital (Original Soundtrack)',
+          ].map((title, i) => ({ id: i + 1, title })),
+        }),
+      }
+    if (!url.includes('album/4/')) throw Error('Álbum ajeno')
+    return {
+      ok: true,
+      json: async () => ({
+        data: [
+          { id: 88, title: 'Main Theme', preview: 'ok', rank: 4 },
+          { id: 89, title: 'Other', preview: 'ok', rank: 99999 },
+        ],
+      }),
+    }
+  })
+  assert.equal((await service.theme('Orbital')).id, 88)
+})

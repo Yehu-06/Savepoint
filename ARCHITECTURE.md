@@ -71,3 +71,13 @@ visit registra el rectángulo de la portada visible antes de cambiar de vista. r
 ## 0.21.0 · De portada a panorámica
 
 journey.js captura los límites de la portada y los bloques visibles antes del cambio de pantalla. La cuadrícula se copia por filas visibles. Dos capas inertes y sin identificadores de los controles originales conservan la vista saliente y el arte. Web Animations interpola 49 muestras del recorte, la escala y el fundido. La navegación elimina las capas al cancelar o terminar. El reproductor sigue en la vista real. El retorno recupera la posición de la tarjeta y reproduce la trayectoria inversa. Con movimiento reducido se omite la expansión.
+
+## 0.22.0 · Sincronización incremental y cronología
+
+Steam consulta GetOwnedGames cada 90 segundos y al recuperar el foco con 30 segundos de margen. Compara los AppID, nombres y minutos con la lista anterior. Reutiliza la cola existente para revisar logros sin reiniciarla. El cierre cancela el intervalo y las consultas asociadas a la cola. Las respuestas vacías no eliminan la biblioteca. Sigue existiendo la actualización manual.
+
+La clave removedGames de trophy_meta conserva los identificadores locales excluidos. La reconciliación incluye las filas retiradas al resolver coincidencias y omite sus trabajos. Se filtran las relaciones en la instantánea, los clips en el proceso principal y los ejecutables al iniciar el monitor. Se conserva el registro completo en la copia de seguridad. No cambia el esquema. La recuperación mantiene el mismo identificador.
+
+album://steamhero consulta el arte panorámico y, si falta, prueba capturas y fondos de la tienda antes de la cabecera. La caché diferencia formato y AppID. La inserción en fondos comprueba el AppID y conserva fondos anteriores. La selección musical automática prioriza la elección manual, la grabación identificada y los álbumes coincidentes. El buscador manual sigue admitiendo otras versiones.
+
+La cronología presenta 60 entradas por bloque a partir de la instantánea local. En Personajes las aventuras y fichas existentes conservan sus propios editores. Los desafíos de Knox se generan localmente y la sustitución opcional del catálogo anterior se ejecuta en una transacción.

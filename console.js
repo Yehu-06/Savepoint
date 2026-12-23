@@ -100,9 +100,11 @@ function glints() {
 }
 function backdrop(g, a) {
   const m = a && memories(a.id).find((x) => x.imagen)
-  if (m && (!g.fondo || data.prefs.personal))
+  const steamHero = g?.info.steamOwner && !data.prefs.offline && !active()
+  if (m && ((!g.fondo && !steamHero) || data.prefs.personal))
     return photo('memory', m.id, 'back')
   if (g?.fondo) return photo('backdrop', g.id, 'back')
+  if (steamHero) return photo('steamhero', g.id, 'back')
   if (!g?.imagen && g?.info.steamOwner && !data.prefs.offline)
     return (
       photo('steamart', g.id, 'back softened') +

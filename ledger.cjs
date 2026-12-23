@@ -174,13 +174,28 @@ module.exports = function ledger({
     }
     check(id)
   }
-  function create(id, edition, description, reference) {
+  function create(id, edition, description, reference, upgrade = false) {
     const g = game(id)
-    if (official(id) || one('SELECT 1 FROM collections WHERE juego=?', id))
-      return
+    const existing = one('SELECT 1 FROM collections WHERE juego=?', id)
+    if (official(id) || (existing && !upgrade)) return
+    const goals = generate(g.title, description, edition, reference)
     transaction(() => {
-      run('INSERT INTO collections(juego,edition) VALUES(?,?)', id, edition)
-      for (const x of generate(g.title, description, edition, reference))
+      if (existing) {
+        if (
+          !goals[0]?.code.startsWith('knox-') ||
+          one(
+            "SELECT 1 FROM medals WHERE juego=? AND (source='award' OR code LIKE 'knox-%')",
+            id,
+          )
+        )
+          return
+        run(
+          "DELETE FROM medals WHERE juego=? AND source='local' AND done=0 AND favorite=0 AND reference!='Editado por ti'",
+          id,
+        )
+      } else
+        run('INSERT INTO collections(juego,edition) VALUES(?,?)', id, edition)
+      for (const x of goals)
         run(
           `INSERT INTO medals(juego,source,code,name,description,tier,method,detector,reference) VALUES(?,'local',?,?,?,?,?,?,?)`,
           id,

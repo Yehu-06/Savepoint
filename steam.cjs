@@ -12,13 +12,31 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
     working,
     remembered = false,
     restoring = false
+  let timer,
+    checking = false,
+    lastCheck = 0,
+    draining = false
   const stopQueue = () => {
+    clearInterval(timer)
+    draining = false
     epoch++
     queue = []
     connections.clear()
     report = null
     working?.abort()
     working = undefined
+  }
+  function drain(token) {
+    if (draining) return
+    draining = true
+    runQueue(token)
+      .catch((e) => {
+        if (token === epoch && e.name !== 'AbortError')
+          update('No se pudo completar la sincronización de Steam.')
+      })
+      .finally(() => {
+        if (token === epoch) draining = false
+      })
   }
   async function runQueue(token) {
     const signal = working.signal
@@ -75,10 +93,77 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       } else queue.push(job)
     }
     update('')
-    runQueue(token).catch((e) => {
-      if (token === epoch && e.name !== 'AbortError')
-        update('No se pudo completar la sincronización de Steam.')
-    })
+    drain(token)
+    scheduleLibraryCheck()
+  }
+  function scheduleLibraryCheck() {
+    clearInterval(timer)
+    lastCheck = Date.now()
+    timer = setInterval(() => checkLibrary().catch(() => {}), 90000)
+    timer.unref()
+  }
+  async function checkLibrary(force = false) {
+    if (
+      !account ||
+      restoring ||
+      checking ||
+      db.preferences().offline ||
+      (!force && Date.now() - lastCheck < 30000)
+    )
+      return
+    const token = epoch,
+      { steamid, key } = account
+    checking = true
+    lastCheck = Date.now()
+    try {
+      if (!report) {
+        await connect(key, remembered)
+        return
+      }
+      const { response } = await api(
+        'IPlayerService/GetOwnedGames/v1',
+        { steamid, include_appinfo: 1, include_played_free_games: 1 },
+        key,
+      )
+      if (
+        token !== epoch ||
+        db.preferences().offline ||
+        !Array.isArray(response?.games) ||
+        !response.games.length
+      )
+        return
+      const list = libraryRows(response.games)
+      if (!list.size) return
+      const prior = new Map(
+        (db.ledger.meta('owned') || []).map((g) => [g.id, g]),
+      )
+      const changed = [...list.values()].filter(
+        (g) =>
+          g.minutes !== prior.get(g.id)?.minutes ||
+          g.name !== prior.get(g.id)?.name,
+      )
+      if (!force && !changed.length && prior.size === list.size) return
+      const profile = {
+        ...db.ledger.meta('profile'),
+        date: Date.now(),
+        count: list.size,
+      }
+      const jobs = db.reconcileSteam(profile, [...list.values()])
+      const queued = new Set(queue.map((job) => job.id))
+      const changedIds = new Set(changed.map((g) => String(g.id)))
+      for (const job of jobs) {
+        if (connections.has(job.id) && !changedIds.has(job.appid)) continue
+        connections.set(job.id, { steamid, key, appid: job.appid })
+        if (pending.has(job.id) || queued.has(job.id)) continue
+        queue.push(job)
+        report.total++
+      }
+      report.skipped = list.size - jobs.length
+      update('')
+      drain(token)
+    } finally {
+      checking = false
+    }
   }
   const connections = new Map(),
     pending = new Map()
@@ -229,7 +314,7 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
               : 0),
         }
       })
-      if (generation !== epoch) throw Error()
+      if (generation !== epoch || db.removed(id)) return false
       const before = new Set(db.ledger.won(id))
       const link = 'link-' + steamid + '-' + appid
       if (db.ledger.meta(link) && db.ledger.meta(link) !== id) throw Error()
@@ -255,6 +340,21 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       if (pending.get(id) === generation) pending.delete(id)
     }
   }
+  function libraryRows(games) {
+    const list = new Map()
+    for (const g of games)
+      if (
+        Number.isSafeInteger(g.appid) &&
+        g.appid > 0 &&
+        typeof g.name === 'string'
+      )
+        list.set(g.appid, {
+          id: g.appid,
+          name: g.name,
+          minutes: Math.max(0, Number(g.playtime_forever) || 0),
+        })
+    return list
+  }
   async function connect(key, remember = false, force = false) {
     if (!verified || typeof key !== 'string' || !/^[a-f0-9]{32}$/i.test(key))
       throw Error('Inicia sesión con Steam y comprueba la clave.')
@@ -279,18 +379,7 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       throw Error(
         'Biblioteca no disponible. Revisa la clave y la privacidad de los juegos.',
       )
-    const list = new Map()
-    for (const g of games)
-      if (
-        Number.isSafeInteger(g.appid) &&
-        g.appid > 0 &&
-        typeof g.name === 'string'
-      )
-        list.set(g.appid, {
-          id: g.appid,
-          name: g.name,
-          minutes: Math.max(0, Number(g.playtime_forever) || 0),
-        })
+    const list = libraryRows(games)
     if (!list.size) throw Error('Biblioteca vacía.')
     const profile = {
       steamid,
@@ -329,6 +418,7 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       if (!db.preferences().offline) await connect(key, true)
       else update('')
     } catch {
+      if (epoch === generation && account && !report) scheduleLibraryCheck()
       if (epoch === generation)
         update('Steam sin conexión. Se conserva la última sincronización.')
     } finally {
@@ -339,6 +429,15 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
     sync,
     connect,
     restore,
+    checkLibrary,
+    exclude(id) {
+      connections.delete(id)
+      queue = queue.filter((j) => j.id !== id)
+      if (report) {
+        report.empty = report.empty.filter((item) => item !== id)
+        report.total = report.checked + queue.length + Number(pending.size > 0)
+      }
+    },
     status: () => ({ remembered, restoring, ...report }),
     prioritize(id) {
       const i = queue.findIndex((job) => job.id === id)

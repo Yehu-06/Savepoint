@@ -172,6 +172,12 @@ function go(next) {
     if (scene) transitionSource = { scene, previous: captureView() }
   } else if (next === 'game' && transitionSource)
     transitionSource.previous = captureView()
+  if (next === 'history' && page !== 'history') {
+    historyMap = false
+    storyLimit = 60
+    storyGame = 0
+    storyType = ''
+  }
   page = next
   filter = back?.filter || ''
   query = back?.query || ''
@@ -317,7 +323,10 @@ function detail() {
     content =
       heading(
         'Ficha del juego',
-        btn('editGame', 'Editar juego', 'pencil', g.id),
+        '<div class="actions">' +
+          btn('editGame', 'Editar juego', 'pencil', g.id) +
+          btn('trashGame', 'Borrar juego', 'trash-2', g.id, 'danger') +
+          '</div>',
       ) +
       `<article class="pad"><div class="actions">${fields(i, ['tienda', 'genero', 'coleccion', 'tier', 'compra'])}
    ${i.nota ? esc(i.nota) + '/10' : ''} ${i.precio ? esc(i.precio) + ' €' : ''} · ${duration(gameTime(g))}</div><p>${esc([i.studio, i.year].filter(Boolean).join(' · '))}</p><p>${esc(i.description)}</p><p>${esc(i.comentario)}</p><p>${esc(i.favoritos)}</p></article>` +
@@ -678,6 +687,21 @@ function settings() {
     clipOptions() +
     heading('Cuenta de Steam') +
     steamAccountPanel() +
+    (data.removedGames?.length
+      ? heading('Juegos borrados') +
+        '<article class="pad"><p>Estos juegos quedan fuera de la sincronización. Puedes recuperarlos con sus recuerdos y partidas.</p>' +
+        data.removedGames
+          .map(
+            (g) =>
+              '<div class="row"><strong>' +
+              esc(g.titulo) +
+              '</strong>' +
+              btn('recoverGame', 'Restaurar', 'plus', g.id) +
+              '</div>',
+          )
+          .join('') +
+        '</article>'
+      : '') +
     heading('Inicio') +
     '<article class="pad">' +
     check(
@@ -721,7 +745,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.13.0</p>`
+    `<p>Savepoint · 0.22.0</p>`
   )
 }
 function tick() {
@@ -748,9 +772,9 @@ function draw() {
     library,
     game: detail,
     discover: discoverView,
-    history: influenceMap,
+    history: storyView,
     music: musicView,
-    people: globalCards,
+    people: characterView,
     awards: museum,
     ranks,
     stats,
@@ -950,9 +974,9 @@ function editPath(a) {
     async ({ nombre, ...info }) => {
       pathId = await call('adventure', {
         id: a?.id,
-        juego: gameId,
+        juego: a?.juego || gameId,
         nombre,
-        info,
+        info: { ...i, ...info },
       })
       tab = 'diary'
     },
@@ -1085,7 +1109,10 @@ function editCard(tipo, id, c) {
         'required',
       ) +
       (tipo === 'personaje'
-        ? input('rol', 'Papel en la historia', d.rol)
+        ? input('rol', 'Papel en la historia', d.rol) +
+          input('origen', 'Facción u origen', d.origen) +
+          input('equipo', 'Habilidades o equipo', d.equipo) +
+          area('decision', 'Una decisión que recuerdas', d.decision)
         : '') +
       (tipo === 'cancion'
         ? input('lista', 'Lista de reproducción', d.lista)
@@ -1247,11 +1274,72 @@ async function action(key, id) {
       return writeLetter(id)
     case 'reveal':
       return openLetter(id)
+    case 'choosePlayer': {
+      const eligible = data.paths.filter(
+        (a) => !castGame || a.juego === castGame,
+      )
+      return modal(
+        'Elige una partida',
+        '<p>Guarda el personaje, la clase y el equipo en su partida. Puedes volver aquí para actualizarlos.</p>' +
+          select(
+            'path',
+            'Partida',
+            eligible.map((a) => [
+              a.id,
+              game(a.juego).titulo + ' · ' + a.nombre,
+            ]),
+            eligible[0]?.id,
+          ) +
+          btn('playerDetails', 'Continuar', 'chevron-right', '', 'primary'),
+      )
+    }
+    case 'playerDetails': {
+      const a = pathFor(Number($('form [name=path]').value))
+      $('dialog').close()
+      return editPath(a)
+    }
+    case 'trashGame':
+      return modal(
+        'Borrar de Savepoint',
+        '<p>¿Retirar <strong>' +
+          esc(game(id).titulo) +
+          '</strong> de la biblioteca? Steam no volverá a añadirlo al sincronizar. El juego seguirá en tu cuenta y podrás recuperar tus datos desde Ajustes.</p><div class="actions">' +
+          btn('cancel', 'Cancelar') +
+          btn('confirmTrash', 'Borrar juego', 'trash-2', id, 'danger') +
+          '</div>',
+      )
+    case 'confirmTrash':
+      await call('removeGame', { id })
+      $('dialog').close()
+      stopCardMusic()
+      stopSample()
+      if (by(data.cards, playing)?.juego === id) {
+        audio.pause()
+        $('#player').hidden = true
+      }
+      shelfReturn = null
+      homeReturn = null
+      roomId = 0
+      data = await call('state')
+      go('library')
+      return notify('Juego retirado. Puedes recuperarlo en Ajustes.')
+    case 'recoverGame':
+      await call('restoreGame', { id })
+      await refresh()
+      return notify('Juego restaurado')
+    case 'showMap':
+      historyMap = !historyMap
+      mapTrail.length = 0
+      return draw()
+    case 'moreStory':
+      storyLimit += 60
+      return draw()
     case 'mapBack':
       focusGame = mapTrail.pop()
       draw()
       return revealMenu('map')
     case 'focusMap':
+      historyMap = true
       if (focusGame !== id) mapTrail.push(focusGame)
       focusGame = id
       draw()
@@ -1447,6 +1535,15 @@ document.addEventListener('change', async (e) => {
   const el = e.target
   if (page === 'settings' && ['summary', 'diary'].includes(el.name)) {
     localStorage.setItem(el.name, el.checked ? 'on' : 'off')
+    return
+  }
+  if (['storyType', 'storyGame', 'castGame'].includes(el.id)) {
+    if (el.id === 'storyType') storyType = el.value
+    if (el.id === 'storyGame') storyGame = +el.value
+    if (el.id === 'castGame') castGame = +el.value
+    storyLimit = 60
+    draw()
+    document.getElementById(el.id)?.focus({ preventScroll: true })
     return
   }
   if (el.id === 'mapCenter') {

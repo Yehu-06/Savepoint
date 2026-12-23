@@ -260,7 +260,8 @@ function openContext() {
     btn('letter', 'Cápsula del tiempo', 'mail', pathId) +
     '<hr>' +
     btn('editGame', 'Editar juego', 'pencil', gameId) +
-    '<small>Datos comunes a todas las aventuras</small>'
+    '<small>Datos comunes a todas las aventuras</small>' +
+    btn('trashGame', 'Borrar juego', 'trash-2', gameId, 'danger')
   document.body.append(panel)
   placePanel(panel, b)
   panel.querySelector('button').focus({ preventScroll: true })
@@ -328,10 +329,14 @@ function preparePanorama() {
     image = sky?.querySelector('img.back')
   if (!image || (image.complete && image.naturalWidth)) return
   const g = game(page === 'game' ? gameId : shelfId)
-  if (!g?.imagen || !image.src.startsWith('album://backdrop/')) return
+  if (!g || !/^album:\/\/(?:backdrop|steamhero)\//.test(image.src)) return
   const placeholder = document.createElement('img')
   placeholder.className = 'back placeholder'
-  placeholder.src = 'album://game/' + g.id
+  placeholder.src = g.imagen
+    ? 'album://game/' + g.id
+    : g.info.steamOwner && !data.prefs.offline
+      ? 'album://steamart/' + g.id
+      : 'assets/odyssey.png'
   sky.prepend(placeholder)
   image.style.opacity = '0'
   image

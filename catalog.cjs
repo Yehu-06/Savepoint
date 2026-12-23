@@ -276,21 +276,40 @@ function catalog(request = fetch) {
     }
   }
   const loading = new Map()
-  async function steamArt(id) {
+  async function steamArt(id, wide = false) {
     if (!Number.isSafeInteger(id) || id < 1) return
-    const key = 'cover-' + id
+    const key = (wide ? 'hero-' : 'cover-') + id
+    async function download() {
+      if (!wide) return image(asset(id, 'library_600x900'), asset(id, 'header'))
+      const hero = await image(asset(id, 'library_hero'))
+      if (hero) return hero
+      const meta = await json(
+        'https://store.steampowered.com/api/appdetails?appids=' +
+          id +
+          '&l=spanish&cc=ES',
+        AbortSignal.timeout(4200),
+      )
+        .then((r) => r[id]?.data)
+        .catch(() => null)
+      return image(
+        meta?.screenshots?.[0]?.path_full,
+        meta?.background_raw,
+        meta?.header_image,
+        asset(id, 'header'),
+      )
+    }
     if (thumbs.has(key)) return thumbs.get(key)
-    if (!loading.has(id))
+    if (!loading.has(key))
       loading.set(
-        id,
-        image(asset(id, 'library_600x900'), asset(id, 'header'))
+        key,
+        download()
           .then((bytes) => {
             if (bytes && bytes.length < 1500000) keep(thumbs, key, bytes, 48)
             return bytes
           })
-          .finally(() => loading.delete(id)),
+          .finally(() => loading.delete(key)),
       )
-    return loading.get(id)
+    return loading.get(key)
   }
   return {
     search,

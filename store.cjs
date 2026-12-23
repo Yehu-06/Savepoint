@@ -218,8 +218,9 @@ function open(file, now = Date.now) {
       one('SELECT datos FROM opciones WHERE id=1')?.datos || '{}',
     )
   }
+  const removedIds = () => new Set(ledger.meta('removedGames') || [])
   function snapshot() {
-    return {
+    const state = {
       medals: ledger.list(),
       collections: ledger.collections(),
       steamProfile: ledger.meta('profile'),
@@ -255,6 +256,39 @@ function open(file, now = Date.now) {
       ),
       prefs: preferences(),
     }
+    const hidden = removedIds()
+    state.removedGames = state.games
+      .filter((g) => hidden.has(g.id))
+      .map(({ id, titulo }) => ({ id, titulo }))
+    if (!hidden.size) return state
+    const paths = new Set(
+      state.paths.filter((a) => hidden.has(a.juego)).map((a) => a.id),
+    )
+    const notes = new Set(
+      state.memories.filter((m) => paths.has(m.aventura)).map((m) => m.id),
+    )
+    state.games = state.games.filter((g) => !hidden.has(g.id))
+    for (const key of [
+      'medals',
+      'collections',
+      'rooms',
+      'eclipses',
+      'reveals',
+      'paths',
+      'cards',
+      'steam',
+      'favorites',
+      'echoes',
+    ])
+      state[key] = state[key].filter(
+        (row) =>
+          !hidden.has(row.juego) &&
+          !notes.has(row.recuerdo) &&
+          !(row.tipo === 'vinculo' && hidden.has(Number(row.datos.destino))),
+      )
+    for (const key of ['sessions', 'memories', 'capsules'])
+      state[key] = state[key].filter((row) => !paths.has(row.aventura))
+    return state
   }
   const actions = {
     state: snapshot,
@@ -573,7 +607,35 @@ function open(file, now = Date.now) {
         id,
       )?.aventura
     },
+    cacheHero(id, appid, bytes) {
+      run(
+        "INSERT OR IGNORE INTO fondos(juego,foto) SELECT id,? FROM juegos WHERE id=? AND json_extract(info,'$.appid')=?",
+        photo('data:image/jpeg;base64,' + bytes.toString('base64')),
+        id,
+        appid,
+      )
+    },
+    removed(id) {
+      return removedIds().has(id)
+    },
+    setRemoved(id, value) {
+      if (!one('SELECT id FROM juegos WHERE id=?', id))
+        throw Error('Juego inexistente')
+      if (
+        value &&
+        one(
+          'SELECT 1 FROM aventuras JOIN sesiones ON sesiones.aventura=aventuras.id WHERE aventuras.juego=? AND sesiones.fin IS NULL',
+          id,
+        )
+      )
+        throw Error('Termina la sesión antes de borrar este juego.')
+      const ids = removedIds()
+      if (value) ids.add(id)
+      else ids.delete(id)
+      ledger.set('removedGames', [...ids])
+    },
     reconcileSteam(profile, owned) {
+      const hidden = removedIds()
       const local = unpack(
         all(
           `SELECT j.id,j.titulo,j.info,json_extract(s.datos,'$.steamid') AS steamid,json_extract(s.datos,'$.appid') AS linked FROM juegos j LEFT JOIN steam s ON s.juego=j.id`,
@@ -588,6 +650,7 @@ function open(file, now = Date.now) {
       return transaction(() => {
         const jobs = []
         for (const { game, local: id, title } of matches) {
+          if (hidden.has(id)) continue
           const old = rows.get(id)
           const data = {
             ...old?.info,
@@ -666,10 +729,11 @@ function open(file, now = Date.now) {
       run('UPDATE juegos SET exe=? WHERE id=?', exe, id)
     },
     links() {
+      const hidden = removedIds()
       return all(
         `SELECT id,exe,(SELECT aventura FROM elegidas WHERE juego=juegos.id) AS elegida,
           (SELECT max(id) FROM aventuras WHERE juego=juegos.id) AS aventura FROM juegos WHERE exe IS NOT NULL`,
-      )
+      ).filter((g) => !hidden.has(g.id))
     },
     song(juego, ruta, nombre) {
       run(

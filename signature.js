@@ -157,7 +157,7 @@ function requestTheme(g, item) {
       const track =
         favorite?.datos || (await call('cardTheme', { query: g.titulo }))
       if (!valid()) return
-      if (!track) throw Error('Sin muestra')
+      if (!track) return stopCardMusic()
       state.title = track.title || g.titulo
       cardAudio.volume = 0
       cardAudio.src = 'album://sample/' + track.id

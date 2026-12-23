@@ -158,6 +158,24 @@ function musicService(request = fetch) {
     ['baldurs gate 3', 2435633395],
     ['minecraft', 3765726752],
     ['hollow knight', 3495446561],
+    ['red dead redemption 2', 688442482],
+    ['red dead redemption ii', 688442482],
+    ['red dead redemption', 2023251507],
+    ['elden ring', 1892294737],
+    ['skyrim', 3627500332],
+    ['the elder scrolls v skyrim', 3627500332],
+    ['stardew valley', 132826014],
+    ['the witcher 3 wild hunt', 448311842],
+    ['grand theft auto v', 2023238017],
+    ['grand theft auto v legacy', 2023238017],
+    ['grand theft auto v enhanced', 2023238017],
+    ['the last of us', 67770820],
+    ['the last of us part i', 67770820],
+    ['dark souls iii', 3069125331],
+    ['dark souls 3', 3069125331],
+    ['hades', 1078756182],
+    ['hades ii', 3649264232],
+    ['undertale', 413934252],
   ])
   async function theme(title) {
     const q = normal(title).replace(
@@ -165,7 +183,9 @@ function musicService(request = fetch) {
       '',
     )
     if (!q) return null
-    const id = signature.get(q)
+    const id = signature.get(
+      q.replace(/ (?:special|ultimate|standard|definitive) edition$/, ''),
+    )
     if (id) {
       const t = await get('track/' + id).catch(() => null)
       if (t?.id === id && t.preview && t.album)
@@ -182,6 +202,8 @@ function musicService(request = fetch) {
           },
         }
     }
+    // Never substitute a different recording for a known signature.
+    if (id) return null
     const avoid =
       /\b(?:tribute|covers?|karaoke|remix|lo fi|lofi|lullaby|piano version|fanmade|8 bit|metal version|instrumental version)\b/
     const albums = (
@@ -194,18 +216,24 @@ function musicService(request = fetch) {
     )
       .filter((a) => {
         const name = normal(a.title)
-        if (avoid.test(name)) return false
-        const base = name.split(
-          / (?:original|official|soundtrack|ost|music from|game soundtrack|volume|vol)\b/,
-        )[0]
+        if (
+          avoid.test(name) ||
+          avoid.test(normal(a.artist)) ||
+          /\b(?:soundtrack type|type beat|inspired by|unofficial|fan made|reimagined|no copyright|arrangements?)\b/.test(
+            name + ' ' + normal(a.artist),
+          )
+        )
+          return false
+        const base = name
+          .replace(/^(?:the music of|music from|music of|songs from) /, '')
+          .split(
+            / (?:original|official|sound ?track|ost|music from|game soundtrack|volume|vol)\b/,
+          )[0]
         return (
-          (base === q ||
-            base === q + ' the game' ||
-            name.startsWith('music from ' + q + ' ')) &&
-          (/soundtrack|\bost\b|original score|original game music|music from|volume alpha/.test(
+          (base === q || base === q + ' the game') &&
+          /sound ?track|\bost\b|original score|original game music|music from|volume alpha/.test(
             name,
-          ) ||
-            name === q)
+          )
         )
       })
       .slice(0, 3)
@@ -221,7 +249,7 @@ function musicService(request = fetch) {
       (/\b(main theme|title theme|opening theme|main menu)\b/.test(
         normal(t.title),
       ) || normal(t.title) === q
-        ? 85000
+        ? 10000000
         : 0)
     return (
       results

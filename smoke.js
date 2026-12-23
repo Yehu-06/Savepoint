@@ -570,7 +570,51 @@
     assert(pathId === 1, 'abrir otra partida')
     visit(1)
     assert(pathId === alt, 'abrir la partida fijada')
+    await call('memory', {
+      aventura: alt,
+      fecha: Date.now() - 40000,
+      nota: 'Una noche en Night City',
+      foto: art.hero,
+    })
+    await call('card', {
+      juego: 1,
+      tipo: 'personaje',
+      datos: {
+        nombre: 'Judy',
+        rol: 'Compañera',
+        comentario: 'La primera visita al lago',
+      },
+      foto: art.poster,
+    })
+    await refresh()
+    await action('people')
+    assert(
+      document.querySelectorAll('.castEntry').length === 2,
+      'personajes y partidas',
+    )
+    await snap('cast')
+    await action('choosePlayer')
+    await action('playerDetails')
+    assert($('form [name=personaje]'), 'acceso al protagonista')
+    $('dialog').close()
+    await call('memory', {
+      aventura: 1,
+      fecha: Date.now() - 86400000,
+      nota: 'El comienzo de la aventura',
+    })
+    await call('memory', {
+      aventura: 2,
+      fecha: Date.now() - 172800000,
+      nota: 'Una decisión difícil',
+    })
+    await refresh()
     await action('history')
+    assert(
+      $('.storyEvent')?.innerText.includes('Una noche en Night City'),
+      'línea temporal',
+    )
+    await snap('chronology')
+    await action('showMap')
     await action('focusMap', 1)
     assert(document.querySelectorAll('.branch').length === 4, 'mapa')
     await snap('atlas')
@@ -598,6 +642,45 @@
     await action('reveal', id)
     assert($('.letter').innerText.includes('Night City'), 'carta abierta')
     await snap('letter')
+    $('dialog').close()
+    visit(5)
+    await action('trashGame', 5)
+    await action('confirmTrash', 5)
+    assert(page === 'library' && !game(5), 'juego retirado')
+    await action('settings')
+    assert($('[data-act=recoverGame]'), 'opción de restaurar')
+    await action('recoverGame', 5)
+    assert(game(5) && cards('vinculo').length === 4, 'restauración')
+    const pz = await call('game', {
+      titulo: 'Project Zomboid',
+      nombre: 'Mi partida',
+      info: {
+        appid: 108600,
+        steamOwner: '76561198000000000',
+        steamImported: true,
+      },
+    })
+    await refresh()
+    visit(pz)
+    const banner = $('.scene img[src^="album://steamhero/"]')
+    assert(banner, 'panorámica importada')
+    await banner.decode()
+    assert(banner.naturalWidth > banner.naturalHeight, 'proporciones de banner')
+    $('#toast').hidden = true
+    await snap('importedHero')
+    await refresh()
+    assert(game(pz).fondo, 'panorámica guardada')
+    await call('prefs', { ...data.prefs, offline: true })
+    await call('generate', { id: pz })
+    await refresh()
+    await action('gallery', pz)
+    assert(
+      data.medals.filter((m) => m.juego === pz).length === 14,
+      'retos de Knox',
+    )
+    $('#toast').hidden = true
+    $('.vButtons')?.scrollIntoView()
+    await snap('knox')
     return
   }
   if (await call('soundTest')) {

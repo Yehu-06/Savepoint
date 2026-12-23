@@ -604,3 +604,240 @@ function planCapsule() {
     Math.min(2147483000, Math.max(10, next.fecha - Date.now() + 30)),
   )
 }
+
+let historyMap = false,
+  storyGame = 0,
+  storyType = '',
+  storyLimit = 60,
+  castGame = 0
+function gamePicker(id, selected) {
+  return (
+    '<select aria-label="Filtrar por juego" id="' +
+    id +
+    '">' +
+    options(
+      [
+        [0, 'Todos los juegos'],
+        ...data.games
+          .map((g) => [g.id, g.titulo])
+          .sort((a, b) => a[1].localeCompare(b[1])),
+      ],
+      selected,
+    ) +
+    '</select>'
+  )
+}
+function storyView() {
+  const switcher = btn(
+    'showMap',
+    historyMap ? 'Cronología' : 'Influencias',
+    historyMap ? 'arrow-left' : 'network',
+  )
+  if (historyMap) return heading('Influencias', switcher) + influenceMap()
+  const labels = {
+    session: 'Sesiones',
+    memory: 'Recuerdos',
+    medal: 'Logros',
+    letter: 'Cartas',
+  }
+  const toolbar = heading(
+    'Cronología',
+    '<div class="actions">' +
+      gamePicker('storyGame', storyGame) +
+      '<select id="storyType" aria-label="Filtrar por tipo">' +
+      options(
+        [['', 'Toda la actividad'], ...Object.entries(labels)],
+        storyType,
+      ) +
+      '</select>' +
+      switcher +
+      '</div>',
+  )
+  const events = []
+  const games = new Map(data.games.map((g) => [g.id, g]))
+  const adventures = new Map(data.paths.map((a) => [a.id, a]))
+  function add(kind, row, date, title, action) {
+    const a = adventures.get(row.aventura || row.adventure),
+      g = games.get(row.juego || a?.juego)
+    if (
+      !g ||
+      !date ||
+      (storyGame && g.id !== storyGame) ||
+      (storyType && kind !== storyType)
+    )
+      return
+    events.push({ kind, row, date, title, action, a, g })
+  }
+  for (const s of data.sessions)
+    add(
+      'session',
+      s,
+      s.inicio,
+      s.fin ? 'Partida de ' + duration(s.fin - s.inicio) : 'Jugando ahora',
+      'openPath',
+    )
+  for (const m of data.memories)
+    add(
+      'memory',
+      m,
+      m.fecha,
+      m.nota || 'Captura guardada',
+      m.imagen ? 'zoom' : 'editNote',
+    )
+  if (!data.prefs.quiet)
+    for (const m of data.medals)
+      if (m.done) add('medal', m, m.at, 'Logro · ' + m.name, 'gallery')
+  for (const c of data.capsules)
+    if (c.abierta) add('letter', c, c.abierta, 'Carta del pasado', 'reveal')
+  if (!events.length)
+    return (
+      toolbar +
+      empty(
+        'Sin actividad para mostrar',
+        'Aquí verás tus sesiones, recuerdos, logros con fecha y cartas abiertas.',
+      )
+    )
+  events.sort((a, b) => b.date - a.date)
+  let last = '',
+    html = ''
+  const fmt = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+  for (const { kind, row, date, title, action, a, g } of events.slice(
+    0,
+    storyLimit,
+  )) {
+    const day = fmt.format(date)
+    if (day !== last) {
+      last = day
+      html += '<h3>' + esc(day) + '</h3>'
+    }
+    const id = kind === 'medal' ? g.id : kind === 'session' ? a.id : row.id
+    const image =
+      kind === 'memory' && row.imagen ? photo('memory', row.id) : coverArt(g)
+    html +=
+      '<button class="storyEvent" data-act="' +
+      action +
+      '" data-id="' +
+      id +
+      '"><time>' +
+      local(date).slice(11, 16) +
+      '</time><span class="storyImage">' +
+      image +
+      '</span><span><b>' +
+      esc(g.titulo) +
+      '</b><small>' +
+      esc(a?.nombre || labels[kind]) +
+      '</small><span>' +
+      esc(title) +
+      '</span></span>' +
+      icon('chevron-right') +
+      '</button>'
+  }
+  return (
+    toolbar +
+    '<section class="storyLine">' +
+    html +
+    (events.length > storyLimit
+      ? btn('moreStory', 'Ver anteriores', 'chevron-right')
+      : '') +
+    '</section>'
+  )
+}
+function characterView() {
+  if (!data.games.length)
+    return empty(
+      'Tu primer personaje',
+      'Añade un juego a tu biblioteca para empezar.',
+    )
+  if (!game(castGame)) castGame = 0
+  const toolbar = heading(
+    'Personajes y partidas',
+    '<div class="actions">' +
+      gamePicker('castGame', castGame) +
+      btn(
+        'new-personaje',
+        'Añadir personaje',
+        'plus',
+        castGame || '',
+        'primary',
+      ) +
+      '</div>',
+  )
+  const players = data.paths.filter(
+    (a) =>
+      (!castGame || castGame === a.juego) &&
+      (a.info.personaje || a.info.clase || a.info.build),
+  )
+  const cast = cards('personaje', castGame).sort(
+    (a, b) => Number(!!b.datos.destacado) - Number(!!a.datos.destacado),
+  )
+  const render = (a, player) => {
+    const g = game(a.juego),
+      d = player ? a.info : a.datos
+    const image = player ? memories(a.id).find((m) => m.imagen) : null
+    const art =
+      player && image
+        ? photo('memory', image.id)
+        : a.imagen
+          ? photo('card', a.id)
+          : coverArt(g)
+    const name = player ? d.personaje || a.nombre : d.nombre
+    const detail = player
+      ? [d.clase, d.estado, d.dificultad]
+      : [d.rol, d.origen]
+    const build = player ? d.build : d.equipo
+    const note = player ? d.volver || d.detalles : d.comentario
+    return (
+      '<article class="castEntry"><div class="castArt">' +
+      art +
+      '</div><div class="pad"><small>' +
+      esc(g.titulo) +
+      (player ? ' · ' + esc(a.nombre) : d.destacado ? ' ★' : '') +
+      '</small><h3>' +
+      esc(name) +
+      '</h3><div class="muted">' +
+      esc(detail.filter(Boolean).join(' · ')) +
+      '</div>' +
+      (build ? '<p><b>Equipo</b> · ' + esc(build) + '</p>' : '') +
+      (note ? '<p>' + esc(note) + '</p>' : '') +
+      (d.decision
+        ? '<details><summary>Decisiones</summary><p>' +
+          esc(d.decision) +
+          '</p></details>'
+        : '') +
+      '<div class="actions">' +
+      (player
+        ? btn('openPath', 'Abrir partida', 'gamepad-2', a.id)
+        : btn('open', 'Ver juego', 'gamepad-2', g.id)) +
+      btn(player ? 'editPath' : 'card', 'Editar', 'pencil', a.id) +
+      '</div></div></article>'
+    )
+  }
+  return (
+    toolbar +
+    '<div class="castGroups"><section>' +
+    heading(
+      'Mis protagonistas',
+      btn('choosePlayer', 'Elegir partida', 'gamepad-2'),
+    ) +
+    (players.length
+      ? grid(players, (a) => render(a, true), 'castGrid')
+      : empty(
+          '¿Con quién juegas?',
+          'Edita una aventura y guarda su personaje, clase o equipo para tenerlos aquí.',
+        )) +
+    '</section><section>' +
+    heading('Personajes que recuerdo') +
+    (cast.length
+      ? grid(cast, (c) => render(c, false), 'castGrid')
+      : empty(
+          'Guarda a alguien que te marcó',
+          'Añade su retrato, su papel en la historia y las decisiones que compartiste.',
+        )) +
+    '</section></div>'
+  )
+}

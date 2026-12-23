@@ -79,3 +79,10 @@ La portada se eleva al abrir una aventura desde Inicio o Biblioteca. Una estrell
 ## 0.21.0 · De portada a panorámica
 
 En Inicio y Biblioteca la portada se expande hasta ocupar la cabecera. La imagen panorámica toma el relevo mientras aparecen los controles. Al volver, la cabecera se recoge hacia la tarjeta. Se retiran el giro y la estrella orbital de la transición anterior.
+
+## 0.22.0 · Biblioteca y cronología
+
+- Recuperación de banners de Steam, sincronización periódica, borrado reversible y restauración en Ajustes.
+- Temas musicales destacados para Red Dead Redemption 2, Elden Ring y otros juegos. Filtros de álbum, secuelas e imitaciones.
+- Catorce retos manuales para Project Zomboid, actualización opcional y nuevas reglas por mecánica para juegos sin guía.
+- Cronología con filtros y acceso al mapa de influencias. Protagonistas vinculados a partidas y fichas de personajes con equipo, origen y decisiones.
