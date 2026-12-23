@@ -473,6 +473,11 @@ async function launch() {
     }
   })
   const checkingPrices = new Set()
+  const priceIndex = require('./generated/instant-index.cjs').productIndex(
+    path.join(app.getPath('userData'), 'instant-products-v1.txt'),
+    () => quitting || db.preferences().offline || !!db.active(),
+  )
+  app.once('will-quit', () => priceIndex.close())
   async function instantPrice(id, url) {
     const row = discover.lookup(id)
     if (!row) throw Error('Juego desconocido.')
@@ -483,19 +488,12 @@ async function launch() {
       db.ledger.set(key, { disabled: true })
       return null
     }
-    const {
-      quote,
-      productURL,
-      knownProduct,
-    } = require('./generated/instant.cjs')
-    const product = url
-      ? productURL(url)
-      : saved?.disabled
-        ? null
-        : saved?.url || knownProduct(id)
-    if (!product) return null
+    const { quote, productURL } = require('./generated/instant.cjs')
+    const product = url ? productURL(url) : saved?.url
+    if (saved?.disabled && !url) return null
     if (
-      saved?.url === product &&
+      saved?.url &&
+      saved.url === product &&
       saved.name === row.name &&
       Date.now() - saved.checked < 3600000
     )
@@ -504,9 +502,16 @@ async function launch() {
       throw Error('Consulta en pausa durante una partida o en modo local.')
     checkingPrices.add(id)
     try {
-      const answer = await quote(product, row.name)
+      const matched = product || (await priceIndex.find(row.name))
+      if (quitting || !matched || db.preferences().offline || db.active())
+        return null
+      const answer = await quote(matched, row.name)
       const result = { ...answer, name: row.name }
-      if (!db.preferences().offline && db.ledger.meta(key)?.url === saved?.url)
+      if (
+        !quitting &&
+        !db.preferences().offline &&
+        db.ledger.meta(key)?.url === saved?.url
+      )
         db.ledger.set(key, result)
       return result
     } finally {
@@ -728,6 +733,7 @@ async function launch() {
             'chronology',
             'cast',
             'knox',
+            'proposal',
             'paths',
             'capsules',
             'letter',
@@ -791,8 +797,9 @@ async function launch() {
     if (action === 'prioritizeSteam') return steam.prioritize(p.id)
     if (action === 'logoutSteam') return steam.logout()
     if (action === 'noticePrefs') return alerts.configure(p)
-    if (action === 'upgradeGoals')
-      return db.ledger.create(p.id, '', '', '', true)
+    if (action === 'goalPreview') return services.preview(p.id, p.edition)
+    if (action === 'goalAccept')
+      return services.accept(p.id, p.token, p.codes, p.upgrade)
     if (action === 'generate') return services.generate(p.id, p.edition)
     if (action === 'advances') {
       if (p.unlink) return services.link(p.id, null)

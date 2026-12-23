@@ -1083,3 +1083,54 @@ body[data-page='home'] .scene small {
   font-size: 14px;
   color: var(--quiet);
 }
+
+.goalSource {
+  color: var(--mint);
+  margin: 14px 0;
+  font-weight: 650;
+}
+.goalOptions {
+  display: grid;
+  gap: 10px;
+}
+.goalOptions .goalOption {
+  display: grid;
+  grid-template-columns: 22px 50px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  cursor: pointer;
+  background: #0a1422;
+  line-height: 1.45;
+}
+.goalOption:has(input:checked) {
+  background: linear-gradient(115deg, #113034, #102134);
+  border-color: #82ffe544;
+}
+.goalOption input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mint);
+}
+.goalOption b,
+.goalOption small {
+  display: block;
+}
+.goalOption b {
+  color: var(--reading);
+  font-size: 18px;
+}
+.goalOption small {
+  color: var(--mint);
+}
+.goalOption img,
+.goalOption svg {
+  max-width: 48px;
+  max-height: 48px;
+}
+.goalOption:hover,
+.goalOption:focus-within {
+  border-color: var(--mint);
+}

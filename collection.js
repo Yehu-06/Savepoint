@@ -219,7 +219,7 @@ function displayRoom(g) {
  ${!collection && !hasSteam ? btn('pr-generate', 'Generar logros', 'plus', g.id, 'primary') : ''}
  ${collection && !hasSteam && /^project zomboid$/i.test(g.titulo.trim()) && !data.medals.some((m) => m.juego === g.id && (m.source === 'award' || m.code.startsWith('knox-'))) ? btn('pr-upgrade', 'Actualizar retos de Knox', 'sparkles', g.id, 'primary') : ''}
  ${steamGameStatus(g.id)}
- ${collection && !hasSteam && /^minecraft\b/i.test(g.titulo) ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
+ ${collection && !hasSteam && /^minecraft\b/i.test(g.titulo) && !/bedrock/i.test(collection.edition + ' ' + g.titulo) && (/java/i.test(collection.edition + ' ' + g.titulo) || collection.linked) ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
  ${p.epitaph ? '<h3>' + esc(p.epitaph) + '</h3>' : ''}
  ${collection ? '<p>' + esc(collection.edition || 'Catálogo de Savepoint') + (hasSteam ? ' · Se conserva el catálogo local. Solo Steam cuenta para el progreso oficial.' : '') + '</p>' : ''}
  ${items.length ? medalSection() : empty('Tu primera meta', 'Sincroniza Steam o genera un catálogo de Savepoint a partir de la ficha y las fuentes disponibles.')}
@@ -462,24 +462,123 @@ async function collectionAction(key, id) {
       `<div class="vFocus plus">${prize('plus')}<p>Solo tú puedes conceder esta distinción. Confirma que has completado todo el contenido de ${esc(g.titulo)}, incluso lo que queda fuera de los logros.</p></div><label class="check"><input type="checkbox" required>He completado todo el juego</label>`,
       () => call('plus', { id: g.id }),
     )
-  if (key === 'upgrade')
+  if (key === 'generate' || key === 'upgrade') {
+    const upgrade = key === 'upgrade'
+    const edition =
+      /^minecraft(?:\s*:?\s*(?:java|bedrock)(?: edition)?)?$/i.test(
+        g.titulo.trim(),
+      )
+        ? select(
+            'edition',
+            'Edición y modo',
+            ['Java', 'Java Hardcore', 'Bedrock', 'Bedrock Hardcore'],
+            /bedrock/i.test(g.titulo) ? 'Bedrock' : 'Java',
+          )
+        : input('edition', 'Edición o modo (opcional)', '')
     return modal(
-      'Actualizar retos de Knox',
-      '<p>Se sustituirán los retos pendientes genéricos por 14 desafíos de Project Zomboid. Se conservan los logros conseguidos, editados o destacados. Las nuevas metas se confirman a mano.</p>',
-      () => call('upgradeGoals', { id: g.id }),
+      'Preparar retos · ' + g.titulo,
+      (upgrade
+        ? '<p>Se reemplazarán las metas genéricas pendientes. Se conservan las conseguidas, editadas y favoritas.</p>'
+        : '') +
+        '<p>Revisa los objetivos antes de guardarlos. Los retos que elijas contarán para Eclipse.</p>' +
+        edition +
+        '<p>' +
+        (data.prefs.offline || active()
+          ? 'Se usará solo información local.'
+          : 'Si falta una guía, se consultará la ficha de Steam por nombre o AppID.') +
+        '</p>' +
+        '<div class="actions">' +
+        btn('cancel', 'Cancelar') +
+        btn(
+          upgrade ? 'pr-previewUpgrade' : 'pr-preview',
+          'Ver propuesta',
+          'sparkles',
+          g.id,
+          'primary',
+        ) +
+        '</div>',
     )
-  if (key === 'generate')
-    return modal(
-      'Generar logros de Savepoint',
-      '<p>' +
-        esc(g.titulo) +
-        ' · Se conservará un catálogo editable. Si faltan fuentes fiables, solo se propondrán metas personales y de diario.</p>' +
-        input('edition', 'Edición, versión o modo', g.info.tienda || '') +
-        (data.prefs.offline
-          ? '<p>Solo se usarán datos locales.</p>'
-          : '<p>Se buscará una coincidencia exacta en el catálogo en línea. El título puede enviarse a sus proveedores.</p>'),
-      (f) => call('generate', { id: g.id, edition: f.edition }),
-    )
+  }
+  if (key === 'preview' || key === 'previewUpgrade') {
+    const upgrade = key === 'previewUpgrade'
+    const field = $('form [name=edition]')
+    if (!field || g.id !== id) return
+    const trigger = $('form .primary')
+    field.disabled = true
+    trigger.disabled = true
+    trigger.textContent = 'Preparando…'
+    try {
+      const { token, goals } = await call('goalPreview', {
+        id,
+        edition: field.value,
+      })
+      if (!field.isConnected || !$('dialog').open || roomId !== id) return
+      const enough = goals.length >= 3
+      const intro = enough
+        ? 'Elige al menos tres retos. Desmarca los que no encajen con tu partida.'
+        : 'Faltan mecánicas verificables para crear tres retos. La vitrina se mantiene sin cambios.'
+      const list = goals
+        .map(
+          (x) =>
+            '<label class="goalOption"><input type="checkbox" name="goal-' +
+            x.code +
+            '" ' +
+            (x.optional ? '' : 'checked') +
+            (enough ? '' : ' disabled') +
+            '>' +
+            prize(x.tier) +
+            '<span><small>' +
+            esc(medalNames[x.tier]) +
+            ' · ' +
+            (x.detector.startsWith('minecraft:')
+              ? 'Compatible con avances Java'
+              : 'Manual') +
+            (x.optional ? ' · Depende de tu partida' : '') +
+            '</small><b>' +
+            esc(x.name) +
+            '</b>' +
+            esc(x.description) +
+            '</span></label>',
+        )
+        .join('')
+      modal(
+        'Propuesta · ' + g.titulo,
+        '<p>' +
+          intro +
+          '</p>' +
+          (goals.length
+            ? '<div class="goalSource">' +
+              esc(goals[0].reference) +
+              ' · ' +
+              goals.length +
+              ' retos</div>'
+            : '') +
+          '<section class="goalOptions">' +
+          list +
+          '</section>' +
+          (!enough ? btn('cancel', 'Volver a la vitrina') : ''),
+        enough
+          ? async (values) => {
+              const codes = goals
+                .filter((x) => values['goal-' + x.code])
+                .map((x) => x.code)
+              if (codes.length < 3)
+                throw Error(
+                  'Selecciona al menos tres retos para guardar el catálogo.',
+                )
+              await call('goalAccept', { id, token, codes, upgrade })
+            }
+          : undefined,
+      )
+    } catch (error) {
+      if (field.isConnected) $('#error').textContent = error.message
+    } finally {
+      field.disabled = false
+      trigger.disabled = false
+      trigger.textContent = 'Ver propuesta'
+    }
+    return
+  }
   if (key === 'advances') {
     const c = data.collections.find((x) => x.juego === g.id)
     await call('advances', { id: g.id, unlink: !!c?.linked })

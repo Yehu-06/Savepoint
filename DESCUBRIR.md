@@ -37,3 +37,7 @@ La consulta informativa usa fichas concretas. No se encontró una API pública o
 Se probaron tres fichas. [Silksong](https://www.instant-gaming.com/es/3952-comprar-hollow-knight-silksong-pc-mac-steam/) y [Euro Truck Simulator 2](https://www.instant-gaming.com/es/309-comprar-euro-truck-simulator-2-pc-mac-juego-steam-europe-us-canada/) tenían importes en EUR y existencias en la prueba. [Stardew Valley](https://www.instant-gaming.com/es/1767-comprar-stardew-valley-pc-mac-juego-steam/) tenía precio y figuraba agotado. El stock tiene prioridad. Estas observaciones son temporales.
 
 La integración es experimental. No hay garantía de que se mantenga el marcado de las páginas. El título de la ficha española debe coincidir con el nombre guardado tras normalizar marcas y espacios. Un título localizado, una edición diferente o una región desconocida explícita pueden impedir la consulta. Si falta el texto de región se indica. No se certifica el importe final. Los filtros globales de ofertas siguen usando Steam.
+
+## Asociación automática · 0.23.0
+
+Se retiraron las tres asignaciones fijas. El índice español de productos permite recuperar el identificador de la URL por nombre. Los duplicados y las regiones incompatibles se omiten. El usuario puede corregir una asociación o desactivarla. La caché de precio dura una hora y la de rutas, siete días. Se consultan precios de referencia en euros para PC Steam. Un título localizado diferente, cambio de ruta o metadatos incompletos puede impedir la coincidencia.

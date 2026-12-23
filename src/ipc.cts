@@ -32,7 +32,8 @@ const commands = {
   restoreGame: ['id'],
   logoutSteam: [],
   generate: ['id'],
-  upgradeGoals: ['id'],
+  goalPreview: ['id'],
+  goalAccept: ['id'],
   medal: ['id'],
   plus: ['id'],
   advances: ['id'],
@@ -164,7 +165,22 @@ export function accepts(
       typeof p.key === 'string' &&
       /^[a-f0-9]{32}$/i.test(p.key)
     )
-  if (action === 'generate' && p.edition !== undefined)
+  if (action === 'goalAccept')
+    return (
+      id(p.token) &&
+      typeof p.upgrade === 'boolean' &&
+      Array.isArray(p.codes) &&
+      p.codes.length >= 3 &&
+      p.codes.length <= 64 &&
+      p.codes.every(
+        (x: unknown) => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x),
+      ) &&
+      new Set(p.codes).size === p.codes.length
+    )
+  if (
+    (action === 'generate' || action === 'goalPreview') &&
+    p.edition !== undefined
+  )
     return typeof p.edition === 'string' && p.edition.length <= 100
   if (action === 'pin') return p.aventura === null || id(p.aventura)
   if (action === 'adventure' && !p.id && !id(p.juego)) return false

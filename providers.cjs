@@ -66,6 +66,40 @@ async function research(g, offline, catalog) {
 }
 function providers(db, update, announce, catalog) {
   const ledger = db.ledger
+  const { generate, conditionalGoal } = require('./generated/medals.cjs')
+  let draft,
+    sequence = 0
+  async function prepare(id, edition, automatic = false) {
+    const game = ledger.game(id)
+    edition = String(edition || '')
+      .trim()
+      .slice(0, 100)
+    const local = generate(game.title, '', edition, '')
+    const facts =
+      local.length || automatic
+        ? { description: '', reference: '' }
+        : await research(
+            game,
+            db.preferences().offline || !!db.active(),
+            catalog,
+          )
+    const goals = generate(
+      game.title,
+      facts.description,
+      edition,
+      facts.reference,
+    )
+    return {
+      id,
+      title: game.title,
+      edition,
+      ...facts,
+      goals: goals.map((goal) => ({
+        ...goal,
+        optional: conditionalGoal(goal.code),
+      })),
+    }
+  }
   let watcher,
     timer,
     current,
@@ -136,25 +170,62 @@ function providers(db, update, announce, catalog) {
       if (file) ledger.detect(id, events)
       watch()
     },
+    async preview(id, edition) {
+      if (ledger.official(id) || db.removed(id))
+        throw Error('El juego ya tiene logros de Steam o no está disponible.')
+      const token = ++sequence
+      const result = await prepare(id, edition)
+      if (token !== sequence) throw Error('La selección ha cambiado.')
+      draft = { ...result, token }
+      return { token, goals: result.goals }
+    },
+    accept(id, token, codes, upgrade) {
+      if (
+        !draft ||
+        draft.token !== token ||
+        draft.id !== id ||
+        db.removed(id) ||
+        ledger.official(id) ||
+        ledger.game(id).title !== draft.title
+      )
+        throw Error('La ficha ha cambiado. Vuelve a preparar los retos.')
+      const existing = ledger.collections().some((c) => c.juego === id)
+      if (existing !== upgrade)
+        throw Error('El catálogo ha cambiado. Reabre la vitrina.')
+      ledger.create(
+        id,
+        draft.edition,
+        draft.description,
+        draft.reference,
+        upgrade,
+        codes,
+      )
+      draft = undefined
+    },
     async generate(id, edition) {
       if (
         ledger.collections().some((x) => x.juego === id) ||
         ledger.official(id)
       )
         return
-      const g = ledger.game(id)
-      const { description, reference } = await research(
-        g,
-        db.preferences().offline,
-        catalog,
+      const result = await prepare(id, edition, true)
+      const selected = result.goals
+        .filter((x) => !x.optional)
+        .map((x) => x.code)
+      if (
+        selected.length < 3 ||
+        result.title !== ledger.game(id).title ||
+        db.removed(id) ||
+        result.reference
       )
+        return
       ledger.create(
         id,
-        String(edition || '')
-          .trim()
-          .slice(0, 100),
-        description,
-        reference,
+        result.edition,
+        result.description,
+        result.reference,
+        false,
+        selected,
       )
     },
     memory(adv) {

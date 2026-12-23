@@ -215,6 +215,13 @@
     await action('cancel')
     await action('gallery', 2)
     await action('pr-generate', 2)
+    await action('pr-preview', 2)
+    assert(
+      document.querySelectorAll('.goalOption').length === 6 &&
+        !trophies(2).length,
+      'borrador sin guardar',
+    )
+    await snap('proposal')
     const submit = async () => {
       $('form').requestSubmit()
       for (let j = 0; j < 180 && $('form').inert; j++)
@@ -222,7 +229,7 @@
       assert(!$('dialog').open, 'Formulario ' + $('#error')?.innerText)
     }
     await submit()
-    assert(trophies(2).length >= 8, 'Catálogo generado')
+    assert(trophies(2).length === 6, 'Catálogo generado')
     await action('pr-tier-gold')
     assert($('.vItem') && !$('.vItem .bronze'), 'Filtro')
     await action('pr-reset')
@@ -234,8 +241,8 @@
     })
     await refresh()
     assert(
-      trophies(2).find((x) => x.code === 'journal').done,
-      'Diario detectado',
+      !trophies(2).some((x) => x.done),
+      'El diario no desbloquea retos de juego',
     )
     for (let i = 1; i <= 2; i++)
       await call('memory', {
@@ -688,9 +695,19 @@
     await refresh()
     assert(game(pz).fondo, 'panorámica guardada')
     await call('prefs', { ...data.prefs, offline: true })
-    await call('generate', { id: pz })
-    await refresh()
     await action('gallery', pz)
+    await action('pr-generate', pz)
+    await action('pr-preview', pz)
+    assert(
+      document.querySelectorAll('.goalOption input:checked').length === 9,
+      'eventos de Knox opcionales',
+    )
+    for (const box of document.querySelectorAll('.goalOption input'))
+      box.checked = true
+    $('form').requestSubmit()
+    for (let i = 0; i < 80 && $('form').inert; i++)
+      await new Promise((r) => setTimeout(r, 25))
+    await refresh()
     assert(
       data.medals.filter((m) => m.juego === pz).length === 14,
       'retos de Knox',

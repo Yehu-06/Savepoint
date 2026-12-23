@@ -585,9 +585,33 @@ test('Steam conserva fecha y rareza al ganar, excluye edición manual y aguanta 
   db.ledger.plus(1)
   assert.equal(db.ledger.list().length, 4)
 })
+function legacyGoals(t) {
+  const file = path.join(folder(), 'legacy-goals.sqlite')
+  const old = open(file, () => 100000)
+  old.actions.game({ titulo: 'Juego', nombre: 'Primera', info: {} })
+  old.actions.adventure({ juego: 1, nombre: 'Segunda', info: {} })
+  old.close()
+  const raw = new DatabaseSync(file)
+  raw.exec("INSERT INTO collections(juego,edition) VALUES(1,'A')")
+  for (const [code, detector] of [
+    ['map', 'manual'],
+    ['journal', 'journal'],
+    ['intent', 'intent'],
+    ['close', 'manual'],
+  ]) {
+    raw
+      .prepare(
+        "INSERT INTO medals(juego,source,code,name,tier,method,detector,reference) VALUES (1,'local',?,?,'silver',?,?,'Ficha')",
+      )
+      .run(code, code, code === 'journal' ? 'auto' : 'manual', detector)
+  }
+  raw.close()
+  const db = open(file, () => 100000)
+  t.after(() => db.close())
+  return { db, api: db.actions }
+}
 test('Catálogo permanente, recuerdos por partida y cierre de Savepoint', (t) => {
-  const { db, api } = example(t)
-  db.ledger.create(1, 'A', 'mundo abierto', 'Ficha')
+  const { db, api } = legacyGoals(t)
   const items = db.ledger.list()
   assert.equal(items.length, 4)
   assert.ok(items.every((m) => m.pct === null))
@@ -698,13 +722,23 @@ test('OpenID exige confirmación directa, nonce reciente, endpoint y retorno fir
   p.set('openid.response_nonce', '2020-01-01T00:00:00Zabc')
   await assert.rejects(verify(p, origin, reply))
 })
-test('Se puede retirar la última meta pendiente sin conceder un Eclipse vacío', (t) => {
+test('Borrar el último reto pendiente no concede Eclipse', (t) => {
   const { db } = example(t)
-  db.ledger.create(1, '', '', '')
-  for (const m of db.ledger.list()) db.ledger.edit({ id: m.id, op: 'remove' })
-  assert.equal(db.ledger.list().length, 0)
-  db.ledger.create(1, '', '', '')
-  assert.equal(db.ledger.list().length, 0)
+  assert.throws(() => db.ledger.create(1, '', '', ''), /tres retos/)
+  assert.equal(db.ledger.collections().length, 0)
+  db.ledger.create(
+    1,
+    '',
+    'mundo abierto y coleccionables con puzles y múltiples finales',
+    'Ficha',
+  )
+  const items = db.ledger.list()
+  for (const x of items.slice(1)) db.ledger.edit({ id: x.id, op: 'confirm' })
+  assert.throws(
+    () => db.ledger.edit({ id: items[0].id, op: 'remove' }),
+    /pendiente/,
+  )
+  assert.equal(db.snapshot().eclipses.length, 0)
 })
 test('La migración conserva un Eclipse personal antiguo sin confundirlo con Steam', () => {
   const file = path.join(folder(), 'old.sqlite')
@@ -1126,8 +1160,7 @@ test('Steam recoge altas y minutos en segundo plano sin rescatar retirados', asy
   assert.deepEqual(s.ids(), [2])
 })
 test('Knox reemplaza metas genéricas una sola vez y conserva favoritas', (t) => {
-  const { db, api } = example(t)
-  db.ledger.create(1, '', '', '')
+  const { db, api } = legacyGoals(t)
   const first = db.ledger.list()[0]
   db.ledger.edit({ id: first.id, op: 'star' })
   api.game({ id: 1, titulo: 'Project Zomboid', info: {} })
@@ -1185,4 +1218,49 @@ test('La selección musical descarta imitaciones, álbumes homónimos y secuelas
     }
   })
   assert.equal((await service.theme('Orbital')).id, 88)
+})
+
+test('Retos por mecánica, negaciones, edición y variantes', () => {
+  const { generate } = require('./generated/medals.cjs')
+  const goals = (title, text = '', mode = '') =>
+    generate(title, text, mode, 'Ficha')
+  assert.equal(
+    goals('Sin ficha', 'No hay jefes finales ni misiones secundarias.').length,
+    0,
+  )
+  assert.equal(goals('Juego', 'Mundo abierto y coleccionables').length, 2)
+  assert.equal(goals('Factorio', 'Building automated factories').length, 3)
+  assert.equal(goals('Grand Theft Auto V Enhanced').length, 5)
+  assert.ok(
+    goals('Minecraft', '', 'Bedrock').every((x) => x.detector === 'manual'),
+  )
+  assert.ok(
+    goals('Minecraft: Java Edition').some(
+      (x) => x.detector === 'minecraft:end/kill_dragon',
+    ),
+  )
+  assert.ok(
+    !goals('Project Zomboid', '', 'Helicóptero desactivado').some(
+      (x) => x.code === 'knox-heli',
+    ),
+  )
+})
+test('El borrador no escribe hasta confirmar y rechaza códigos ajenos', async (t) => {
+  const { db, api } = example(t)
+  api.prefs({ offline: true })
+  api.game({ id: 1, titulo: 'Project Zomboid', info: {} })
+  const p = require('./providers.cjs').providers(
+    db,
+    () => {},
+    () => {},
+    {},
+  )
+  const { goals, token } = await p.preview(1, '')
+  assert.equal(db.ledger.list().length, 0)
+  assert.throws(() => p.accept(1, token, ['x', 'y', 'z'], false))
+  assert.equal(db.ledger.collections().length, 0)
+  const codes = goals.filter((x) => !x.optional).map((x) => x.code)
+  p.accept(1, token, codes, false)
+  assert.equal(db.ledger.list().length, 9)
+  assert.throws(() => p.accept(1, token, codes, false))
 })

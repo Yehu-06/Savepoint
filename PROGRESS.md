@@ -115,3 +115,9 @@ Capturas de prueba en dist/Revision-0.22.0. Ejecutable x64 independiente en dist
 Typecheck, 56 pruebas de Node, Electron y --prueba --descubrir correctos con perfiles aislados. Verificación de tres fichas reales y captura de Silksong en dist/Revision-0.22.1/offers.png. El paquete x64 de dist/precios terminó --prueba y --prueba --descubrir con código 0. Instalador sin firma, sin instalar. SHA-256 7F3AB7C760A8AEEFBDE190991BDED0F9F120BE11D13D26C774502EE125240C4D.
 
 Ensayo del generador con 12 descripciones públicas y controles sintéticos. Nueve fichas activaron solo las tres metas de reserva. Ver ESTUDIO_LOGROS.md y scripts/goal-study.cjs. Sin cambios en catálogos ni reglas de producción.
+
+## 0.23.0 · Precios automáticos y selección de retos
+
+Typecheck, 59 pruebas Node, Electron, test:museum, test:journey y --prueba --descubrir correctos en perfiles temporales. En la prueba del índice se conservaron 15 657 rutas candidatas, incluidas ambiguas, en 1 381 332 bytes. Celeste, Terraria y Hollow Knight devolvieron un precio. Portal 2 y Stardew Valley indicaron falta de existencias. Se descartó la ambigüedad de Planet Zoo. Datos variables. Se comprobó visualmente la ficha de Silksong y la propuesta de Minecraft Java. Capturas en dist/Revision-0.23.0.
+
+El ensayo local de logros con doce fichas produjo al menos tres propuestas en once casos. Véanse limitaciones en ESTUDIO_LOGROS.md. No se modificó el perfil personal. El ejecutable de dist/retos terminó --prueba, --prueba --descubrir y --prueba --museo con salida 0. Instalador independiente x64 sin firma y sin instalar. SHA-256 5C53C036098DE2FF39AAFA94726ABB87787B0C02B585D1BDCB624AC5EE48BA6B.

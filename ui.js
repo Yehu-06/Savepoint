@@ -728,7 +728,7 @@ function settings() {
     heading('Preferencias') +
     `<article class="pad">
  ${check('quiet', 'Modo disfrutar · ocultar trofeos y retos', data.prefs.quiet)}
- ${check('autoGoals', 'Generar logros al abrir una vitrina sin Steam · consulta el catálogo salvo en modo local', data.prefs.autoGoals)}
+ ${check('autoGoals', 'Crear retos automáticamente si hay una guía de Savepoint · sin eventos opcionales', data.prefs.autoGoals)}
  ${check('spoilers', 'Ocultar detalles de todos los logros pendientes', data.prefs.spoilers)}
  ${check('tray', 'Seguir en la bandeja al cerrar la ventana', data.prefs.tray)}
  ${select('limit', 'Pausar capturas automáticas si el álbum alcanza (MB)', [128, 256, 512, 1024, 2048], data.prefs.limit || 512)}
@@ -745,7 +745,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.22.1</p>`
+    `<p>Savepoint · 0.23.0</p>`
   )
 }
 function tick() {

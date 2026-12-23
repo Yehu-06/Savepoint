@@ -378,7 +378,7 @@ const explore = (() => {
     const controls = box.querySelector('details')
     const input = box.querySelector('input')
     controls.inert = true
-    output.textContent = 'Comprobando precio…'
+    output.textContent = 'Buscando la ficha de PC…'
     try {
       const value = await call('instantPrice', { id, url })
       if (!box.isConnected) return
@@ -400,7 +400,7 @@ const explore = (() => {
         error.message === 'fetch failed'
           ? 'Instant Gaming no responde.'
           : error.message
-      controls.open = true
+      controls.open = !!url
     } finally {
       controls.inert = false
     }
@@ -478,7 +478,7 @@ const explore = (() => {
         shopRow('Steam', lowest) +
         '<section class="igPrice" id="instantQuote" data-game="' +
         r.id +
-        '"><b>Instant Gaming</b><output aria-live="polite"></output><details><summary>Vincular ficha</summary><label>URL española del mismo juego de PC en Steam<input type="url" autocomplete="off" maxlength="720" placeholder="https://www.instant-gaming.com/es/…"></label><p>Consulta de precio al abrir la ficha, con una hora de caché. El precio publicado puede variar con los impuestos. Comprueba la región.</p><div class="actions">' +
+        '"><b>Instant Gaming</b><output aria-live="polite"></output><details><summary>Vincular ficha</summary><label>URL española del mismo juego de PC en Steam<input type="url" autocomplete="off" maxlength="720" placeholder="https://www.instant-gaming.com/es/…"></label><p>Savepoint busca por nombre en el índice público y guarda el precio una hora. Puedes indicar otra ficha si falta una coincidencia. El precio publicado puede variar con los impuestos. Comprueba la región.</p><div class="actions">' +
         action('checkIG', 'Consultar precio', r.id) +
         action('unlinkIG', 'Desvincular', r.id) +
         '</div></details></section>' +

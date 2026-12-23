@@ -174,11 +174,22 @@ module.exports = function ledger({
     }
     check(id)
   }
-  function create(id, edition, description, reference, upgrade = false) {
+  function create(
+    id,
+    edition,
+    description,
+    reference,
+    upgrade = false,
+    selected,
+  ) {
     const g = game(id)
     const existing = one('SELECT 1 FROM collections WHERE juego=?', id)
     if (official(id) || (existing && !upgrade)) return
-    const goals = generate(g.title, description, edition, reference)
+    const goals = generate(g.title, description, edition, reference).filter(
+      (x) => !selected || selected.includes(x.code),
+    )
+    if (goals.length < 3 || (selected && goals.length !== selected.length))
+      throw Error('Selecciona al menos tres retos distintos del borrador.')
     transaction(() => {
       if (existing) {
         if (
@@ -231,8 +242,15 @@ module.exports = function ledger({
     }
     if (x.done) throw Error('El trofeo ya se ha registrado.')
     if (p.op === 'remove') {
+      const counts = one(
+        "SELECT count(*) n,sum(done) completed FROM medals WHERE juego=? AND source='local'",
+        x.juego,
+      )
+      if (counts.n <= 3 || counts.n - counts.completed === 1)
+        throw Error(
+          'Edita este reto para sustituirlo. Conserva tres objetivos y al menos uno pendiente.',
+        )
       run('DELETE FROM medals WHERE id=?', x.id)
-      check(x.juego)
       return
     }
     if (p.op !== 'confirm' || x.method === 'auto')

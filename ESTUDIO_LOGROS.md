@@ -58,3 +58,13 @@ Sobre 49 tareas, 33 procedían de las tres plantillas de diario y cierre. De las
 4. Solo entonces ampliar las guías y comparar la ayuda opcional de IA. Mantener visible qué se sabe, qué se estima y qué necesita confirmación.
 
 Este estudio y su script no cambian los logros almacenados ni los criterios del generador en producción.
+
+## Segunda medición · 0.23.0
+
+Se repitió el mismo ensayo de doce fichas el 23 de diciembre. Once ofrecieron al menos tres propuestas locales. Counter-Strike 2 no produjo ninguna y no se creó un catálogo vacío. Se eliminaron las metas de relleno para catálogos nuevos. La batería se utilizó para orientar el desarrollo, por lo que estos resultados no estiman la cobertura de otros juegos ni certifican la calidad de cada objetivo.
+
+- Guías específicas para Project Zomboid, Portal y Terraria en esta muestra. Las otras ocho propuestas proceden de reglas reutilizables para agricultura, mercancías, producción industrial, colonias, clases, exploración y naves.
+- La descripción negativa produjo cero retos. GTA V Enhanced recibió la guía base. Bedrock no recibió detectores Java. En Knox se ofrecen 14 retos por defecto, con 5 desmarcados por depender de eventos o de la configuración.
+- Las reglas bilingües son heurísticas. Pueden omitir información o inferir requisitos que no se cumplan. La revisión manual permite descartar objetivos antes de guardar. La creación automática queda restringida a las guías locales.
+- Para evitar un cierre por eliminación, un objetivo pendiente no se puede retirar si es el último o si quedan tres en total. Sí se puede editar. El límite de tres es un criterio de producto revisable.
+- Queda pendiente medir con una muestra independiente, estudiar más señales de verificación y extender la actualización de colecciones antiguas fuera de Knox.

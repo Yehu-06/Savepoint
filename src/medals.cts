@@ -42,6 +42,7 @@ export function generate(
   edition: string,
   reference: string,
 ) {
+  title = title.replace(/[™®]/g, '').trim()
   const rows: Goal[] = []
   const add = (
     code: string,
@@ -151,7 +152,14 @@ export function generate(
         high,
       ],
     ]
-    for (const [code, name, goal, weight] of goals)
+    for (const [code, name, goal, weight] of goals) {
+      if (
+        code === 'heli' &&
+        /(?:sin helic[oó]ptero|helic[oó]ptero desactivado|no helicopter)/i.test(
+          edition,
+        )
+      )
+        continue
       add(
         'knox-' + code,
         name,
@@ -160,12 +168,16 @@ export function generate(
         'manual',
         'Savepoint · Project Zomboid · Condado de Knox',
       )
+    }
     return rows
   }
   const mc = /^minecraft(?:\s*:?\s*(?:java|bedrock)(?: edition)?)?$/i.test(
     title.trim(),
   )
   if (mc) {
+    const java =
+      !/bedrock/i.test(title + ' ' + edition) &&
+      /java/i.test(title + ' ' + edition)
     const source = 'Minecraft · ' + (edition || 'edición sin precisar')
     add(
       'bench',
@@ -180,7 +192,7 @@ export function generate(
       'Bajo la superficie',
       'Consigue un diamante.',
       basic,
-      'minecraft:story/mine_diamond',
+      java ? 'minecraft:story/mine_diamond' : 'manual',
       source,
     )
     add(
@@ -188,7 +200,7 @@ export function generate(
       'Al otro lado',
       'Entra en el Nether.',
       mid,
-      'minecraft:story/enter_the_nether',
+      java ? 'minecraft:story/enter_the_nether' : 'manual',
       source,
     )
     add(
@@ -204,7 +216,7 @@ export function generate(
       'El último vuelo',
       'Derrota al Ender Dragon.',
       high,
-      'minecraft:end/kill_dragon',
+      java ? 'minecraft:end/kill_dragon' : 'manual',
       source,
     )
     add(
@@ -297,7 +309,7 @@ export function generate(
         ],
       ],
       [
-        /^(?:grand theft auto|gta) (?:5|v)$/i,
+        /^(?:grand theft auto|gta) (?:5|v)(?: legacy| enhanced)?$/i,
         'Los Santos · Modo historia',
         [
           [
@@ -347,11 +359,68 @@ export function generate(
         ],
       ],
     ]
+    guides.push(
+      [
+        /^portal$/i,
+        'Aperture Science · Cámaras de prueba',
+        [
+          [
+            'Dos extremos',
+            'Cruza por primera vez entre dos portales de una cámara.',
+            basic,
+          ],
+          [
+            'Entrega especial',
+            'Transporta un cubo a través de un portal y úsalo para accionar un botón.',
+            basic,
+          ],
+          [
+            'Velocidad de salida',
+            'Aprovecha una caída a través de un portal para alcanzar una plataforma elevada.',
+            mid,
+          ],
+          [
+            'Otra perspectiva',
+            'Repite una cámara y resuélvela colocando los portales en posiciones distintas.',
+            mid,
+          ],
+          ['Fuera del laboratorio', 'Completa la historia de Portal.', high],
+        ],
+      ],
+      [
+        /^terraria$/i,
+        'Terraria · Mundo de superficie y cavernas',
+        [
+          [
+            'Primera vivienda',
+            'Construye una vivienda válida y comprueba su idoneidad con el menú de alojamiento.',
+            basic,
+          ],
+          [
+            'A la luz de una antorcha',
+            'Explora una caverna y vuelve a la superficie con mineral.',
+            basic,
+          ],
+          [
+            'Más corazones',
+            'Encuentra un cristal de vida y úsalo para aumentar tu salud máxima.',
+            mid,
+          ],
+          ['Vecindario', 'Aloja a tres personajes en el mismo mundo.', mid],
+          [
+            'Un mundo que cambia',
+            'Derrota al Muro de Carne y entra en el modo difícil.',
+            high,
+          ],
+        ],
+      ],
+    )
     const guide = guides.find(([match]) => match.test(title.trim()))
     if (guide)
       guide[2].forEach(([name, goal, weight], i) =>
         add('guide-' + i, name, goal, weight, 'manual', guide[1]),
       )
+    if (guide) return rows
     const facts: [RegExp, string, string, string, Factors][] = [
       [
         /pesca(?:r|dores)?\b|\bfishing\b/i,
@@ -473,49 +542,189 @@ export function generate(
         mid,
       ],
     ]
+    // Una frase negativa, hipotética o relativa a una expansión no demuestra una mecánica del juego base.
+    const sentences = description
+      .split(/[.!?;\n]+/)
+      .filter(
+        (s) =>
+          !/\b(?:no|sin|nunca|ni|without|never|not|doesn't|won't|planned|upcoming|próximamente|dlc|expansion|expansión|previsto|futuro)\b/i.test(
+            s,
+          ),
+      )
+    const supports = (rule: RegExp) => sentences.some((s) => rule.test(s))
     for (const [re, key, name, goal, weight] of facts)
-      if (!guide && re.test(description)) add(key, name, goal, weight)
-    if (!guide && rows.length >= 3) return rows
+      if (supports(re)) add(key, name, goal, weight)
+    const packs: [RegExp, string, [string, string, string][]][] = [
+      [
+        /automated factories|automatiz[a-z]+ (?:la )?producci[oó]n|fábricas automatizadas/i,
+        'factory',
+        [
+          [
+            'line',
+            'Primer turno',
+            'Automatiza la elaboración de un producto básico.',
+          ],
+          [
+            'chain',
+            'Todo encaja',
+            'Alimenta una segunda línea de fabricación con la salida de la primera.',
+          ],
+          [
+            'flow',
+            'Sin cuellos de botella',
+            'Detecta qué etapa frena tu producción, mejórala y comprueba el aumento sin intervenir a mano.',
+          ],
+        ],
+      ],
+      [
+        /trucker who delivers|deliver (?:various )?cargo|transporta(?:r)? (?:la )?mercancía|entrega(?:r)? (?:la )?carga/i,
+        'freight',
+        [
+          [
+            'route',
+            'Con la carta de porte',
+            'Recoge una carga y completa la entrega en su destino.',
+          ],
+          [
+            'return',
+            'Ida y vuelta',
+            'Encadena dos entregas con destinos diferentes.',
+          ],
+          [
+            'clean',
+            'Una ruta impecable',
+            'Completa tres entregas sin accidentes durante los trayectos.',
+          ],
+        ],
+      ],
+      [
+        /simulador de colonias|colony simulat/i,
+        'colony',
+        [
+          [
+            'camp',
+            'Un lugar en el mapa',
+            'Establece tu primera colonia y mantenla activa durante la primera jornada.',
+          ],
+          [
+            'crisis',
+            'Bajo presión',
+            'Resuelve una crisis de tu colonia y recupera su funcionamiento normal.',
+          ],
+          [
+            'legacy',
+            'Después de la tormenta',
+            'Supera dos crisis distintas sin abandonar la misma colonia.',
+          ],
+        ],
+      ],
+      [
+        /parcela agrícola|granja de tu abuelo|overgrown fields|cultiva tu granja/i,
+        'farm',
+        [
+          [
+            'land',
+            'De vuelta al campo',
+            'Limpia una parcela y siembra allí tu primer cultivo.',
+          ],
+          [
+            'variety',
+            'Más de una semilla',
+            'Cosecha tres tipos de cultivo en tu granja.',
+          ],
+          [
+            'cycle',
+            'La tierra da sus frutos',
+            'Vuelve a sembrar un terreno que ya hayas cosechado y completa una segunda cosecha.',
+          ],
+        ],
+      ],
+      [
+        /creas naves.{0,60}estaciones|build spaceships.{0,60}stations/i,
+        'spacecraft',
+        [
+          [
+            'hull',
+            'Primer casco',
+            'Construye tu primera nave y completa un vuelo de prueba.',
+          ],
+          [
+            'port',
+            'Puerto orbital',
+            'Construye una estación y llega hasta ella en tu nave.',
+          ],
+          [
+            'roundtrip',
+            'Regreso a casa',
+            'Parte de tu estación, explora un lugar nuevo y vuelve con la misma nave.',
+          ],
+        ],
+      ],
+      [
+        /exploraci[oó]n y supervivencia|exploration and survival/i,
+        'survival',
+        [
+          [
+            'out',
+            'El primer paso',
+            'Aléjate del punto de inicio y consigue volver con vida.',
+          ],
+          [
+            'route',
+            'Ruta conocida',
+            'Traza una ruta entre dos lugares y recórrela de ida y vuelta sin morir.',
+          ],
+          [
+            'scout',
+            'Expedición',
+            'Visita tres zonas distintas sin morir durante la misma expedición.',
+          ],
+        ],
+      ],
+      [
+        /nueve clases diferentes|nine distinct classes/i,
+        'classes',
+        [
+          [
+            'switch',
+            'Cambio de papel',
+            'Prueba dos clases distintas durante una partida.',
+          ],
+          [
+            'roles',
+            'Adaptación',
+            'Completa una partida con cada una de tres clases diferentes.',
+          ],
+          [
+            'roster',
+            'El equipo entero',
+            'Juega con las nueve clases disponibles.',
+          ],
+        ],
+      ],
+    ]
+    for (const [rule, prefix, pack] of packs)
+      if (supports(rule)) {
+        for (const [i, [code, name, goal]] of pack.entries())
+          add(
+            prefix + '-' + code,
+            name,
+            goal,
+            i === 0 ? basic : i === 1 ? mid : high,
+          )
+      }
   }
-  add(
-    'journal',
-    'Primera huella',
-    'Guarda una nota o captura de ' + title + ' en el diario.',
-    basic,
-    'journal',
-    'Diario de Savepoint',
-  )
-  if (rows.length >= 4)
-    add(
-      'chapters',
-      'Tres capítulos',
-      'Registra recuerdos en tres días distintos de juego.',
-      mid,
-      'chapters',
-      'Diario de Savepoint',
-    )
-  add(
-    'intent',
-    'Un reto propio',
-    'Define un objetivo en el diario y confirma que lo has conseguido en ' +
-      title +
-      '.',
-    mid,
-    'intent',
-    'Diario de Savepoint',
-  )
-  add(
-    'close',
-    'Mi final',
-    'Alcanza tu objetivo final en ' +
-      title +
-      ' y guarda un recuerdo de ese momento.',
-    high,
-    'manual',
-    'Cierre personal',
-  )
   return rows
 }
+export const conditionalGoal = (code: string) =>
+  [
+    'knox-heli',
+    'knox-exit',
+    'knox-winter',
+    'knox-tv',
+    'knox-water',
+    'hardcore',
+  ].includes(code)
 export function advancementEvents(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw Error('Formato de avances no reconocido.')

@@ -212,3 +212,21 @@ test('Instant Gaming exige título, precio, stock, región y moneda coherentes',
   ])
     assert.throws(() => readPrice(bad, 'Luna', url))
 })
+
+test('Índice por título, edición, tienda, región y ambigüedad', () => {
+  const { lookupIndex } = require('./generated/instant-index.cjs')
+  const urls = [
+    '1-comprar-luna-pc-mac-juego-steam',
+    '2-comprar-luna-pc-steam-latin-america',
+    '3-comprar-luna-deluxe-pc-steam',
+    '4-comprar-otro-pc-gog',
+    '5-comprar-luna-2-pc-steam-europe',
+    '6-comprar-luna-2-pc-steam',
+  ].map((x) => 'https://www.instant-gaming.com/es/' + x + '/')
+  const index = lookupIndex(urls)
+  assert.equal(index.find('Luna™'), urls[0])
+  assert.equal(index.find('Luna Deluxe'), urls[2])
+  assert.equal(index.find('Luna 2'), undefined)
+  assert.equal(index.find('Otro'), undefined)
+  assert.equal(index.find('Luna 3'), undefined)
+})

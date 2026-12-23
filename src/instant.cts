@@ -1,18 +1,5 @@
-// Solo metadatos de una ficha pública indicada por el usuario. Nunca se ejecuta HTML.
+// Solo se leen metadatos de una ficha pública. Nunca se ejecuta HTML.
 const origin = 'https://www.instant-gaming.com'
-// Las asociaciones solo proponen una ficha. La respuesta debe superar los mismos controles.
-const products = new Map<number, string>([
-  [1030300, '3952-comprar-hollow-knight-silksong-pc-mac-steam'],
-  [413150, '1767-comprar-stardew-valley-pc-mac-juego-steam'],
-  [
-    227300,
-    '309-comprar-euro-truck-simulator-2-pc-mac-juego-steam-europe-us-canada',
-  ],
-])
-export function knownProduct(id: number) {
-  const slug = products.get(id)
-  return slug ? origin + '/es/' + slug + '/' : undefined
-}
 export function productURL(input: string) {
   const invalid = () =>
     new Error('Indica la URL de una ficha española de Instant Gaming.')
