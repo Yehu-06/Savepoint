@@ -45,6 +45,20 @@ function repeatable(seed) {
 }
 if (typeof module !== 'undefined') module.exports = { signatureFor, repeatable }
 
+let themeFade
+function fadeTheme(to, ms, done) {
+  clearInterval(themeFade)
+  const from = cardAudio.volume,
+    start = performance.now()
+  themeFade = setInterval(() => {
+    const t = Math.min(1, (performance.now() - start) / ms)
+    cardAudio.volume = from + (to - from) * t
+    if (t === 1) {
+      clearInterval(themeFade)
+      done?.()
+    }
+  }, 16)
+}
 let cardRequest
 const cardAudio = typeof Audio === 'undefined' ? null : new Audio()
 function canPlayTheme() {
@@ -74,11 +88,12 @@ function showTheme() {
   stop.title = 'Detener muestra · ' + cardRequest.title
   stop.setAttribute('aria-label', stop.title)
   stop.innerHTML = '<span class="meter" aria-hidden="true"></span><span></span>'
-  stop.lastChild.textContent = cardRequest.title
+  stop.lastChild.textContent = 'Muestra · ' + cardRequest.title
   stop.onclick = stopCardMusic
   $('#bar .actions').prepend(stop)
 }
 function stopCardMusic() {
+  clearInterval(themeFade)
   clearTimeout(cardRequest?.timer)
   cardRequest?.item?.classList.remove('cardPlaying')
   cardRequest = null
@@ -112,16 +127,17 @@ function hoverSong(item) {
         favorite?.datos || (await call('cardTheme', { query: g.titulo }))
       if (!track || !valid()) return
       state.title = track.title || g.titulo
-      cardAudio.volume = 0.32
+      cardAudio.volume = 0
       cardAudio.src = 'album://sample/' + track.id
       await cardAudio.play()
       if (state !== cardRequest) return
+      fadeTheme(0.32, 210)
       state.item?.classList.add('cardPlaying')
       showTheme()
     } catch {
       if (state === cardRequest) stopCardMusic()
     }
-  }, 390)
+  }, 750)
 }
 function initCardEvents() {
   cardAudio.preload = 'none'
@@ -134,8 +150,10 @@ function initCardEvents() {
   })
   document.addEventListener('pointerout', (e) => {
     const item = cardRequest?.item
-    if (item && item.contains(e.target) && !item.contains(e.relatedTarget))
-      stopCardMusic()
+    if (item && item.contains(e.target) && !item.contains(e.relatedTarget)) {
+      if (cardAudio.paused) stopCardMusic()
+      else fadeTheme(0, 115, stopCardMusic)
+    }
   })
   window.addEventListener('blur', stopCardMusic)
   document.addEventListener(

@@ -74,7 +74,7 @@
 .vHeader small {
   color: var(--beam);
   font-weight: 800;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 3px;
 }
 .vHeader h1 {
@@ -102,7 +102,7 @@
 }
 .vSteps {
   display: grid;
-  grid-template-columns: 16fr 19fr 24fr 21fr 16fr;
+  grid-template-columns: 1.65fr 1.65fr 1fr 1fr 1fr;
   gap: 1%;
   align-items: end;
   max-width: 1180px;
@@ -436,7 +436,16 @@
 }
 @container (max-width:790px) {
   .vSteps {
+    grid-template-columns: repeat(6, 1fr);
+    row-gap: 18px;
     padding-inline: 1.8%;
+  }
+  .vStep {
+    grid-column: span 2;
+  }
+  .vStep.eclipse,
+  .vStep.plus {
+    grid-column: span 3;
   }
   .vHeader {
     padding-top: 18px;
@@ -457,7 +466,7 @@
     padding-top: 9px;
   }
   .vCount {
-    font-size: 11px;
+    font-size: 13px;
   }
   .vCount strong {
     font-size: 15px;
@@ -568,9 +577,29 @@
 }
 @media (max-width: 1100px) {
   #bar .steamAccount span {
-    max-width: 86px;
+    display: none;
   }
   #bar .actions {
     gap: 9px;
   }
+}
+
+.medalTools input[type='search'] {
+  max-width: 320px;
+}
+.advanced {
+  padding: 16px 0;
+}
+.unknown {
+  display: block;
+  color: var(--mint);
+  margin: 8px 0 0 auto;
+  font-size: 14px;
+}
+.vStep.veiled .vBase strong {
+  font-size: 14px;
+  color: #cad8e8;
+}
+.vSteps .vStep:nth-child(3) {
+  margin-left: 8%;
 }

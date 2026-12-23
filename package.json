@@ -1,6 +1,6 @@
 {
   "name": "savepoint",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "description": "Biblioteca y diario personal de videojuegos",
   "author": "Savepoint",
   "private": true,
@@ -51,6 +51,8 @@
       "catalog.cjs",
       "console.js",
       "console.css",
+      "constellation.js",
+      "constellation.css",
       "journey.js",
       "journey.css",
       "museum.js",

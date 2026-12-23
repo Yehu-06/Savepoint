@@ -34,12 +34,32 @@ function progressOf(items) {
     pct: total ? Math.floor((1000 * won) / total) / 10 : 0,
   }
 }
+function medalCounts(items) {
+  const achieved = items.filter((m) => m.done && m.source !== 'award')
+  return {
+    achieved: achieved.length,
+    unknown: achieved.filter((m) => !m.tier).length,
+    awards: items.filter((m) => m.source === 'award' && m.done).length,
+  }
+}
 function podium(items, title, sub) {
+  const counts = medalCounts(items)
+  const unknown = counts.unknown
+    ? '<button class="unknown" data-act="pr-tier-unknown">Sin clasificar · ' +
+      counts.unknown +
+      '</button>'
+    : ''
   const won = items.filter((x) => x.done)
-  return `<section class="rostrum"><div class="vHeader"><div><small>SAVEPOINT　/　${roomId ? 'VITRINA' : 'COLECCIÓN'}</small><h1>${esc(title)}</h1></div><div class="vCount">${sub}</div></div><div class="vSteps">${medalsOrder
+  return `<section class="rostrum"><div class="vHeader"><div><small>SAVEPOINT　/　${roomId ? 'VITRINA' : 'COLECCIÓN'}</small><h1>${esc(title)}</h1></div><div class="vCount">${sub}${unknown}</div></div><div class="vSteps">${[
+    'eclipse',
+    'plus',
+    'bronze',
+    'silver',
+    'gold',
+  ]
     .map((t) => {
       const count = won.filter((x) => x.tier === t).length
-      return `<button data-act="pr-tier-${t}" class="vStep ${t} ${count ? '' : 'veiled'}" aria-pressed="${filters.tier === t}" aria-label="${medalNames[t]} · ${count}"><span class="vRelic">${prize(t)}</span><span class="vBase"><b>${medalNames[t]}</b><strong>${count || '—'}</strong></span></button>`
+      return `<button data-act="pr-tier-${t}" class="vStep ${t} ${count ? '' : 'veiled'}" aria-pressed="${filters.tier === t}" aria-label="${medalNames[t]} · ${count}"><span class="vRelic">${prize(t)}</span><span class="vBase"><b>${medalNames[t]}</b><strong>${count || (t === 'eclipse' || t === 'plus' ? 'Bloqueado' : '0')}</strong></span></button>`
     })
     .join('')}</div></section>`
 }
@@ -75,7 +95,13 @@ function filtered(items) {
   const f = filters
   const list = items.filter(
     (m) =>
-      (!f.tier || m.tier === f.tier) &&
+      (!f.search ||
+        (!lockedSpoiler(m) &&
+          m.name.toLowerCase().includes(f.search.toLowerCase()))) &&
+      (!f.tier ||
+        (f.tier === 'unknown'
+          ? m.done && !m.tier && m.source !== 'award'
+          : m.tier === f.tier)) &&
       (!f.source || f.source === (isSteam(m) ? 'steam' : 'local')) &&
       (!f.state || String(m.done) === f.state) &&
       (!f.method || m.method === f.method) &&
@@ -105,7 +131,10 @@ function medalSection() {
   const f = filters
   const pick = (k, label, optionsList) =>
     select(k, label, [['', 'Todos'], ...optionsList], f[k])
-  return `<section id="medalSection">${heading(roomId ? 'Logros y distinciones' : 'Colección completa', btn('pr-reset', 'Limpiar filtros'))}<div class="vFilters">${pick('tier', 'Categoría', Object.entries(medalNames))}${pick(
+  const extra = Object.keys(f).filter(
+    (k) => !['state', 'search'].includes(k) && f[k],
+  ).length
+  return `<section id="medalSection">${heading(roomId ? 'Logros y distinciones' : 'Colección completa', btn('pr-reset', 'Limpiar filtros'))}<div class="actions medalTools"><input id="findMedal" type="search" aria-label="Buscar logro" placeholder="Buscar logro" value="${esc(f.search)}">${['Todos', 'Conseguidos', 'Pendientes'].map((label, i) => btn('pr-state-' + ['all', '1', '0'][i], label, '', '', (f.state || 'all') === ['all', '1', '0'][i] ? 'on' : '')).join('')}${check('hidden', 'Sin spoilers', data.prefs.spoilers)}${f.tier ? btn('pr-tier-' + f.tier, medalNames[f.tier] || 'Sin clasificar', 'x', '', 'on') : ''}</div><details class="advanced" ${$('.advanced')?.open ? 'open' : ''}><summary>Filtros${extra ? ' · ' + extra : ''}</summary><div class="vFilters">${pick('tier', 'Categoría', [...Object.entries(medalNames), ['unknown', 'Sin clasificar']])}${pick(
     'rare',
     'Rareza',
     [
@@ -114,10 +143,7 @@ function medalSection() {
       ['30', 'Menos del 30 %'],
       ['estimated', 'Estimada'],
     ],
-  )}${pick('state', 'Estado', [
-    ['1', 'Conseguido'],
-    ['0', 'Pendiente'],
-  ])}${pick('source', 'Origen', [
+  )}${pick('source', 'Origen', [
     ['steam', 'Steam'],
     ['local', 'Savepoint'],
   ])}${pick('method', 'Método', Object.entries(methods))}${input('date', 'Mes', f.date, 'type="month"')}${select(
@@ -129,8 +155,14 @@ function medalSection() {
       ['rare', 'Más raros'],
     ],
     f.sort,
-  )}${check('star', 'Favoritos', f.star)}${check('hidden', 'Sin spoilers', data.prefs.spoilers)}</div><div id="medalList">${medalRows()}</div></section>`
+  )}${check('star', 'Favoritos', f.star)}</div></details><div id="medalList">${medalRows()}</div></section>`
 }
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'findMedal') return
+  filters.search = e.target.value
+  pageSize = 40
+  $('#medalList').innerHTML = medalRows()
+})
 function redrawMedals() {
   if (!$('#medalSection')) return
   $('#medalSection').outerHTML = medalSection()
@@ -145,7 +177,7 @@ function redrawMedals() {
 }
 document.addEventListener('change', async (e) => {
   const el = e.target
-  if (!el.closest('.vFilters')) return
+  if (!el.closest('.vFilters,.medalTools') || el.id === 'findMedal') return
   if (el.name === 'hidden') {
     data.prefs.spoilers = el.checked
     await call('prefs', data.prefs)
@@ -263,9 +295,10 @@ function museum() {
         )
       })
       .join('')
+  const totals = medalCounts(data.medals)
   const pending = won.filter((m) => m.source === 'award' && !isRevealed(m))
   return `<div class="vaultPage"><div class="hallTools"><div class="actions">${steamAccountSummary()}</div>${btn('pr-settings', 'Avisos', 'sliders-horizontal')}</div>
- ${podium(data.medals, 'Sala de trofeos', '<strong>' + won.length + '</strong> trofeos · ' + data.games.length + ' juegos' + (won.some((m) => !m.tier) ? '<br>' + won.filter((m) => !m.tier).length + ' sin rareza publicada' : ''))}
+ ${podium(data.medals, 'Sala de trofeos', '<strong>' + totals.achieved + '</strong> logros conseguidos · ' + totals.awards + ' distinciones')}
  ${pending.length ? heading('Por revelar') + '<div class="shelf">' + pending.map((m) => btn('gallery', game(m.juego).titulo + ' · ' + m.name, 'sparkles', m.juego)).join('') + '</div>' : ''}
  ${heading('Mis vitrinas', btn('add', 'Añadir juego', 'plus'))}
  <div class="vLibrary">${list.map(({ g, total, won, items }) => `<button data-act="gallery" data-id="${g.id}">${g.imagen ? photo('game', g.id) : g.info.steamOwner && !data.prefs.offline ? photo('steamart', g.id) : icon('gamepad-2')}<span>${esc(g.titulo)}<small>${total ? won + ' de ' + total + ' logros' : 'Abrir vitrina'}${items.some((m) => m.tier === 'plus') ? ' · Eclipse Plus' : items.some((m) => m.tier === 'eclipse') ? ' · Eclipse' : ''}</small></span></button>`).join('')}</div>
@@ -303,9 +336,15 @@ function museum() {
 async function collectionAction(key, id) {
   const g = game(roomId)
   const m = by(data.medals, id)
+  if (key.startsWith('state-')) {
+    filters.state = key === 'state-all' ? '' : key.slice(6)
+    pageSize = 40
+    return redrawMedals()
+  }
   if (key.startsWith('tier-')) {
     const t = key.slice(5)
-    filters = filters.tier === t ? {} : { tier: t }
+    filters.tier = filters.tier === t ? '' : t
+    pageSize = 40
     redrawMedals()
     $('#medalSection')?.scrollIntoView({
       block: 'start',
@@ -535,7 +574,9 @@ function steamButton() {
   return (
     '<button class="steamAccount ' +
     (data.steamOnline ? 'online' : '') +
-    '" data-act="pr-account" title="' +
+    '" data-act="pr-account" aria-label="' +
+    esc(label) +
+    '" title="' +
     esc(label) +
     '">' +
     steamPortrait() +
@@ -590,10 +631,15 @@ function steamAccountPanel() {
           ? 'Desactiva el modo local para sincronizar.'
           : 'Tus juegos, horas y logros se sincronizan automáticamente.') +
         '</p>' +
+        (s.empty?.length
+          ? '<p>' +
+            s.empty.length +
+            ' juegos con catálogo vacío en la respuesta de Steam.</p>'
+          : '') +
         (s.unavailable
           ? '<p>' +
             s.unavailable +
-            ' juegos sin logros disponibles o sin respuesta de Steam. Se mantienen los datos guardados.</p>'
+            ' consultas sin confirmar. Steam no siempre distingue un catálogo vacío de un perfil privado. Se mantienen los datos guardados.</p>'
           : '') +
         (s.skipped
           ? '<p>' +
@@ -629,16 +675,26 @@ function steamGameStatus(id) {
       time +
       '</span>'
     )
-  const text = hasData
-    ? 'Logros de Steam'
-    : !linked
-      ? 'Sin coincidencia en Steam'
-      : status.paused
-        ? 'Sincronización en pausa'
-        : status.checked < status.total
-          ? 'Consultando Steam…'
-          : 'Sin logros disponibles en Steam'
-  return '<span class="tag">' + text + time + '</span>'
+  const text = status.empty?.includes(id)
+    ? 'Steam ha devuelto un catálogo vacío'
+    : hasData
+      ? 'Logros de Steam'
+      : !linked
+        ? 'Sin coincidencia en Steam'
+        : status.paused
+          ? 'Sincronización en pausa'
+          : status.checked < status.total
+            ? 'Consultando Steam…'
+            : 'Steam no ha confirmado el catálogo'
+  return (
+    '<span class="tag">' +
+    text +
+    time +
+    '</span>' +
+    (!hasData && linked && status.checked >= status.total
+      ? btn('pr-refresh', 'Reintentar sincronización', 'repeat-2', '', 'link')
+      : '')
+  )
 }
 function steamAccountDialog() {
   modal(

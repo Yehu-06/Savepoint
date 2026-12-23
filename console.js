@@ -28,37 +28,12 @@ function atmosphere(g) {
   )
 }
 function chapter() {
-  if (page === 'awards') return
+  if (['awards', 'album', 'ranks', 'stats', 'people'].includes(page)) return
   if (page === 'history' || (page === 'music' && score.tab !== 'local')) return
   const content = {
-    album: ['Instantes guardados', 'Cada imagen pertenece a una aventura.'],
     music: [
       'La música de tus mundos',
       'Escucha tu colección mientras recorres la biblioteca.',
-    ],
-    history: [
-      'Un juego te lleva a otro',
-      'Descubre qué historias te abrieron nuevos caminos.',
-    ],
-    people: [
-      'Compañeros de viaje',
-      'Los personajes que recuerdas al cerrar el juego.',
-    ],
-    awards: [
-      'Sala de trofeos',
-      'Reserva un lugar para lo que más te costó conseguir.',
-    ],
-    ranks: [
-      'Tus imprescindibles',
-      'Ordena las portadas o enfrenta dos juegos en un duelo.',
-    ],
-    stats: [
-      'Tu tiempo jugando',
-      'Las horas y los días que dedicaste a cada aventura.',
-    ],
-    choose: [
-      '¿Qué te apetece hoy?',
-      'Deja que el azar elija entre tus juegos.',
     ],
   }[page]
   if (!content) return
@@ -96,15 +71,18 @@ function chromeUI() {
     )
   document.body.dataset.page = page
   syncMotion()
-  $('.brand').innerHTML = monogram() + '<span>Savepoint</span>'
-  $('aside .bottom button').classList.toggle('selected', page === 'settings')
+  $('#locationGem').innerHTML = sign('place')
+  $('aside [data-act=settings]').classList.toggle(
+    'selected',
+    page === 'settings',
+  )
   if (page === 'home') $('#bar h2').textContent = 'Savepoint'
   $('#bar .actions').insertAdjacentHTML(
     'afterbegin',
     steamButton() +
       btn(
         'mute',
-        data.prefs.mute ? 'Activar sonido' : 'Silenciar interfaz',
+        data.prefs.mute ? 'Activar sonido' : 'Silenciar Savepoint',
         data.prefs.mute ? 'volume-x' : 'volume-2',
         '',
         'mini',
@@ -154,7 +132,14 @@ function front(g, a, home) {
               playing.aventura,
               'primary',
             )
-        : btn('start', 'Iniciar sesión de juego', 'play', a.id, 'primary')
+        : btn('start', 'Registrar sesión', 'play', a.id, 'primary')
+  if (g && !home) {
+    const elapsed = total(sessions(a.id))
+    return `<header class="scene gameScene expedition${g.titulo.length > 44 ? ' longName' : ''}"><div class="sky">${backdrop(g, a)}${arcArt()}</div>
+    <section><small>${sign('place')}${esc(g.info.estado || 'Mi aventura')}</small><h1>${esc(g.titulo)}</h1>
+    <div class="pathName">${btn('journeys', a.nombre, 'chevron-down', g.id, 'link')}${elapsed ? ' · ' + duration(elapsed) : ''}</div>
+    <div class="actions">${action}${btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost')}${btn('moreGame', 'Más acciones', 'chevron-down', '', 'mini')}</div></section></header>`
+  }
   const details = g
     ? [g.info.year, g.info.genero, g.info.tienda]
         .filter(Boolean)
@@ -165,11 +150,33 @@ function front(g, a, home) {
  <section><small>${monogram()} ${g ? (home ? 'EN TU BIBLIOTECA' : esc(g.info.estado || 'Mi aventura')) : 'TU HISTORIA COMO JUGADOR'}</small>
  <h1>${g ? esc(g.titulo) : 'Tu próxima<br><em>aventura.</em>'}</h1>
  ${details ? `<div class="spec">${details}</div>` : ''}
- <p>${g ? esc(a.nombre) + '  ·  ' + duration(total(sessions(a.id))) : 'Encuentra un juego y guarda tu propia historia.'}</p>
+ <p>${g ? esc(a.nombre) + (sessions(a.id).length ? '  ·  ' + duration(total(sessions(a.id))) : '') + (memories(a.id)[0]?.nota ? ' — ' + esc(memories(a.id)[0].nota.slice(0, 120)) : '') : 'Encuentra un juego y guarda tu propia historia.'}</p>
  <div class="actions">${action}${g && !home ? btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost') : ''}${g ? btn('music', 'Banda sonora', 'music', g.id, 'ghost') : ''}</div></section></header>`
 }
-function poster(g) {
-  return `<button class="tile" data-act="open" data-id="${g.id}"><div class="thumb">${g.imagen ? photo('game', g.id, 'back') : g.info.steamOwner && !data.prefs.offline ? photo('steamart', g.id, 'back') : `<img src="assets/odyssey.png" class="back hue${g.id % 5}" alt=""><b>${esc(g.titulo)}</b>`}${g.info.fav ? icon('heart') : ''}</div><strong>${esc(g.titulo)}</strong><div class="muted">${esc(g.info.estado || 'Mi biblioteca')}${g.info.steamMinutes ? ' · Steam ' + duration(g.info.steamMinutes * 60000) : gameTime(g) ? ' · ' + duration(gameTime(g)) : ''}</div></button>`
+function coverArt(g) {
+  if (g.imagen) return photo('game', g.id, 'back')
+  if (g.info.steamOwner && !data.prefs.offline)
+    return photo('steamart', g.id, 'back')
+  return starChart(g)
+}
+function poster(g, options = {}) {
+  const { home = false, picked = false, insight, badge = '', elapsed } = options
+  const time = elapsed ?? gameTime(g)
+  const label = insight
+    ? g.info.estado === 'Pendiente de jugar'
+      ? ''
+      : g.info.estado
+    : g.info.estado || 'Mi biblioteca'
+  const hours = insight
+    ? ''
+    : g.info.steamMinutes
+      ? ' · Steam ' + duration(g.info.steamMinutes * 60000)
+      : time
+        ? ' · ' + duration(time)
+        : ''
+  return `<button class="tile${picked ? ' picked' : ''}" data-act="open" ${home ? 'data-home' : ''} data-id="${g.id}">
+ <div class="thumb">${coverArt(g)}${g.info.fav ? icon('heart') : ''}${badge}${insight ? '<span class="insight">' + esc(insight) + '</span>' : ''}</div>
+ ${insight ? '<span class="cut"></span>' : ''}<strong>${esc(g.titulo)}</strong><div class="muted">${esc(label)}${hours}</div></button>`
 }
 function rail(title, items) {
   return (
@@ -184,7 +191,12 @@ function suggestion(item, i) {
 }
 function landing() {
   const games = data.games
-  const latest = pathFor(data.sessions[0]?.aventura) || data.paths[0]
+  const latest =
+    pathFor(
+      active()?.aventura ||
+        data.sessions[0]?.aventura ||
+        data.memories[0]?.aventura,
+    ) || data.paths[0]
   const g = game(spotlightId) || game(latest?.juego)
   const a = g && preferred(g)
   const today = local(Date.now()).slice(5, 10)
@@ -194,9 +206,7 @@ function landing() {
       new Date(m.fecha).getFullYear() < new Date().getFullYear(),
   )
   const tiles =
-    games
-      .map((g) => poster(g).replace('class="tile"', 'class="tile" data-home'))
-      .join('') +
+    games.map((g) => poster(g, { home: true })).join('') +
     `<button class="tile plusCard" data-act="add"><div class="thumb">${icon('plus')}Añadir juego</div></button>`
   return (
     front(g, a, true) +
@@ -209,7 +219,12 @@ function landing() {
             'Puedes añadir un juego a mano o activar el catálogo en Ajustes.',
           )
         : rail('Explora el catálogo', featuredSet.map(suggestion).join(''))) +
-    (games.length
+    (data.memories.length && localStorage.getItem('diary') !== 'off'
+      ? '<div class="homeDiary">' +
+        lastEntry(pathFor(data.memories[0].aventura)) +
+        '</div>'
+      : '') +
+    (games.length && localStorage.getItem('summary') !== 'off'
       ? metrics([
           ['gamepad-2', 'Juegos', games.length],
           ['layers', 'Aventuras', data.paths.length],
@@ -224,11 +239,11 @@ function landing() {
     (anniversaries.length
       ? heading('Tal día como hoy') + album(anniversaries.slice(0, 3))
       : '') +
-    (data.memories.length
+    (data.memories.length > 1
       ? heading(
           'Últimos recuerdos',
           btn('album', 'Ver todos', 'chevron-right', '', 'link'),
-        ) + album(data.memories.slice(0, 3))
+        ) + album(data.memories.slice(1, 4))
       : '')
   )
 }

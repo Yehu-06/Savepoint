@@ -13,7 +13,11 @@
     if (['hover', 'listening', 'home', 'detail', 'library'].includes(name)) {
       const entrances = $('#content')
         .getAnimations({ subtree: true })
-        .filter((a) => a.effect.getComputedTiming().endTime <= 2000)
+        .filter(
+          (a) =>
+            a.playState !== 'paused' &&
+            a.effect.getComputedTiming().endTime <= 2000,
+        )
       await Promise.allSettled(entrances.map((a) => a.finished))
     }
     await Promise.all(
@@ -123,6 +127,18 @@
       'Personalización',
     )
     await action('awards')
+    const counts = medalCounts(data.medals)
+    assert(
+      counts.achieved + counts.awards ===
+        data.medals.filter((m) => m.done).length,
+      'Suma de logros y distinciones',
+    )
+    if (counts.unknown) {
+      await action('pr-tier-unknown')
+      assert(filtered(data.medals).length === counts.unknown, 'Sin clasificar')
+      await action('pr-reset')
+      window.scrollTo(0, 0)
+    }
     await snap('archive')
     await call('small')
     await action('gallery', 2)
@@ -175,9 +191,12 @@
     }
     go('library')
     await moves($('#content'), 'transform')
-    visit(1)
+    $('.tiles [data-act=open]').click()
     await moves($('.scene'), 'clipPath')
-    await moves($('.glints i'), 'transform')
+    await moves($('#travel'), 'transform')
+    go('library')
+    assert(document.activeElement.dataset.id === '1', 'Foco al volver')
+    await until(() => !$('#travel'))
     go('settings')
     const change = async (mode) => {
       const select = $('[name=motion]')
@@ -376,6 +395,7 @@
     card(second).dispatchEvent(
       new PointerEvent('pointerout', { bubbles: true }),
     )
+    await until(() => cardAudio.paused)
     assert(
       cardAudio.paused && !cardAudio.hasAttribute('src'),
       'Silencio al salir',
@@ -387,7 +407,7 @@
         .backgroundColor === 'rgba(0, 0, 0, 0)',
       'Portada sin velo',
     )
-    card(silkId).scrollIntoView({block:'center',behavior:'instant'})
+    card(silkId).scrollIntoView({ block: 'center', behavior: 'instant' })
     await snap('hover')
     const position = cardAudio.currentTime,
       source = cardAudio.src

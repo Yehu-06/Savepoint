@@ -578,3 +578,45 @@ body[data-page='music'] .song [data-music='heart'].on img {
     transform: scale(1);
   }
 }
+
+.soundSearchBar {
+  margin: 0 0 18px;
+}
+.records {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 16px 2px;
+  scroll-snap-type: x proximity;
+}
+.records button {
+  width: 205px;
+  text-align: left;
+  justify-content: start;
+  padding: 6px;
+  flex: none;
+  scroll-snap-align: start;
+}
+.records img {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+}
+.records span {
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.records [aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.song.isPlaying .trackNo {
+  color: var(--mint);
+}
+.song.isPlaying .trackLabel strong:before {
+  content: '▂▅▇▃  ';
+  color: var(--mint);
+}

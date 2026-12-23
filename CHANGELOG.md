@@ -33,3 +33,10 @@ Referencia original del museo Eclipse, las firmas visuales y la música en tarje
 - Las muestras de Inicio continúan en la ficha. Las barras junto al título dejan libre la ilustración y el botón de la cabecera permite detener la reproducción.
 - Se elimina la voz de Silksong y la solicitud externa que la descargaba.
 - El inicio traza el emblema y sus órbitas antes de dar paso a la biblioteca. Nuevo indicador lateral, entrada escalonada de la ficha y pestañas con el color del juego.
+
+## 0.12.0 · Constelación
+
+- El lateral conserva su anchura y marca el destino con un rombo. Biblioteca ofrece una vista editorial, búsqueda, tres densidades de presentación, una fila reciente plegable y cartas celestes para juegos sin portada.
+- La ficha conserva el panorama al cambiar de pestaña. Destaca la última entrada, separa aventura y juego y permite volver a la posición del estante. El movimiento de navegación se adapta a la sesión.
+- Recuerdos se ordena por meses. El mapa incorpora lista e historial. Rankings permite cambiar de categoría con teclado. La elección propone juegos según el plan, el tiempo y el historial de sesiones.
+- Banda sonora estrena estante de álbumes. Las muestras automáticas esperan 750 ms. Trofeos separa distinciones y logros, permite consultar los no clasificados y distingue los catálogos vacíos comunicados por Steam de las consultas sin confirmar.

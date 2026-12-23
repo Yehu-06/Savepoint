@@ -1,16 +1,22 @@
-# Savepoint · Vista previa 0.11.2
+# Savepoint · Vista previa 0.12.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\armonia\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\armonia\Savepoint-0.11.2-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\constelacion\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\constelacion\Savepoint-0.12.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+
+## Constelación
+
+En Biblioteca, selecciona una portada con las flechas o el puntero. Pulsa Intro para entrar. El botón Biblioteca de la ficha recupera el estante, la búsqueda y el foco. La flecha inferior del lateral permite fijar los nombres. El estante admite portadas, vista compacta y lista.
+
+En la aventura, pulsa su nombre para cambiar de partida o crear otra. El menú junto a Guardar recuerdo reúne la banda sonora, la cápsula y la edición del juego. En Rankings puedes mover juegos entre filas con Alt y las flechas verticales.
 
 ## Primera aventura
 
 1. Pulsa **Añadir juego** o **Ctrl + K**. Escribe dos o más caracteres, selecciona el resultado con las flechas y pulsa Intro. Confirma la edición y la tienda en la vista previa. Para crear una ficha sin internet, pulsa **Añadir a mano**. En **Editar juego** puedes ajustar los detalles o buscar imágenes para un juego que ya tienes. En horas anteriores, indica solo las previas al registro local.
 2. En **Ficha**, vincula el .exe del juego. Savepoint consulta las rutas de los procesos cada cinco segundos y no ejecuta el juego. Dos lecturas consecutivas sin el proceso terminan la sesión. Se mide el tiempo abierto, incluidos menús, pausas e inactividad.
-3. Para jugar sin vinculación, usa **Iniciar sesión de juego** y **Terminar sesión**. Con una sesión en curso, la X deja Savepoint en la bandeja. Para cerrarlo, elige **Guardar y salir** junto al reloj.
+3. Para jugar sin vinculación, usa **Registrar sesión** y **Terminar sesión**. Con una sesión en curso, la X deja Savepoint en la bandeja. Para cerrarlo, elige **Guardar y salir** junto al reloj.
 4. Pulsa el nombre de la aventura para ver todas las partidas de ese juego. El alfiler fija la que recibirá las próximas sesiones automáticas. Si no has fijado ninguna, se retoma la última con sesiones o la más reciente si aún no has jugado. Abrir una distinta no reasigna las horas de una sesión activa. En **Sesiones** puedes corregir las horas o reasignar una sesión cerrada a otra aventura del mismo juego.
 5. Pulsa **Guardar recuerdo** para importar una foto o escribir una nota. En **Editar aventura** puedes dejar una pista para tu próxima sesión. **Revive tu aventura** muestra una presentación de las fotos en orden cronológico.
 6. En **Colecciones** añade personajes, relaciones entre juegos, logros, retos o música. La música se reproduce desde su ubicación original. Edita cada canción para asignar el nombre de una lista.
@@ -26,7 +32,7 @@ Abre **Trofeos** para ver la sala global. En **Mis vitrinas**, elige un juego o 
 - En Minecraft Java, pulsa **Vincular avances Java** y elige el JSON de tu jugador en saves / mundo / advancements. El archivo se lee al vincular y se vigila durante una sesión registrada. Usa la misma partida y mundo. Un archivo de otra persona o mundo produciría atribuciones incorrectas.
 - **Avisos** permite elegir esquina, duración, escala, volumen y captura opcional. Para esta última activa también las capturas en la ficha. Las revelaciones completas esperan si hay una partida activa. Puedes repetirlas y guardar una postal del podio.
 
-En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 390 ms para escuchar una muestra de Deezer. Al abrir la ficha desde la tarjeta continúa la misma muestra, incluso al cambiar de pestaña. Pulsa las barras de la cabecera para detenerla. También se detiene al retirar el puntero sin entrar, salir de la ficha o cambiar de ventana. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
+En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 750 ms para escuchar una muestra de Deezer. Al abrir la ficha desde la tarjeta continúa la misma muestra, incluso al cambiar de pestaña. Pulsa las barras de la cabecera para detenerla. También se detiene al retirar el puntero sin entrar, salir de la ficha o cambiar de ventana. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
 
 Las barras junto al título indican que está sonando una muestra. Silksong abre sin voz de clic. Otros juegos mantienen un efecto breve sintetizado.
 

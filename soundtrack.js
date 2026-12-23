@@ -88,13 +88,28 @@ function musicRoom() {
     ? photo('backdrop', g.id, 'soundBackdrop')
     : '<img class="soundBackdrop" src="assets/odyssey.png" alt="">'
   const hero = `<div class="soundHero">${background}${glints()}<div class="soundTitle">${body}</div>${art}</div>`
-  const picker = score.albums.length
-    ? `<label class="picker">Álbum<select id="scoreAlbum">${options(
-        score.albums.map((a) => [a.id, a.title + ' · ' + a.artist]),
-        album?.id,
-      )}</select></label>`
-    : ''
-  const searchBar = `<div class="soundSearchBar">${queryBox}${picker}</div>`
+  const picker =
+    score.albums.length > 1
+      ? '<div class="records">' +
+        score.albums
+          .map(
+            (a) =>
+              '<button data-music="album" data-id="' +
+              a.id +
+              '" aria-pressed="' +
+              (a.id === album?.id) +
+              '" title="' +
+              esc(a.title) +
+              '">' +
+              coverImg(a.cover) +
+              '<span>' +
+              esc(a.title) +
+              '</span></button>',
+          )
+          .join('') +
+        '</div>'
+      : ''
+  const searchBar = '<div class="soundSearchBar">' + queryBox + '</div>'
   const tracks = score.busy
     ? '<div class="busy">Buscando en Deezer…</div>'
     : score.error
@@ -106,8 +121,9 @@ function musicRoom() {
         ? `<div class="songHeader"><h2>Lista de pistas</h2><input placeholder="Filtrar canciones" aria-label="Filtrar canciones" type="search" id="trackFilter" value="${esc(score.filter)}"></div>${trackList(score.tracks)}`
         : ''
   return (
-    hero +
     searchBar +
+    hero +
+    picker +
     `<p class="credits">Álbumes relacionados de Deezer · Las ediciones y versiones pueden variar. Las muestras se reproducen en línea.</p>` +
     tracks
   )
@@ -288,6 +304,7 @@ previewAudio.addEventListener('timeupdate', () => {
     : '—'
 })
 async function musicAction(key, id) {
+  if (key === 'album') return loadMusic(score.game, score.query, +id)
   if (key === 'online' || key === 'local' || key === 'saved') {
     if (key === 'online' && data.prefs.offline)
       return notify('Desactiva el modo local en Ajustes para consultar Deezer.')
@@ -380,7 +397,7 @@ document.addEventListener('change', (e) => {
     if (score.tab === 'saved') displayMusic()
     else loadMusic(score.game)
   }
-  if (el.id === 'scoreAlbum') loadMusic(score.game, score.query, +el.value)
+
   if (el.name === 'offline' && el.checked) {
     stopSample()
     score.ticket++

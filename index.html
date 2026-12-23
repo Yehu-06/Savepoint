@@ -13,14 +13,21 @@
     <link rel="stylesheet" href="journey.css" />
     <link rel="stylesheet" href="museum.css" />
     <link rel="stylesheet" href="collection.css" />
+    <link rel="stylesheet" href="constellation.css" />
   </head>
   <body>
     <aside>
       <div class="brand"><img src="assets/logo.png" alt="" />Savepoint</div>
       <nav></nav>
+      <div id="locationGem" hidden></div>
       <div class="bottom">
         <div id="player" hidden><strong></strong><audio controls></audio></div>
-        <button data-act="settings">
+        <button id="railToggle" data-act="railToggle">
+          <img class="icon" src="assets/icons/chevron-right.svg" alt="" /><span
+            >Contraer menú</span
+          >
+        </button>
+        <button title="Ajustes" data-act="settings">
           <img class="icon" src="assets/icons/settings.svg" alt="" />Ajustes
         </button>
       </div>
@@ -42,6 +49,7 @@
     <script src="signature.js"></script>
     <script src="encore.js"></script>
     <script src="museum.js"></script>
+    <script src="constellation.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>

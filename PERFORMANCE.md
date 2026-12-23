@@ -42,3 +42,9 @@ La prueba no representa un catálogo de miles de logros ni una partida real. Se 
 ## 0.11.1 · Biblioteca Steam
 
 Ensayo local en memoria con 1.000 fichas sintéticas. La incorporación de juegos y aventuras tardó 17,45 ms y la segunda conciliación 10,77 ms. Se mantuvieron exactamente 1.000 fichas y 1.000 aventuras. No incluye red ni renderizado. La cola de logros consulta un juego a la vez con una espera de 1,5 segundos entre juegos. El primer recorrido de colecciones grandes puede tardar varios minutos.
+
+## Constelación · 0.12.0
+
+Prueba local de una apertura de Cyberpunk 2077 en una biblioteca de siete títulos con los mismos datos, resolución y equipo. El intervalo síncrono del clic hasta devolver el control al navegador fue de 5,7 a 3,5 ms a 1366 × 768 y de 5,0 a 5,0 ms a 1920 × 1080. Durante los siguientes 550 ms se contaron 88 frente a 99 y 98 frente a 98 callbacks requestAnimationFrame respectivamente. Son observaciones puntuales con una ventana de prueba sin foco, sensibles a caché, carga y orden de ejecución. No son fotogramas presentados ni una medición aislada de GPU. La transición de ficha termina en 470 ms frente a los 960 ms del escalado anterior.
+
+node scripts/bench.cjs --cycle --linked registró ventana oculta, seguimiento activo, cero animaciones activas, motor 3D sin cargar y reanudación verificada. Tiempo de arranque en esa ejecución de 262 ms.

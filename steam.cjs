@@ -32,7 +32,8 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       try {
         const ok = await sync(job, true)
         if (token !== epoch) return
-        if (ok) report.loaded++
+        if (ok === 'empty') report.empty.push(job.id)
+        else if (ok) report.loaded++
         else report.unavailable++
       } catch {
         if (token !== epoch) return
@@ -60,6 +61,7 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       total: jobs.length,
       checked: 0,
       loaded: 0,
+      empty: [],
       unavailable: 0,
       skipped: owned.length - jobs.length,
       paused: false,
@@ -139,6 +141,16 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
         appid,
         l: 'spanish',
       })
+      if (
+        background &&
+        generation === epoch &&
+        s?.success === true &&
+        String(s.steamID) === steamid &&
+        Array.isArray(s.achievements) &&
+        s.achievements.length === 0 &&
+        !old?.entries.length
+      )
+        return 'empty'
       if (
         !s?.success ||
         String(s.steamID) !== steamid ||

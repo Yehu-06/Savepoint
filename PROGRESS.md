@@ -46,3 +46,15 @@ Prueba adicional con node_modules\.bin\electron.cmd scripts/steam-flow.cjs despu
 La tarjeta de Inicio y su ficha comparten el mismo reproductor y la misma solicitud. La muestra depende de la disponibilidad de Deezer y termina al finalizar el fragmento. Los cambios de sección, el silencio y las sesiones activas cancelan la reproducción.
 
 Pasaron 38 pruebas Node y los recorridos de interfaz, música, movimiento, catálogo, aventuras y museo. La prueba musical verificó una muestra de 29,99 s, continuidad sin pausa ni recarga al abrir y redibujar la ficha, clic rápido, parada manual y silencio en vitrina. Se revisó la animación de entrada con renderizado fuera de pantalla. El ejecutable de dist\armonia terminó --prueba --musica con salida 0. Instalador x64 sin firma, SHA-256 7953901CDDF566A79FEAF812C27B9361CE8DBAB7391BC549379DFE804CFA01A9.
+
+## Constelación · 0.12.0 · 23 de diciembre de 2026
+
+Rama constelacion sobre preview-0.11.2. Se preserva el perfil y no cambia el esquema de datos. constellation.js y constellation.css implementan navegación, biblioteca, diario, menús y arte generado. ui.js y console.js conectan las vistas. journey.js controla la transición y el retorno. collection.js, steam.cjs, soundtrack.js y signature.js contienen los cambios de recuento y sonido.
+
+Pruebas correctas de typecheck, npm test (38 pruebas y recorrido Electron), test:motion, test:music, test:catalog, test:journey y test:museum. El primer recorrido de movimiento buscaba las partículas retiradas y se actualizó para comprobar la portada en vuelo y el foco. Una captura de música esperaba una animación pausada. Se restringió la pausa a los efectos continuos y se excluyeron las animaciones pausadas de la espera de captura. El recorrido Steam con respuestas controladas terminó con salida 0 y dos avisos del proceso gráfico al cerrar. No se inició sesión en una cuenta real.
+
+El instalador x64 sin firma está en dist/constelacion. SHA-256 65F96A06D9101C0A3E860959C4C4D5695990D4CE35721144512EBD2348F19028. Ejecutable empaquetado con --prueba --museo verificado con salida 0.
+
+La revisión local está en dist/Revision-0.12.0/index.html. scripts/visual.cjs usa un perfil temporal y datos ficticios. Con SP_RECORD=1 usa scripts/record.cjs para grabar solo la aplicación. La primera ejecución consulta ilustraciones del catálogo y guarda la selección en .prueba. Se comprobaron las dos resoluciones, la escala emulada de Chromium al 125 % y 150 %, el retorno al elemento 401 con 500 juegos y búsqueda activa, Escape, cinco cambios rápidos, nombre largo, modo local, 0 y 7 juegos, modo reducido, sesión simulada y la suma 67 + 3 con 57 logros sin clasificar. Las tres grabaciones WebM se decodificaron y se revisó el menú. El capturador registró 79–80 imágenes en unos 4,65 s por recorrido. No mide suavidad a frecuencia de monitor.
+
+Pendiente de otra entrega. Afinar los estados vacíos de Personajes y Estadísticas, agrupación por aventura dentro del mes, opciones secundarias de la vitrina, control del tamaño de lectura y la coreografía de Eclipse. Falta contraste en monitores físicos a distintas escalas.

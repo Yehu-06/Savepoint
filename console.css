@@ -98,19 +98,6 @@ aside .icon {
   height: 21px;
   opacity: 0.76;
 }
-aside button.selected {
-  background: #75ead61a;
-}
-aside .selected:before {
-  content: '';
-  position: absolute;
-  left: -11px;
-  width: 3px;
-  height: 52%;
-  border-radius: 1px 4px 4px 1px;
-  background: var(--mint);
-  box-shadow: 0 0 13px var(--mint);
-}
 aside button:is(:hover, :focus-visible):after {
   position: absolute;
   left: calc(100% + 15px);
@@ -124,13 +111,6 @@ aside button:is(:hover, :focus-visible):after {
   background: #1a293c;
   border-radius: 9px;
   box-shadow: 0 5px 16px #0308166b;
-}
-aside button[data-act='album'],
-aside button[data-act='awards'] {
-  margin-bottom: 17px;
-}
-aside button[data-act='album']:after {
-  border-bottom-color: var(--line);
 }
 .bottom {
   padding-top: 0;
@@ -744,9 +724,6 @@ details {
 summary {
   font-weight: 700;
 }
-body:not([data-page='home'], [data-page='game']) #content > * {
-  animation: rise 0.32s ease-out both;
-}
 @media (max-height: 740px) {
   aside {
     padding: 12px 11px;
@@ -756,10 +733,6 @@ body:not([data-page='home'], [data-page='game']) #content > * {
   }
   .brand .mark {
     width: 34px;
-  }
-  aside button[data-act='album'],
-  aside button[data-act='awards'] {
-    margin-bottom: 7px;
   }
   .scene {
     min-height: 365px;
@@ -813,17 +786,6 @@ body:not([data-page='home'], [data-page='game']) #content > * {
 .still .glints {
   display: none;
 }
-.gameScene .primary {
-  background: var(--glow);
-  box-shadow: 0 6px 26px color-mix(in srgb, var(--glow) 18%, transparent);
-}
-.gameScene .primary:hover {
-  background: color-mix(in srgb, var(--glow), white 30%);
-}
-.gameScene small,
-.gameScene .mark {
-  color: var(--glow);
-}
 .gameScene:before {
   background:
     linear-gradient(
@@ -833,10 +795,6 @@ body:not([data-page='home'], [data-page='game']) #content > * {
       transparent 73%
     ),
     linear-gradient(#050e1dbd, transparent 30%, transparent 62%, #080e18);
-}
-body[data-page='game'] .selected:not(aside button) {
-  background: color-mix(in srgb, var(--glow) 14%, transparent);
-  color: var(--glow);
 }
 .tile .muted {
   white-space: normal;
@@ -1051,10 +1009,6 @@ body[data-page='choose'] {
   }
 }
 
-aside button.selected {
-  background: linear-gradient(100deg, #74fbe526, #74fbe509);
-  box-shadow: inset 0 0 0 1px #98fff31c;
-}
 aside button .icon {
   transition:
     transform 0.26s,
@@ -1078,27 +1032,6 @@ aside button:is(:hover, :focus-visible):after {
     opacity: 1;
     transform: none;
   }
-}
-body[data-page='game'] .tabs button[data-act^='tab-'] {
-  border-color: transparent;
-  border-radius: 10px 10px 0 0;
-  padding-bottom: 13px;
-}
-body[data-page='game'] .tabs button.selected {
-  color: color-mix(in srgb, var(--glow) 65%, white);
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--glow) 15%, transparent),
-    transparent
-  );
-  box-shadow: inset 0 -2px var(--glow);
-}
-body[data-page='game'] .tabs {
-  padding-bottom: 0;
-  align-items: flex-end;
-}
-body[data-page='game'] .gameScene section {
-  animation: none;
 }
 .chapter {
   box-shadow:

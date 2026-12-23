@@ -324,7 +324,7 @@ body[data-page='history'] #bar + .heading {
   padding: 26px;
   background: linear-gradient(145deg, #fff1d2, #efdbb4);
   color: #322412;
-  animation: unfold 0.75s ease-out both;
+
   transform-origin: top;
 }
 .letter small {
@@ -402,4 +402,20 @@ body[data-page='history'] #bar + .heading {
   .orbitCaption {
     top: 26%;
   }
+}
+
+.letter.unfold {
+  animation: unfold 0.75s ease-out both;
+}
+.linksList {
+  margin-top: 24px;
+}
+.linksList summary {
+  padding: 12px 0;
+}
+.branch:focus-within .reason {
+  white-space: normal;
+  overflow: visible;
+  z-index: 3;
+  background: var(--surface);
 }
