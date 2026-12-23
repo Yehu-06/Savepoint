@@ -1,0 +1,52 @@
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process')
+const root=path.resolve(__dirname,'..')
+if(!process.versions.electron){
+ const linked=process.argv.includes('--linked')
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-metric-'))
+ const db=require('../store.cjs')(path.join(dir,'biblioteca.sqlite'))
+ for(let i=1;i<=30;i++)db.actions.game({titulo:'Juego '+i,info:{},nombre:'Partida'})
+ db.actions.prefs({mute:true,offline:true,skipIntro:true,tray:true})
+ if(linked)db.link(1,require('electron'))
+ db.close()
+ const child=spawn(require('electron'),[__filename,'--user-data-dir='+dir],{cwd:root,windowsHide:true,stdio:'inherit',env:{...process.env,ELECTRON_RUN_AS_NODE:undefined,SP_TIME:String(Date.now()),SP_PROFILE:dir,SP_LINKED:linked?'1':''}})
+ child.on('exit',code=>process.exitCode=code??1)
+}else{
+ const {app}=require('electron')
+ const dir=process.env.SP_PROFILE
+ if(!dir||!dir.startsWith(path.join(os.tmpdir(),'sp-metric-')))throw Error('Falta el perfil aislado')
+ app.setPath('userData',dir);app.setAppPath(root)
+ const wait=ms=>new Promise(r=>setTimeout(r,ms))
+ const fail=e=>{console.error(e);app.exit(1)}
+ setTimeout(()=>fail(Error('Timeout')),75000).unref()
+ app.on('browser-window-created',(_,win)=>{
+ win.show=()=>{}
+ win.focus=()=>{}
+ win.webContents.once('did-finish-load',async()=>{
+ try{
+ const w=win.webContents
+ const ready=await w.executeJavaScript('ready.then(()=>data.games.length)')
+ if(ready!==30)throw Error('Biblioteca inesperada')
+ const startup=Date.now()-Number(process.env.SP_TIME)
+ await wait(4500)
+ const game=await w.executeJavaScript('!!active()')
+ if(game!==!!process.env.SP_LINKED)throw Error('Detección inesperada: '+game)
+ const samples=[]
+ for(let i=0;i<6;i++){
+ const list=app.getAppMetrics()
+ if(i===1){
+ const ids=list.map(x=>x.pid).join(',')
+ const query=`$ids=@(${ids});$helper=Get-CimInstance Win32_Process -Filter 'ParentProcessId=${process.pid}' | Where-Object {$_.Name -in 'powershell.exe','ProcessWatch.exe' -and $_.CommandLine -notmatch 'Get-CimInstance'}; $mem=Get-CimInstance Win32_PerfFormattedData_PerfProc_Process; $gpu=Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction SilentlyContinue; [pscustomobject]@{privateWS=($mem | Where-Object {$_.IDProcess -in $ids}|Measure-Object WorkingSetPrivate -Sum).Sum/1MB;helper=($mem|Where-Object {$_.IDProcess -in $helper.ProcessId}|Measure-Object WorkingSetPrivate -Sum).Sum/1MB;engines=$gpu.Count;gpu=($gpu|Where-Object {[int]($_.Name.Split('_')[1]) -in $ids}|Measure-Object UtilizationPercentage -Sum).Sum}|ConvertTo-Json -Compress`
+ spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',query],{windowsHide:true,stdio:'inherit'})
+}
+ samples.push({t:Date.now(),cpu:list.reduce((s,x)=>s+x.cpu.cumulativeCPUUsage,0),ws:list.reduce((s,x)=>s+x.memory.workingSetSize,0)/1024,private:list.reduce((s,x)=>s+x.memory.privateBytes,0)/1024})
+ if(i<5)await wait(4000)
+ }
+ const avg=k=>Number((samples.reduce((s,x)=>s+x[k],0)/samples.length).toFixed(2))
+ const cpu=(samples.at(-1).cpu-samples[0].cpu)*1e5/(samples.at(-1).t-samples[0].t)/os.cpus().length
+ console.log(JSON.stringify({version:process.versions.electron,game,startup,ws:avg('ws'),private:avg('private'),cpu,animations:await w.executeJavaScript('document.getAnimations().filter(a=>a.playState==="running").length')}))
+ app.quit()
+ }catch(e){fail(e)}
+ })
+ })
+ require('../main.cjs')
+}
