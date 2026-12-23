@@ -320,6 +320,7 @@ function endExhibit() {
   releaseModel = null
 }
 function startExhibit() {
+  if (document.hidden) return
   const stage = $('.stage')
   if (!stage) return
   const g = game(roomId),
@@ -349,14 +350,17 @@ function startExhibit() {
   const canvas = $('.world')
   const close = () => controller.abort()
   releaseModel = close
-  Exhibit.show(canvas, {
-    load: () => call('trophyModel'),
-    signal: controller.signal,
-    profile: r.profile,
-    color: r.color,
-    secondary: r.secondary,
-    reveal: false,
-  })
+  loadExhibit()
+    .then((view) =>
+      view.show(canvas, {
+        load: () => call('trophyModel'),
+        signal: controller.signal,
+        profile: r.profile,
+        color: r.color,
+        secondary: r.secondary,
+        reveal: false,
+      }),
+    )
     .then((result) => {
       if (controller.signal.aborted) return
       close.reset = result.reset

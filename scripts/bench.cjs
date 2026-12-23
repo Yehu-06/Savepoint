@@ -54,7 +54,9 @@ if (!process.versions.electron) {
         if (ready !== 30) throw Error('Biblioteca inesperada')
         const startup = Date.now() - Number(process.env.SP_TIME)
         await wait(4500)
-        const game = await w.executeJavaScript('!!active()')
+        const game = await w.executeJavaScript(
+          "call('state').then(s=>s.sessions.some(x=>x.fin===null))",
+        )
         if (game !== !!process.env.SP_LINKED)
           throw Error('Detección inesperada: ' + game)
         const samples = []
@@ -89,6 +91,8 @@ if (!process.versions.electron) {
           JSON.stringify({
             version: process.versions.electron,
             game,
+            hidden: await w.executeJavaScript('document.hidden'),
+            engine: await w.executeJavaScript('typeof Exhibit'),
             startup,
             ws: avg('ws'),
             private: avg('private'),

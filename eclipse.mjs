@@ -4,6 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 let original
+export function releaseCache() {
+  original = null
+}
 async function readModel(load) {
   if (!original)
     original = load()
@@ -26,6 +29,7 @@ export async function show(
   canvas,
   { load, color, secondary, reveal, signal, profile },
 ) {
+  if (signal.aborted) return
   const model = await readModel(load)
   if (signal.aborted) return
   const renderer = new T.WebGLRenderer({

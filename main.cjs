@@ -210,6 +210,7 @@ async function launch() {
     minWidth: 920,
     minHeight: 660,
     show: false,
+    paintWhenInitiallyHidden: test,
     backgroundColor: '#101219',
     autoHideMenuBar: true,
     webPreferences: {

@@ -583,3 +583,8 @@ summary {
   max-height: 60vh;
   object-fit: contain;
 }
+
+body.suspended, body.suspended *, body.suspended *::before, body.suspended *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}

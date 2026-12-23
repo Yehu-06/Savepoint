@@ -834,7 +834,7 @@ function note(id, m, title = 'Guardar recuerdo') {
     removeButton('memory', m?.id),
   )
 }
-let slides
+let slides, slideFrame
 function film(id) {
   const a = pathFor(id)
   const photos = memories(id)
@@ -847,6 +847,7 @@ function film(id) {
     const m = photos[index++]
     if (!m) {
       clearInterval(slides)
+      slideFrame = undefined
       $('#frame').innerHTML =
         heading(a.nombre) +
         `<p>${duration(total(sessions(id)))} · ${photos.length} fotos · ${sessions(id).length} sesiones</p>` +
@@ -858,6 +859,7 @@ function film(id) {
   }
   modal(game(a.juego).titulo, '<div id="frame"></div>')
   frame()
+  slideFrame = frame
   slides = setInterval(frame, 4500)
 }
 function session(s) {
@@ -1193,6 +1195,7 @@ $('dialog').onclose = () => {
   const password = $('input[type=password]')
   if (password) password.value = ''
   clearInterval(slides)
+  slideFrame = undefined
   ++searchSerial
   clearTimeout(debounceId)
 }
@@ -1251,11 +1254,50 @@ document.ondrop = async (e) => {
     await refresh()
   }
 }
+let clockTimer,
+  dirty = false,
+  pendingMessage = ''
+function clockVisibility() {
+  clearInterval(clockTimer)
+  document.body.classList.toggle('suspended', document.hidden)
+  if (!document.hidden) clockTimer = setInterval(tick, 1000)
+}
+clockVisibility()
 bridge.onChange((msg) => {
+  if (document.hidden) {
+    dirty = true
+    if (msg) pendingMessage = msg
+    return
+  }
   if (msg) notify(msg)
   refresh()
 })
-setInterval(tick, 1000)
+document.addEventListener('visibilitychange', async () => {
+  clockVisibility()
+  if (document.hidden) {
+    clearInterval(slides)
+    stopCardMusic()
+    endExhibit()
+    if (typeof Exhibit !== 'undefined') Exhibit.releaseCache()
+    return
+  }
+  if (!data) return
+  if (slideFrame) slides = setInterval(slideFrame, 4500)
+  tick()
+  if (dirty) {
+    dirty = false
+    await refresh()
+    if (pendingMessage) notify(pendingMessage)
+    pendingMessage = ''
+  } else if (page === 'awards' && roomId) {
+    // Un contexto WebGL liberado necesita un lienzo nuevo.
+    const canvas = $('.world')
+    if (canvas) canvas.replaceWith(canvas.cloneNode(false))
+    $('.stage')?.classList.remove('rendered', 'flat')
+    startExhibit()
+  }
+  presentEarned()
+})
 const ready = (async () => {
   featuredSet = (await call('search', { query: '' })).items
   await refresh()

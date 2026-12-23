@@ -21,6 +21,7 @@
     return bridge.call('snapshot', name)
   }
   if (await call('museumTest')) {
+    assert(typeof Exhibit === 'undefined', 'Motor 3D diferido')
     await call('prefs', { offline: true })
     for (const [i, titulo] of [
       'Cyberpunk 2077',
@@ -147,8 +148,9 @@
     $('form').elements.epitaph.value = 'Mi aventura'
     $('form').elements.light.checked = true
     $('form').requestSubmit()
-    for (let i = 0; i < 80 && $('dialog').open; i++)
+    for (let i = 0; i < 80 && $('form').inert; i++)
       await new Promise((r) => setTimeout(r, 25))
+    assert(!$('dialog').open, 'Ajustes de vitrina guardados')
     assert($('.hall-archive .stage.light.flat'), 'cambio de estilo')
     await call('small')
     assert(

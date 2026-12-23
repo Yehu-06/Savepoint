@@ -163,18 +163,22 @@ function premiere(g, r, finish) {
   document.addEventListener('keydown', key, true)
   root.querySelector('button').focus({ preventScroll: true })
   const model = root.querySelector('.awardModel')
-  Exhibit.show(model, {
-    load: () => call('trophyModel'),
-    signal: controller.signal,
-    profile: r.profile,
-    color: r.color,
-    secondary: r.secondary,
-    reveal: false,
-  }).catch(() => {
-    if (!done)
-      model.outerHTML =
-        '<div class="awardModel fallback">' + monogram() + '</div>'
-  })
+  loadExhibit()
+    .then((view) =>
+      view.show(model, {
+        load: () => call('trophyModel'),
+        signal: controller.signal,
+        profile: r.profile,
+        color: r.color,
+        secondary: r.secondary,
+        reveal: false,
+      }),
+    )
+    .catch(() => {
+      if (!done)
+        model.outerHTML =
+          '<div class="awardModel fallback">' + monogram() + '</div>'
+    })
   function resize() {
     const d = Math.min(1.5, devicePixelRatio, 2100 / innerWidth)
     canvas.width = innerWidth * d
@@ -410,4 +414,22 @@ function renderRitual(c, t, kind, a, b, dots, seed) {
   }
   c.globalAlpha = 1
   c.globalCompositeOperation = 'source-over'
+}
+
+let enginePromise
+function loadExhibit() {
+  if (typeof Exhibit !== 'undefined') return Promise.resolve(Exhibit)
+  if (!enginePromise)
+    enginePromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'assets/exhibit.js'
+      script.onload = () => resolve(Exhibit)
+      script.onerror = () => {
+        script.remove()
+        enginePromise = undefined
+        reject(Error('Motor 3D no disponible'))
+      }
+      document.head.append(script)
+    })
+  return enginePromise
 }
