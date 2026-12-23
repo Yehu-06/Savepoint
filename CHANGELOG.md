@@ -55,3 +55,7 @@ Jugar hoy separa biblioteca y recomendaciones externas. Se amplían el catálogo
 - Presentación con trazado del emblema y aparición progresiva de Savepoint.
 - Transiciones en el menú lateral, pestañas, tarjetas y ventanas, reflejo bajo el puntero, brillo de carga y luz ambiental.
 - La preferencia inicial sigue el movimiento reducido de Windows. Se conservan las elecciones explícitas y la reducción durante las partidas.
+
+## 0.17.0 · Órbita
+
+Las portadas de Biblioteca se inclinan y reflejan luz al pasar el cursor. La portada viaja a la ficha y vuelve con sus proporciones originales. Una foto guardada se convierte en la estrella de Savepoint y viaja al álbum. La confirmación incluye acceso al diario también con movimiento reducido.

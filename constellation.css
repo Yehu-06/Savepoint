@@ -95,6 +95,11 @@ aside hr,
   background: #0d192b;
   line-height: 0;
 }
+#locationGem .sign:last-child {
+  position: absolute;
+  inset: 0;
+  transform: scale(0.49);
+}
 #locationGem .sign {
   width: 18px;
   height: 18px;
@@ -633,16 +638,43 @@ body[data-page='game'] .tabs button.selected::after {
 
 #memoryStamp {
   position: fixed;
-  left: calc(50% - 18px);
-  top: calc(50% - 18px);
+  left: 50%;
+  top: 50%;
   color: var(--mint);
   z-index: 40;
   pointer-events: none;
-  filter: drop-shadow(0 0 10px #95ffec);
 }
+#memoryStamp .spark,
+#memoryStamp .orbitTrace,
+#memoryStamp img {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#memoryStamp .spark,
 #memoryStamp .sign {
   width: 36px;
   height: 36px;
+  filter: drop-shadow(0 0 7px #95ffec);
+}
+#memoryStamp .orbitTrace {
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-dasharray: 1 1;
+  stroke-linecap: round;
+  fill: none;
+}
+#memoryStamp img {
+  width: 136px;
+  height: 90px;
+  object-fit: cover;
+  translate: -50% -50%;
+  border: 3px solid #ecfff9;
+  border-radius: 7px;
+  box-shadow: 0 10px 24px #02091388;
 }
 .month {
   margin-top: 32px;

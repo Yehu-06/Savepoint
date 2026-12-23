@@ -94,32 +94,38 @@ function travel(source, dest, reverse) {
   layer.id = 'travel'
   layer.innerHTML = source.content + sign('memory')
   document.body.append(layer)
+  // Keep the sleeve's aspect ratio in both directions.
+  const cover = reverse ? dest : source
+  const hero = reverse ? source : dest
+  const scale = Math.min(hero.width / cover.width, hero.height / cover.height)
+  const dx = hero.left + (hero.width - cover.width * scale) / 2 - cover.left
+  const dy = hero.top + (hero.height - cover.height * scale) / 2 - cover.top
   Object.assign(layer.style, {
-    top: source.top + 'px',
-    left: source.left + 'px',
-    width: source.width + 'px',
-    height: source.height + 'px',
+    top: cover.top + 'px',
+    left: cover.left + 'px',
+    width: cover.width + 'px',
+    height: cover.height + 'px',
   })
+  const atShelf = { opacity: 1, transform: 'none' }
+  const atScene = {
+    opacity: 0,
+    transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')',
+  }
+  const mid = {
+    opacity: 0.9,
+    transform:
+      'translate(' +
+      dx * 0.49 +
+      'px,' +
+      (dy * 0.49 - 19) +
+      'px) scale(' +
+      (1 + scale) / 2 +
+      ') rotate(-2deg)',
+  }
   const flight = fly(
     layer,
-    [
-      { opacity: 1, transform: 'none' },
-      { opacity: 1, transform: 'scale(.96)', offset: 0.18 },
-      {
-        opacity: 0,
-        transform:
-          'translate(' +
-          (dest.left - source.left) +
-          'px,' +
-          (dest.top - source.top) +
-          'px) scale(' +
-          dest.width / source.width +
-          ',' +
-          dest.height / source.height +
-          ')',
-      },
-    ],
-    reverse ? 275 : 345,
+    reverse ? [atScene, mid, atShelf] : [atShelf, mid, atScene],
+    reverse ? 295 : 405,
   )
   flight.finished.then(
     () => layer.remove(),
@@ -174,8 +180,14 @@ function revealMenu(kind, prior) {
     return
   } else if (kind === 'return') {
     const item = $('.bookcase .picked .thumb')
-    if (source && item) travel(source, item.getBoundingClientRect(), true)
-    else fly($('#content'), [{ opacity: 0.6 }, { opacity: 1 }], 150)
+    if (source && item) {
+      travel(source, item.getBoundingClientRect(), true)
+      fly(
+        item,
+        [{ opacity: 0 }, { opacity: 0, offset: 0.46 }, { opacity: 1 }],
+        295,
+      )
+    } else fly($('#content'), [{ opacity: 0.6 }, { opacity: 1 }], 150)
   } else {
     fly($('#content'), rise, 220)
     fly($('#content .grid:not(.filmGrid), #content .vSteps'), rise, 230, 40)
@@ -225,7 +237,10 @@ document.addEventListener(
       ? {
           ...hit.getBoundingClientRect().toJSON(),
           time: performance.now(),
-          content: hit.querySelector('img.back')?.outerHTML || '',
+          content:
+            hit.querySelector('img.back')?.outerHTML ||
+            hit.querySelector('.chart')?.outerHTML ||
+            '',
         }
       : null
   },

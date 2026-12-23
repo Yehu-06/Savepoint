@@ -44,7 +44,7 @@ app.once('browser-window-created', (_, win) => {
       )
       await run(`const art=${JSON.stringify(art)}
 for(const [i,titulo] of ['Cyberpunk 2077','Baldur’s Gate 3','Persona 3 Reload','Elden Ring','Hollow Knight','The Witcher 3','Hades'].entries()){
-if(${process.env.SP_RECORD === 'movement'}&&i>=5&&!art[i].poster)continue
+if(${['movement', 'orbit'].includes(process.env.SP_RECORD)}&&i>=5&&!art[i].poster)continue
 await call('game',{titulo,nombre:i?'Mi partida':'Nómada',info:{estado:i?'Pendiente de jugar':'Jugando',fav:!i,tint:art[i].tint},foto:art[i].poster,fondo:art[i].hero})
 }
 await call('memory',{aventura:1,fecha:1797374400000,nota:'Volver al mirador de Japantown al caer la noche. Antes de irme, tengo que llamar a Judy.'})
@@ -78,6 +78,38 @@ await refresh();spotlightId=1`)
               'return [innerWidth,innerHeight,document.documentElement.scrollWidth]',
             ),
           )
+        }
+        if (process.env.SP_RECORD === 'orbit') {
+          await cdp('Emulation.setEmulatedMedia', {
+            features: [
+              { name: 'prefers-reduced-motion', value: 'no-preference' },
+            ],
+          })
+          await run("data.prefs.motion='full';go('library')")
+          await wait(640)
+          const b = await run(
+            "const r=$('.bookcase .thumb').getBoundingClientRect();return [r.left+90,r.top+60]",
+          )
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            x: b[0],
+            y: b[1],
+          })
+          await shot('sleeve', 650)
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            x: 2,
+            y: 2,
+          })
+          await run('window.samplePhoto=' + JSON.stringify(art[0].hero))
+          await require('./record.cjs')(
+            run,
+            cdp,
+            path.join(dir, 'orbit.webm'),
+            'orbit',
+          )
+          app.exit(0)
+          return
         }
         if (process.env.SP_RECORD === 'movement') {
           await cdp('Emulation.setEmulatedMedia', {

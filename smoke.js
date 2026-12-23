@@ -357,7 +357,13 @@
       }),
     )
     await until(() => Number($('.spotlight-card__light')?.style.opacity) > 0)
+    await until(() => thumb.style.getPropertyValue('--yaw'))
+    assert(
+      Math.abs(parseFloat(thumb.style.getPropertyValue('--yaw'))) <= 5,
+      'Limitar giro',
+    )
     thumb.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
+    assert(!thumb.style.getPropertyValue('--yaw'), 'Liberar giro')
     assert(!$('.rbSpot'), 'Liberar el reflejo')
     $('.tiles [data-act=open]').click()
     await moves($('.scene'), 'clipPath')
@@ -372,6 +378,55 @@
     go('library')
     assert(document.activeElement.dataset.id === '1', 'Foco al volver')
     await until(() => !$('#travel'))
+    query = 'Prue'
+    draw()
+    $('.bookcase .tile').click()
+    go('library')
+    assert(
+      query === 'Prue' && document.activeElement.dataset.id === '1',
+      'Volver con filtro y foco',
+    )
+    await until(() => !$('#travel'))
+    $('.bookcase .tile').click()
+    await until(() => !$('#travel'))
+    note(1)
+    const draft = $('form [name=nota]')
+    draft.value = 'La primera noche'
+    const submit = submitForm
+    submitForm = async () => {
+      throw Error('Fallo de prueba')
+    }
+    $('form').requestSubmit()
+    await until(() => $('#error').textContent)
+    assert(
+      draft.value === 'La primera noche' &&
+        $('dialog').open &&
+        !$('#memoryStamp'),
+      'Conservar borrador',
+    )
+    submitForm = submit
+    $('form').requestSubmit()
+    await until(() => $('#memoryStamp .spark'))
+    assert(
+      $('#toast [data-act=savedJournal]').textContent === 'Abrir álbum',
+      'Acceso al álbum',
+    )
+    const spark = $('#memoryStamp .spark')
+    const flight = spark.getAnimations()[0]
+    flight.pause()
+    flight.currentTime = flight.effect.getComputedTiming().endTime
+    const end = spark.getBoundingClientRect()
+    const albumIcon = $('nav [data-act=album] .icon').getBoundingClientRect()
+    assert(
+      Math.hypot(
+        end.x + end.width / 2 - albumIcon.x - albumIcon.width / 2,
+        end.y + end.height / 2 - albumIcon.y - albumIcon.height / 2,
+      ) < 2,
+      'La estrella debe alcanzar el icono del álbum',
+    )
+    await until(() => !$('#memoryStamp'))
+    $('#toast [data-act=savedJournal]').click()
+    assert(page === 'album' && !clipMode, 'Abrir el diario')
     go('settings')
     const change = async (mode) => {
       const select = $('[name=motion]')
@@ -386,6 +441,8 @@
       !animated() && document.body.classList.contains('still'),
       'No se reduce',
     )
+    markMemory()
+    assert(!$('#memoryStamp'), 'Sin órbita al reducir')
     modal('Sin movimiento', '<div class="busy">Preparando biblioteca…</div>')
     await wait(50)
     assert(

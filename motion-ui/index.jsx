@@ -1,3 +1,5 @@
+import { followCover, endOrbit } from './collection'
+export { archive } from './collection'
 import { createRoot } from 'react-dom/client'
 import { motion } from 'motion/react'
 import BlurText from './react-bits/BlurText'
@@ -168,6 +170,7 @@ function play(el, frames, duration, delay = 0) {
 }
 function clearSpot() {
   if (!spot) return
+  spot.release?.()
   spot.root.unmount()
   spot.host.remove()
   spot = null
@@ -184,7 +187,7 @@ function highlight(e) {
   host.setAttribute('aria-hidden', 'true')
   target.append(host)
   const root = createRoot(host)
-  spot = { target, host, root }
+  spot = { target, host, root, release: followCover(target, e) }
   root.render(
     <SpotlightCard
       initialPointer={{ x: e.clientX, y: e.clientY }}
@@ -323,6 +326,7 @@ const changes = new MutationObserver((records) => {
   if (deckChanged) cascade()
 })
 export function navigation(kind) {
+  endOrbit()
   if (!enabled) return
   if (kind === 'tab') {
     play(
@@ -369,6 +373,7 @@ export function sync(allow, focused) {
     lastCards = ''
   }
   if (!focused) clearSpot()
+  if (!allow || !focused) endOrbit()
   lights()
 }
 export function introChanged() {

@@ -75,3 +75,9 @@ Se verificaron typecheck, npm.cmd test (49 pruebas y la interfaz de Electron), t
 El recorrido sin audio de dist/Revision-0.16.0/movement.webm dura unos 11 segundos a 1366 × 768. Para repetirlo en PowerShell, limpia ELECTRON_RUN_AS_NODE, establece $env:SP_RECORD='movement' y ejecuta node_modules\.bin\electron.cmd scripts/visual.cjs. La captura usa datos de prueba y emula la preferencia de movimiento normal. Al estar fuera de foco no muestra la luz ambiental.
 
 Paquete x64 independiente sin firma en dist/movimiento. Savepoint.exe terminó con código 0 en --prueba y --prueba --movimiento. No se instaló sobre la distribución anterior. SHA256 del instalador 10CDA1CA641769B8326F51100939FB704680054108F5040B5FAC7AAE5FF64E34.
+
+## 0.17.0 · Órbita
+
+Selección de efectos para Biblioteca, ficha y diario. Pasaron typecheck, npm.cmd test (49 pruebas e interfaz), test:journey y test:motion. Se probó la interrupción al volver a una biblioteca con búsqueda, el foco, el fallo simulado con borrador y reintento, la llegada al icono con tolerancia de 2 px y la ausencia de órbita al reducir movimiento. Las pruebas usaron perfiles temporales. No se repitió la matriz de escalado, catálogos grandes o sincronización Steam.
+
+SP_RECORD=orbit en scripts/visual.cjs graba el recorrido con foto. La grabación muda de 1366 × 768 se decodificó con Chromium. dist/Revision-0.17.0 incluye el vídeo, una imagen del guardado y las capturas comparables de 0.16 y 0.17 con cinco juegos. Paquete independiente x64 sin firmar en dist/orbita. Salida 0 con --prueba y --prueba --movimiento. SHA256 del instalador D2460558ABD673C0CF3C1C83F6AE47295D6F1592370A3DE49A7368C719CF3409.

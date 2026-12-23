@@ -1092,6 +1092,13 @@ async function action(key, id) {
     alignRail()
     return
   }
+  if (key === 'savedJournal') {
+    $('#toast').hidden = true
+    clipMode = false
+    go('album')
+    $('nav [data-act=album]').focus({ preventScroll: true })
+    return
+  }
   if (key === 'moreGame') return openContext()
   if (key.startsWith('shelf-') || key === 'fold') {
     if (key === 'fold')
@@ -1355,7 +1362,14 @@ $('form').onsubmit = async (e) => {
     await submitForm(values)
     $('dialog').close()
     await refresh()
-    if (memorySaved) markMemory()
+    if (memorySaved) {
+      notify('Guardado en tu historia')
+      $('#toast').insertAdjacentHTML(
+        'beforeend',
+        btn('savedJournal', 'Abrir álbum', '', '', 'link'),
+      )
+      markMemory(values.foto)
+    }
   } catch (err) {
     $('#error').textContent = err.message
     $('#error').scrollIntoView()

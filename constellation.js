@@ -292,37 +292,8 @@ document.addEventListener(
 )
 window.addEventListener('scroll', () => closeContext(), { passive: true })
 
-function markMemory() {
-  if (!feedback()) return
-  const target = $('nav [data-act=album]').getBoundingClientRect()
-  const stamp = document.createElement('div')
-  stamp.id = 'memoryStamp'
-  stamp.innerHTML = sign('memory')
-  document.body.append(stamp)
-  const dx = target.x + target.width / 2 - innerWidth / 2,
-    dy = target.y + target.height / 2 - innerHeight / 2
-  const frames = animated()
-    ? Array.from({ length: 18 }, (_, i) => {
-        const t = i / 17
-        return {
-          transform:
-            'translate(' +
-            dx * t +
-            'px,' +
-            (dy * t - 105 * Math.sin(Math.PI * t)) +
-            'px) scale(' +
-            (1.4 - t) +
-            ')',
-        }
-      })
-    : [{ opacity: 1 }, { opacity: 0 }]
-  stamp
-    .animate(frames, {
-      duration: animated() ? 380 : 130,
-      easing: 'ease-in-out',
-    })
-    .finished.finally(() => stamp.remove())
-    .catch(() => {})
+function markMemory(photo) {
+  if (animated()) SavepointMotion.archive(sign('memory'), photo)
 }
 function journal() {
   const groups = new Map()

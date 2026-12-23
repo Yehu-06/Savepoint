@@ -16,16 +16,16 @@ function showClock() {
       minute: '2-digit',
     })
 }
-function atmosphere(g) {
+function coverColor(g) {
   const tint = g?.info.tint
   const valid =
     Array.isArray(tint) &&
     tint.length === 3 &&
     tint.every((x) => Number.isInteger(x) && x >= 0 && x < 256)
-  document.body.style.setProperty(
-    '--glow',
-    valid ? 'rgb(' + tint.join(',') + ')' : '#89f4db',
-  )
+  return valid ? 'rgb(' + tint.join(',') + ')' : '#89f4db'
+}
+function atmosphere(g) {
+  document.body.style.setProperty('--glow', coverColor(g))
 }
 function chapter() {
   if (['awards', 'album', 'ranks', 'stats', 'people'].includes(page)) return
@@ -71,7 +71,7 @@ function chromeUI() {
     )
   document.body.dataset.page = page
   syncMotion()
-  $('#locationGem').innerHTML = sign('place')
+  $('#locationGem').innerHTML = sign('place') + sign('memory')
   $('aside [data-act=settings]').classList.toggle(
     'selected',
     page === 'settings',
@@ -175,7 +175,7 @@ function poster(g, options = {}) {
         ? ' · ' + duration(time)
         : ''
   return `<button class="tile${picked ? ' picked' : ''}" data-act="open" ${home ? 'data-home' : ''} data-id="${g.id}">
- <div class="thumb">${coverArt(g)}${g.info.fav ? icon('heart') : ''}${badge}${insight ? '<span class="insight">' + esc(insight) + '</span>' : ''}</div>
+ <div class="thumb" data-sleeve="${coverColor(g)}">${coverArt(g)}${g.info.fav ? icon('heart') : ''}${badge}${insight ? '<span class="insight">' + esc(insight) + '</span>' : ''}</div>
  ${insight ? '<span class="cut"></span>' : ''}<strong>${esc(g.titulo)}</strong><div class="muted">${esc(label)}${hours}</div></button>`
 }
 function rail(title, items) {

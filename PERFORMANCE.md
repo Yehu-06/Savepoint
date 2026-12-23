@@ -57,3 +57,7 @@ En espera, WindowClip consumió 0,03125 s de CPU en 53 s y alcanzó 18,82 MB res
 npm.cmd run bench con ventana oculta registró 0 animaciones activas en ambas muestras. Sin juego vinculado se midieron 0,01145 % de CPU y 150,95 MiB privados. Con juego vinculado se midieron 0,01370 % y 157,94 MiB. Son muestras locales en segundo plano. No miden los FPS de un juego ni el coste de la animación visible.
 
 La aparición escalonada examina hasta 24 tarjetas y limita el retraso a 232 ms. Solo se monta un reflejo de tarjeta a la vez. La luz ambiental se suspende al perder el foco, al abrir un diálogo y durante la partida.
+
+## 0.17.0 · Órbita
+
+npm.cmd run bench registró 0 animaciones con ventana oculta. Sin juego vinculado se observaron 153,31 MiB privados y 0,0131 % de CPU. Con juego vinculado, 156,65 MiB privados y 0,0121 %. Las cifras corresponden al proceso medido en segundo plano y no permiten inferir FPS en primer plano.
