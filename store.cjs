@@ -67,6 +67,7 @@ function open(file, now = Date.now) {
     'CREATE TABLE IF NOT EXISTS ecos(recuerdo INTEGER PRIMARY KEY REFERENCES recuerdos ON DELETE CASCADE, juego INTEGER REFERENCES juegos, datos TEXT)',
   )
   db.exec(`
+    CREATE INDEX IF NOT EXISTS aventuras_por_juego ON aventuras(juego,id);
     CREATE TABLE IF NOT EXISTS elegidas(juego INTEGER PRIMARY KEY REFERENCES juegos, aventura INTEGER NOT NULL REFERENCES aventuras);
     CREATE TABLE IF NOT EXISTS capsulas(id INTEGER PRIMARY KEY, aventura INTEGER NOT NULL REFERENCES aventuras,
       creada INTEGER NOT NULL, fecha INTEGER NOT NULL, carta TEXT NOT NULL, foto TEXT, abierta INTEGER);
@@ -177,6 +178,11 @@ function open(file, now = Date.now) {
   }
   const unpack = (rows, key = 'info') =>
     rows.map((r) => ({ ...r, [key]: JSON.parse(r[key]) }))
+  function preferences() {
+    return JSON.parse(
+      one('SELECT datos FROM opciones WHERE id=1')?.datos || '{}',
+    )
+  }
   function snapshot() {
     return {
       rooms: unpack(all('SELECT * FROM vitrinas'), 'datos'),
@@ -209,9 +215,7 @@ function open(file, now = Date.now) {
         all('SELECT * FROM favoritas ORDER BY rowid DESC'),
         'datos',
       ),
-      prefs: JSON.parse(
-        one('SELECT datos FROM opciones WHERE id=1')?.datos || '{}',
-      ),
+      prefs: preferences(),
     }
   }
   const actions = {
@@ -494,6 +498,13 @@ function open(file, now = Date.now) {
     start,
     end,
     snapshot,
+    preferences,
+    lastAdventure(id) {
+      return one(
+        'SELECT s.aventura FROM sesiones s JOIN aventuras a ON a.id=s.aventura WHERE a.juego=? ORDER BY s.inicio DESC LIMIT 1',
+        id,
+      )?.aventura
+    },
     steamData(id) {
       return JSON.parse(
         one('SELECT datos FROM steam WHERE juego=?', id)?.datos || 'null',
@@ -529,14 +540,9 @@ function open(file, now = Date.now) {
     },
     links() {
       return all(
-        'SELECT id,exe,(SELECT aventura FROM elegidas WHERE juego=juegos.id) AS elegida FROM juegos WHERE exe IS NOT NULL',
-      ).map((g) => ({
-        ...g,
-        aventura: one(
-          'SELECT id FROM aventuras WHERE juego=? ORDER BY id DESC',
-          g.id,
-        ).id,
-      }))
+        `SELECT id,exe,(SELECT aventura FROM elegidas WHERE juego=juegos.id) AS elegida,
+          (SELECT max(id) FROM aventuras WHERE juego=juegos.id) AS aventura FROM juegos WHERE exe IS NOT NULL`,
+      )
     },
     song(juego, ruta, nombre) {
       run(

@@ -13,7 +13,7 @@ const {
 const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const fs = require('node:fs')
-const { tracker, monitor } = require('./tracker.cjs')
+const { tracker, monitor } = require('./generated/tracker.cjs')
 const test = process.argv.includes('--prueba')
 app.setName('savepoint')
 if (test)
@@ -103,6 +103,17 @@ async function launch() {
   const shortcut = 'Control+Shift+F8'
   function syncShortcut() {
     const current = db.active()
+    if (current && !beat)
+      beat = setInterval(() => {
+        db.pulse()
+        capture()
+        poll()
+      }, 15000)
+    if (!current && beat) {
+      clearInterval(beat)
+      beat = undefined
+    }
+    poll()
     const target = current && db.target(current.aventura)
     if (!test && target?.exe && target.info.capturas) {
       if (
@@ -113,11 +124,7 @@ async function launch() {
     } else if (globalShortcut.isRegistered(shortcut))
       globalShortcut.unregister(shortcut)
   }
-  beat = setInterval(() => {
-    db.pulse()
-    capture()
-    poll()
-  }, 15000)
+  syncShortcut()
   const catalog = require('./catalog.cjs').catalog()
   function jpeg(buffer, width) {
     if (!buffer) return
@@ -236,7 +243,7 @@ async function launch() {
     )
   }
   win.on('close', (e) => {
-    if (!quitting && (db.active() || db.snapshot().prefs.tray)) {
+    if (!quitting && (db.active() || db.preferences().tray)) {
       e.preventDefault()
       win.hide()
       tray?.displayBalloon({

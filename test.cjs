@@ -77,7 +77,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { DatabaseSync } = require('node:sqlite')
-const { tracker, monitor } = require('./tracker.cjs')
+const { tracker, monitor } = require('./generated/tracker.cjs')
 const open = require('./store.cjs')
 const folder = () =>
   fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'savepoint-test-'))

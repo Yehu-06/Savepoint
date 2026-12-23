@@ -26,10 +26,8 @@ function captures(db, helper, update) {
     if (!manual) next = Date.now() + delay()
     busy = true
     try {
-      if (
-        db.photoSize() >=
-        (Number(db.snapshot().prefs.limit) || 512) * 1024 * 1024
-      )
+      const limit = () => (Number(db.preferences().limit) || 512) * 1024 * 1024
+      if (db.photoSize() >= limit())
         return update('Límite de fotos alcanzado. Revisa los ajustes.')
       const { stdout } = await run(helper, [target.exe], {
         windowsHide: true,
@@ -45,6 +43,10 @@ function captures(db, helper, update) {
       if (!stdout.length || stdout[0] !== 255 || stdout[1] !== 216)
         throw Error('JPEG')
       const foto = 'data:image/jpeg;base64,' + stdout.toString('base64')
+      if (db.photoSize() + Buffer.byteLength(foto) > limit())
+        return update(
+          'La captura superaría el límite de fotos. Revisa los ajustes.',
+        )
       if (db.lastPhoto(session.aventura) === foto) return
       db.actions.memory({
         aventura: session.aventura,
