@@ -109,3 +109,9 @@ Pasaron typecheck, 54 pruebas Node, Electron, test:journey, test:music, test:mot
 La cuenta de Steam se simuló en las pruebas de incorporación, minutos y exclusión. No se usó una cuenta personal ni se midió el retardo del proveedor. Los juegos sin guía dependen de las mecánicas identificables en la descripción. No se midieron bibliotecas grandes en esta versión.
 
 Capturas de prueba en dist/Revision-0.22.0. Ejecutable x64 independiente en dist/cronologia con salida 0 en --prueba y --prueba --viajes. Instalador sin firmar ni instalar. SHA-256 13C2EA061B281F1CBCE1037E5F69E6B6E472B6EC699E2DDF457DF6E9729467B0.
+
+## 0.22.1 · Instant Gaming y estudio de logros
+
+Typecheck, 56 pruebas de Node, Electron y --prueba --descubrir correctos con perfiles aislados. Verificación de tres fichas reales y captura de Silksong en dist/Revision-0.22.1/offers.png. El paquete x64 de dist/precios terminó --prueba y --prueba --descubrir con código 0. Instalador sin firma, sin instalar. SHA-256 7F3AB7C760A8AEEFBDE190991BDED0F9F120BE11D13D26C774502EE125240C4D.
+
+Ensayo del generador con 12 descripciones públicas y controles sintéticos. Nueve fichas activaron solo las tres metas de reserva. Ver ESTUDIO_LOGROS.md y scripts/goal-study.cjs. Sin cambios en catálogos ni reglas de producción.

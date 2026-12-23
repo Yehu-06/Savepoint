@@ -172,3 +172,43 @@ test('El lote se adapta a la biblioteca y evita los ya jugados', () => {
   assert.ok(!ids.includes(413150) && !ids.includes(1062520))
   assert.ok(ids.slice(0, 10).includes(1158160))
 })
+
+test('Instant Gaming solo acepta fichas del dominio exacto y elimina rastreo', () => {
+  const { productURL } = require('./generated/instant.cjs')
+  const url = 'https://www.instant-gaming.com/es/1-comprar-luna-pc-juego-steam/'
+  assert.equal(productURL(url + '?igr=x#id'), url)
+  for (const other of [
+    'https://www.instant-gaming.com/es/busquedas/?query=Luna',
+    url.replace('.com/', '.com.example/'),
+    url.replace('https', 'http'),
+    url.replace('www', 'user@www'),
+    url.replace('/es/', '/en/'),
+  ])
+    assert.throws(() => productURL(other))
+  assert.ok(!accepts('instantPrice', { id: 1, url: 123 }))
+  assert.ok(accepts('instantPrice', { id: 1, url }))
+})
+test('Instant Gaming exige título, precio, stock, región y moneda coherentes', () => {
+  const { readPrice } = require('./generated/instant.cjs')
+  const url = 'https://www.instant-gaming.com/es/1-comprar-luna-pc-juego-steam/'
+  const html =
+    '<meta property="og:title" content="Comprar Luna - PC (Steam) - Europe"><meta itemprop="url" content="' +
+    url +
+    '"><meta itemprop="availability" content="http://schema.org/InStock"><meta itemprop="priceCurrency" content="EUR"><meta content="14.29" itemprop="price">'
+  assert.equal(readPrice(html, 'Luna™', url).price, 1429)
+  assert.equal(
+    readPrice(html.replace('InStock', 'OutOfStock'), 'Luna', url).price,
+    null,
+  )
+  for (const bad of [
+    html + html,
+    html.replace('InStock', 'PreOrder'),
+    html.replace('Luna', 'Luna Deluxe'),
+    html.replace('Steam', 'GOG'),
+    html.replace('EUR', 'USD'),
+    html.replace('Europe', 'USA'),
+    html.replace('14.29', '-1'),
+    html.replace('1-comprar', '2-comprar'),
+  ])
+    assert.throws(() => readPrice(bad, 'Luna', url))
+})

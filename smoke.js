@@ -60,10 +60,27 @@
     await snap('discover')
     await discoverAction('open', id)
     assert($('.dsDeal'), 'Comparador')
+    if (id === 1030300)
+      assert(
+        /€|Agotado/.test($('#instantQuote output').textContent),
+        'precio de Silksong en vivo',
+      )
     await snap('offers')
+    await discoverAction('unlinkIG', id)
+    assert(
+      $('#instantQuote output')?.textContent === 'Sin ficha vinculada',
+      'Instant Gaming sin vincular',
+    )
+    $('#instantQuote input').value = 'https://invalid.example/'
+    await discoverAction('checkIG', id)
+    assert(
+      $('#instantQuote output').textContent.includes('ficha española'),
+      'origen rechazado',
+    )
+    await discoverAction('unlinkIG', id)
     assert(
       document.querySelectorAll('.dsDeal').length === 1 && $('.dsExternal'),
-      'Solo Steam y dos búsquedas',
+      'Steam, ficha de Instant Gaming y búsquedas externas',
     )
     $('dialog').close()
     go('choose')

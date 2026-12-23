@@ -371,6 +371,40 @@ const explore = (() => {
         e.target.type === 'checkbox' ? e.target.checked : e.target.value
     paint()
   })
+  async function displayInstant(id, url) {
+    const box = $('#instantQuote')
+    if (!box || box.dataset.game !== String(id)) return
+    const output = box.querySelector('output')
+    const controls = box.querySelector('details')
+    const input = box.querySelector('input')
+    controls.inert = true
+    output.textContent = 'Comprobando precio…'
+    try {
+      const value = await call('instantPrice', { id, url })
+      if (!box.isConnected) return
+      output.textContent = value
+        ? (value.price === null ? 'Agotado' : euro(value.price)) +
+          ' · Steam PC · ' +
+          value.area +
+          ' · ' +
+          new Date(value.checked).toLocaleString('es-ES')
+        : 'Sin ficha vinculada'
+      input.value = value?.url || ''
+      controls.open = false
+      controls.querySelector('summary').textContent = value
+        ? 'Cambiar ficha'
+        : 'Vincular ficha'
+      box.querySelector('[data-act=ds-unlinkIG]').hidden = !value
+    } catch (error) {
+      output.textContent =
+        error.message === 'fetch failed'
+          ? 'Instant Gaming no responde.'
+          : error.message
+      controls.open = true
+    } finally {
+      controls.inert = false
+    }
+  }
   function details(r) {
     const lowest = offer(r)
     const shopRow = (s, o) => {
@@ -442,6 +476,12 @@ const explore = (() => {
             '</div>',
         ) +
         shopRow('Steam', lowest) +
+        '<section class="igPrice" id="instantQuote" data-game="' +
+        r.id +
+        '"><b>Instant Gaming</b><output aria-live="polite"></output><details><summary>Vincular ficha</summary><label>URL española del mismo juego de PC en Steam<input type="url" autocomplete="off" maxlength="720" placeholder="https://www.instant-gaming.com/es/…"></label><p>Consulta de precio al abrir la ficha, con una hora de caché. El precio publicado puede variar con los impuestos. Comprueba la región.</p><div class="actions">' +
+        action('checkIG', 'Consultar precio', r.id) +
+        action('unlinkIG', 'Desvincular', r.id) +
+        '</div></details></section>' +
         '<div class="dsExternal"><span>Consultar en otras tiendas</span>' +
         action('shop1', 'Instant Gaming ↗', r.id) +
         action('shop2', 'Eneba ↗', r.id) +
@@ -450,13 +490,23 @@ const explore = (() => {
   }
   async function act(k, id) {
     const r = result.rows.find((x) => x.id === id)
+    if (k === 'checkIG') {
+      const input = $('#instantQuote input')
+      if (!input?.value.trim()) {
+        input?.focus()
+        return
+      }
+      return displayInstant(id, input.value.trim())
+    }
+    if (k === 'unlinkIG') return displayInstant(id, '')
     if (k === 'open') {
       r.offers = r.offers.filter(
         (o) =>
           Date.now() - r.checked < 3600000 &&
           (!o.expiry || o.expiry > Date.now()),
       )
-      return details(r)
+      details(r)
+      return displayInstant(id)
     }
     if (k === 'next') {
       todayIndex++
@@ -506,7 +556,13 @@ const explore = (() => {
     if (k === 'similar' && page === 'choose') return go('discover')
     result = await call('discover', { focus })
     paint()
-    if (opened && k === 'wish') details(result.rows.find((x) => x.id === id))
+    if (opened && k === 'wish') {
+      const item = result.rows.find((x) => x.id === id)
+      if (item) {
+        details(item)
+        await displayInstant(id)
+      }
+    }
   }
   return { view, act, load, today }
 })()

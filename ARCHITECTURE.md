@@ -81,3 +81,7 @@ La clave removedGames de trophy_meta conserva los identificadores locales exclui
 album://steamhero consulta el arte panorámico y, si falta, prueba capturas y fondos de la tienda antes de la cabecera. La caché diferencia formato y AppID. La inserción en fondos comprueba el AppID y conserva fondos anteriores. La selección musical automática prioriza la elección manual, la grabación identificada y los álbumes coincidentes. El buscador manual sigue admitiendo otras versiones.
 
 La cronología presenta 60 entradas por bloque a partir de la instantánea local. En Personajes las aventuras y fichas existentes conservan sus propios editores. Los desafíos de Knox se generan localmente y la sustitución opcional del catálogo anterior se ejecuta en una transacción.
+
+## Consulta de precios · 0.22.1
+
+El proceso principal valida instantPrice mediante src/ipc.cts y comprueba el identificador contra Descubrir. src/instant.cts acepta solo HTTPS del dominio exacto y fichas españolas de producto. Se eliminan consultas y fragmentos, se rechazan redirecciones y se limita el cuerpo a 2,5 MB y la espera a 8,5 segundos. No se cargan scripts de la tienda. Los metadatos estructurados deben concordar en URL, nombre, plataforma, disponibilidad y moneda. No se hacen nuevas consultas con una partida activa ni en modo local. La caché por AppID dura una hora y se conserva en trophy_meta junto con la ficha validada o su desactivación explícita. No se modifica el esquema.

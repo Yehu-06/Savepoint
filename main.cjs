@@ -472,7 +472,49 @@ async function launch() {
       })
     }
   })
+  const checkingPrices = new Set()
+  async function instantPrice(id, url) {
+    const row = discover.lookup(id)
+    if (!row) throw Error('Juego desconocido.')
+    const key = 'price-ig-' + id
+    const saved = db.ledger.meta(key)
+    if (checkingPrices.has(id)) throw Error('Consulta en curso.')
+    if (url === '') {
+      db.ledger.set(key, { disabled: true })
+      return null
+    }
+    const {
+      quote,
+      productURL,
+      knownProduct,
+    } = require('./generated/instant.cjs')
+    const product = url
+      ? productURL(url)
+      : saved?.disabled
+        ? null
+        : saved?.url || knownProduct(id)
+    if (!product) return null
+    if (
+      saved?.url === product &&
+      saved.name === row.name &&
+      Date.now() - saved.checked < 3600000
+    )
+      return saved
+    if (db.preferences().offline || db.active())
+      throw Error('Consulta en pausa durante una partida o en modo local.')
+    checkingPrices.add(id)
+    try {
+      const answer = await quote(product, row.name)
+      const result = { ...answer, name: row.name }
+      if (!db.preferences().offline && db.ledger.meta(key)?.url === saved?.url)
+        db.ledger.set(key, result)
+      return result
+    } finally {
+      checkingPrices.delete(id)
+    }
+  }
   async function handle(action, p = {}) {
+    if (action === 'instantPrice') return instantPrice(p.id, p.url)
     if (test && action === 'discoverTest')
       return process.argv.includes('--descubrir')
     if (action === 'discover') return discover.list(p.focus)

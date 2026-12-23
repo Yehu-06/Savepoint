@@ -5,6 +5,7 @@ const commands = {
   discoverMore: [],
   discoverSignal: ['id'],
   discoverShop: ['id'],
+  instantPrice: ['id'],
   momentSettings: [],
   momentFolder: [],
   momentPermit: ['id'],
@@ -101,6 +102,10 @@ export function accepts(
     return (
       typeof p.signal === 'string' &&
       ['', 'wish', 'hide', 'played', 'like'].includes(p.signal)
+    )
+  if (action === 'instantPrice')
+    return (
+      p.url === undefined || (typeof p.url === 'string' && p.url.length <= 720)
     )
   if (action === 'discoverShop')
     return typeof p.shop === 'string' && p.shop.length <= 48

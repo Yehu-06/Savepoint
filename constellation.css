@@ -1050,3 +1050,36 @@ body[data-page='home'] .scene small {
 .storyLine h3:first-letter {
   text-transform: uppercase;
 }
+
+.igPrice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px 22px;
+  align-items: center;
+  margin: 10px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #102033;
+}
+.igPrice output {
+  font-size: 14px;
+  color: var(--reading);
+  text-align: right;
+}
+.igPrice details {
+  grid-column: 1/-1;
+}
+.igPrice summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+.igPrice label {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.igPrice p {
+  font-size: 14px;
+  color: var(--quiet);
+}

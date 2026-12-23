@@ -745,7 +745,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.22.0</p>`
+    `<p>Savepoint · 0.22.1</p>`
   )
 }
 function tick() {

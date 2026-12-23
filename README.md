@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.22.0
+# Savepoint · Vista previa 0.22.1
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\cronologia\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\cronologia\Savepoint-0.22.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\precios\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\precios\Savepoint-0.22.1-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Jugar hoy
 
@@ -104,7 +104,7 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/cronologia. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/precios. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 
@@ -115,3 +115,7 @@ La aplicación usa Electron, JavaScript, TypeScript estricto, SQLite integrado y
 - Con la cuenta conectada se consulta la biblioteca cada 90 segundos y al recuperar el foco si han transcurrido al menos 30 segundos. Steam puede tardar en publicar los cambios. La panorámica de un juego importado se guarda cuando se muestra con conexión y sin una partida activa.
 - En **Mi historia** puedes filtrar la cronología por juego o tipo de actividad. **Influencias** abre el mapa anterior. En **Personajes → Elegir partida** puedes asignar protagonista y equipo a una partida.
 - En la vitrina de Project Zomboid usa **Generar logros** o, si ya tienes el catálogo genérico pendiente, **Actualizar retos de Knox**. Revisa los cambios antes de guardar. Se conservan las metas conseguidas, favoritas y editadas.
+
+## Precios de referencia en 0.22.1
+
+Abre una ficha en Descubrir. Instant Gaming muestra el precio publicado en euros de una ficha vinculada o el estado de disponibilidad. Hay asociaciones iniciales para Hollow Knight: Silksong, Stardew Valley y Euro Truck Simulator 2. Para otros títulos usa **Vincular ficha** con la URL española del producto de PC para Steam. Puedes cambiar o desvincular la ficha. El importe puede diferir del total final y la región puede quedar sin confirmar. Consulta DESCUBRIR.md para conocer los límites y ESTUDIO_LOGROS.md para el análisis del generador local.
