@@ -14,6 +14,7 @@ const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const fs = require('node:fs')
 const { tracker, monitor } = require('./generated/tracker.cjs')
+const { accepts } = require('./generated/ipc.cjs')
 const test = process.argv.includes('--prueba')
 app.setName('savepoint')
 if (test)
@@ -40,7 +41,8 @@ let win,
   stop,
   beat,
   quitting = false,
-  monitorError = false
+  monitorError = false,
+  exporting
 function show() {
   if (win) {
     win.show()
@@ -185,7 +187,7 @@ async function launch() {
     }
     if (url.hostname === 'music') {
       const song = db.track(id)
-      if (song && fs.existsSync(song))
+      if (song && /\.(mp3|wav|ogg|flac)$/i.test(song) && fs.existsSync(song))
         return net.fetch(pathToFileURL(song).href, { headers: request.headers })
     } else {
       const image = db.image(url.hostname, id)
@@ -433,7 +435,13 @@ async function launch() {
         filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
       })
       if (!result.canceled) {
-        db.backup(result.filePath)
+        if (exporting) throw Error('Ya se está guardando una copia.')
+        exporting = db.exportCopy(result.filePath)
+        try {
+          await exporting
+        } finally {
+          exporting = undefined
+        }
         return true
       }
       return false
@@ -446,6 +454,8 @@ async function launch() {
             { name: 'Música', extensions: ['mp3', 'wav', 'ogg', 'flac'] },
           ],
         })
+        if (result.filePaths.some((f) => !/\.(mp3|wav|ogg|flac)$/i.test(f)))
+          throw Error('Formato de música no admitido.')
         for (const f of result.filePaths) db.song(p.id, f, path.parse(f).name)
         return
       }
@@ -459,7 +469,7 @@ async function launch() {
         if (result.canceled) return
         exe = result.filePaths[0]
         if (
-          !/\.exe$/i.test(exe) ||
+          !/^[a-z]:\\.+\.exe$/i.test(exe) ||
           db
             .links()
             .some(
@@ -479,8 +489,17 @@ async function launch() {
     return result
   }
   ipcMain.handle('savepoint', async (event, action, p) => {
-    if (event.senderFrame !== win.webContents.mainFrame)
+    if (
+      !win ||
+      win.isDestroyed() ||
+      event.sender !== win.webContents ||
+      !event.senderFrame ||
+      event.senderFrame !== win.webContents.mainFrame ||
+      event.senderFrame.url !==
+        pathToFileURL(path.join(__dirname, 'index.html')).href
+    )
       return { error: 'Origen inválido' }
+    if (!accepts(action, p, test)) return { error: 'Solicitud inválida' }
     try {
       return { data: await handle(action, p) }
     } catch (err) {
@@ -513,12 +532,24 @@ else {
     .whenReady()
     .then(launch)
     .catch((e) => {
-      console.error(e)
+      if (test) console.error(e)
       if (!test) dialog.showErrorBox('No se pudo abrir Savepoint', e.message)
       app.exit(1)
     })
 }
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (exporting) {
+    event.preventDefault()
+    exporting.then(
+      () => app.quit(),
+      () =>
+        dialog.showErrorBox(
+          'Copia de seguridad',
+          'Error al guardar. Revisa la copia antes de salir.',
+        ),
+    )
+    return
+  }
   quitting = true
 })
 app.on('window-all-closed', () => app.quit())

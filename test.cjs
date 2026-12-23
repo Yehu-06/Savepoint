@@ -507,3 +507,53 @@ test('Firmas reproducibles para títulos nuevos y estilos diferentes con igual p
   assert.notEqual(seed, signature('Otro juego').seed)
   assert.equal(repeatable(seed)(), repeatable(seed)())
 })
+
+test('Exportación asíncrona íntegra y exclusiva', async (t) => {
+  const { db, api } = example(t)
+  const file = path.join(folder(), 'copia.sqlite')
+  api.memory({ aventura: 1, fecha: 100, nota: 'Prueba de exportación' })
+  await db.exportCopy(file)
+  api.remove({ kind: 'memory', id: 1 })
+  await assert.rejects(db.exportCopy(file), /nuevo/)
+  const copy = open(file)
+  t.after(() => copy.close())
+  assert.equal(copy.snapshot().memories[0].nota, 'Prueba de exportación')
+})
+test('El detector respeta la última partida y la fijada sin cargar la biblioteca', (t) => {
+  const { db, api, advance } = example(t)
+  db.link(1, 'E:/juego.exe')
+  db.start(1)
+  advance(1000)
+  db.end(1)
+  db.snapshot = () => {
+    throw Error('lectura completa')
+  }
+  const w = tracker(db, () => {})
+  w.sample(['E:/juego.exe'])
+  assert.equal(db.active().aventura, 1)
+  advance(1000)
+  db.end(1)
+  api.pin({ juego: 1, aventura: 2 })
+  w.sample(['E:/juego.exe'])
+  assert.equal(db.active().aventura, 2)
+})
+test('El puente rechaza operaciones desconocidas, datos inválidos y pruebas fuera de su perfil', () => {
+  const { accepts } = require('./generated/ipc.cjs')
+  for (const action of [
+    '__proto__',
+    'constructor',
+    'snapshot',
+    'trialProgress',
+    'small',
+    'museumTest',
+    'exportCopy',
+  ])
+    assert.equal(accepts(action, {}), false)
+  assert.equal(accepts('trialProgress', 57, true), true)
+  assert.equal(accepts('prefs', { key: 'secreto' }), false)
+  assert.equal(accepts('start', { id: -1 }), false)
+  assert.equal(accepts('end', { id: '1' }), false)
+  assert.equal(accepts('steam', { id: 1, key: [] }), false)
+  assert.equal(accepts('state'), true)
+  assert.equal(accepts('pin', { juego: 1, aventura: null }), true)
+})

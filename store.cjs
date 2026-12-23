@@ -494,6 +494,8 @@ function open(file, now = Date.now) {
   return {
     actions,
     backup,
+    exportCopy: (dest) =>
+      require('./generated/export.cjs').exportCopy(db, dest),
     active,
     start,
     end,

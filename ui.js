@@ -578,7 +578,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.10.0 · Eclipse</p>`
+    `<p>Savepoint · 0.10.1 · Eclipse</p>`
   )
 }
 function tick() {
