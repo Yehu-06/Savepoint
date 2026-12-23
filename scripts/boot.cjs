@@ -8,7 +8,8 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-intro-'))
 app.commandLine.appendSwitch('force-device-scale-factor', '1.25')
 app.setPath('userData', profile)
 app.setAppPath(root)
-const out = path.join(root, '.prueba', 'arranque')
+const tour = process.argv.includes('--menu')
+const out = path.join(root, '.prueba', tour ? 'menu' : 'arranque')
 fs.mkdirSync(out, { recursive: true })
 const db = require('../store.cjs')(path.join(profile, 'biblioteca.sqlite'))
 db.actions.prefs({ mute: true, offline: true, motion: 'full', tray: true })
@@ -106,6 +107,20 @@ app.once('browser-window-created', (_, win) => {
       await until(2600)
       save('inicio')
       check(await run("return $('#intro').hidden"), 'Salida')
+      if (tour) {
+        const points = await run(
+          `return [...document.querySelectorAll('aside button[data-act]')].map(b=>{const r=b.getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]})`,
+        )
+        for (const [x, y] of points) {
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+          await until(Date.now() - start + 410)
+        }
+        await cdp('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: 104,
+          y: 300,
+        })
+      }
       const bounds = await run(
         "return [...document.querySelectorAll('.rail [data-home]')].slice(0,5).map(el=>{const b=el.getBoundingClientRect();return [Math.round(b.left+100),Math.round(b.top+158)]})",
       )
@@ -119,6 +134,21 @@ app.once('browser-window-created', (_, win) => {
       for (const [x, y] of bounds) {
         await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
         await until(Date.now() - start + 550)
+        if (tour && x === bounds[1][0]) {
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            x: x + 52,
+            y: y - 102,
+          })
+          await until(Date.now() - start + 320)
+          check(
+            await run(
+              "const el=$('.rail [data-home]:hover .thumb');return el?.style.getPropertyValue('--yaw')&&getComputedStyle(el).transform!=='none'&&!!el.querySelector('.rbSpot')",
+            ),
+            'Hover de Inicio con relieve y reflejo',
+          )
+          save('portada')
+        }
         check(
           (await valid()) &&
             (await run('return spotlightId')) ===

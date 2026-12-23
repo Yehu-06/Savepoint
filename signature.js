@@ -95,6 +95,8 @@ function showTheme() {
 function stopCardMusic() {
   clearInterval(themeFade)
   clearTimeout(cardRequest?.timer)
+  clearTimeout(cardRequest?.exitTimer)
+  document.getElementById('retryTheme')?.remove()
   cardRequest?.item?.classList.remove('cardPlaying')
   cardRequest = null
   cardAudio.loop = false
@@ -106,15 +108,32 @@ function stopCardMusic() {
   }
 }
 function hoverSong(item) {
+  if (page !== 'home' || !item.isConnected || item.closest('[inert]')) return
   stopCardMusic()
-  if (page !== 'home' || !canPlayTheme() || $('dialog').open) return
+  if (!canPlayTheme() || $('dialog').open) return
   const g = game(item.dataset.id)
   if (!g) return
   requestTheme(g, item)
 }
+// Claim a preview before changing the view, regardless of the entry control.
+function carryPreview(id) {
+  const state = cardRequest
+  if (page !== 'home' || state?.id !== id || !canPlayTheme()) return
+  clearTimeout(state.exitTimer)
+  state.entered = true
+  state.item?.classList.remove('cardPlaying')
+  state.item = null
+  cardAudio.loop = true
+  clearInterval(themeFade)
+  if (!cardAudio.paused) fadeTheme(0.32, 140)
+}
 function enterTheme(g) {
   if (!canPlayTheme() || page !== 'game') return
   if (!carryingTheme()) requestTheme(g, null)
+  else if (cardRequest.timer) {
+    clearTimeout(cardRequest.timer)
+    cardRequest.start()
+  }
   cardAudio.loop = true
 }
 function requestTheme(g, item) {
@@ -128,30 +147,44 @@ function requestTheme(g, item) {
         !$('dialog').open &&
         state.item.isConnected &&
         canPlayTheme())
-  state.timer = setTimeout(
-    async () => {
-      try {
-        if (!valid()) return
-        const favorite = data.favorites.find(
-          (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
-        )
-        const track =
-          favorite?.datos || (await call('cardTheme', { query: g.titulo }))
-        if (!track || !valid()) return
-        state.title = track.title || g.titulo
-        cardAudio.volume = 0
-        cardAudio.src = 'album://sample/' + track.id
-        await cardAudio.play()
-        if (state !== cardRequest) return
-        fadeTheme(0.32, 210)
-        state.item?.classList.add('cardPlaying')
-        showTheme()
-      } catch {
-        if (state === cardRequest) stopCardMusic()
+  state.start = async () => {
+    state.timer = null
+    try {
+      if (!valid()) return
+      const favorite = data.favorites.find(
+        (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
+      )
+      const track =
+        favorite?.datos || (await call('cardTheme', { query: g.titulo }))
+      if (!valid()) return
+      if (!track) throw Error('Sin muestra')
+      state.title = track.title || g.titulo
+      cardAudio.volume = 0
+      cardAudio.src = 'album://sample/' + track.id
+      await cardAudio.play()
+      if (state !== cardRequest) return
+      fadeTheme(0.32, 210)
+      state.item?.classList.add('cardPlaying')
+      showTheme()
+    } catch {
+      if (state !== cardRequest) return
+      const retry = carryingTheme()
+      stopCardMusic()
+      if (retry) {
+        const button = document.createElement('button')
+        button.id = 'retryTheme'
+        button.className = 'link'
+        button.textContent = 'Reintentar música'
+        button.title = 'No se pudo reproducir la muestra de este juego'
+        button.onclick = () => {
+          button.remove()
+          enterTheme(g)
+        }
+        $('#bar .actions').prepend(button)
       }
-    },
-    item ? 750 : 100,
-  )
+    }
+  }
+  state.timer = setTimeout(state.start, item ? 750 : 100)
 }
 function initCardEvents() {
   cardAudio.preload = 'none'
@@ -165,11 +198,22 @@ function initCardEvents() {
   document.addEventListener('pointerout', (e) => {
     const item = cardRequest?.item
     if (item && item.contains(e.target) && !item.contains(e.relatedTarget)) {
-      if (cardAudio.paused) stopCardMusic()
-      else fadeTheme(0, 115, stopCardMusic)
+      if (cardAudio.paused) return stopCardMusic()
+      const current = cardRequest
+      clearTimeout(current.exitTimer)
+      // Let the pointer reach the hero action without cutting the sample.
+      current.exitTimer = setTimeout(
+        () => {
+          if (current === cardRequest && !current.entered)
+            fadeTheme(0, 115, stopCardMusic)
+        },
+        e.relatedTarget?.closest?.('[data-home]') ? 0 : 520,
+      )
     }
   })
-  window.addEventListener('blur', stopCardMusic)
+  window.addEventListener('blur', () => {
+    if (!carryingTheme()) stopCardMusic()
+  })
   document.addEventListener(
     'play',
     (e) => {
@@ -182,15 +226,10 @@ function initCardEvents() {
     (e) => {
       if (page !== 'home') return
       const item = e.target.closest('.tile[data-home][data-act=open]')
-      if (!item) return stopCardMusic()
-      if (cardRequest?.item !== item) hoverSong(item)
-      // Transfer ownership before draw removes the card, including a pending lookup.
-      if (cardRequest) {
-        cardRequest.entered = true
-        cardAudio.loop = true
-        clearInterval(themeFade)
-        if (!cardAudio.paused) fadeTheme(0.32, 140)
-        cardRequest.item = null
+      if (!item) {
+        if (!e.target.closest('[data-act=openPath],[data-act=open]'))
+          stopCardMusic()
+        return
       }
       if (!data.prefs.mute && !active()) {
         const g = game(item.dataset.id)

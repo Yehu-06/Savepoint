@@ -65,3 +65,9 @@ Las portadas de Biblioteca se inclinan y reflejan luz al pasar el cursor. La por
 - Nueva presentación de arranque con estrella, órbita y salida hacia la marca lateral. Escape permite saltarla. La restauración desde la bandeja conserva la vista y omite la presentación.
 - Selección persistente con rombo menta, foco diferenciado y cambio de ilustración sin repetir la entrada de los botones.
 - Al entrar desde Inicio, la ficha permite regresar a la misma portada con el botón Inicio.
+
+## 0.19.0 · Inicio, música y gestos laterales
+
+- Vuelven la elevación y el brillo de las portadas de Inicio con inclinación según el cursor.
+- La ficha conserva la muestra al entrar por la portada o por Abrir aventura. Quitar el silencio en la ficha vuelve a solicitar el tema. Si la muestra falla, se puede reintentar.
+- Cada destino del menú lateral tiene un gesto propio. También se animan Ajustes y la flecha para plegar el menú.

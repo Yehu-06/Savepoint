@@ -115,15 +115,22 @@ body.still * {
 }
 
 /* A single polished sleeve, with the caption kept outside the 3D plane. */
-.rbMotion .bookcase:not(.list) .tile:is(:hover, :focus-visible) .thumb {
+.rbMotion
+  :is(.bookcase:not(.list) .tile, .rail .tile[data-home]):is(
+    :hover,
+    :focus-visible
+  )
+  .thumb {
   transform: perspective(840px) translateY(-5px) rotateX(var(--pitch, 0deg))
     rotateY(var(--yaw, 0deg)) scale(1.03);
   box-shadow:
-    0 0 0 1px #baffed,
+    0 0 0 2px var(--mint),
     0 16px 21px #01081799,
     0 4px 39px color-mix(in srgb, var(--sleeve, var(--mint)) 38%, transparent);
 }
-.rbMotion .bookcase:not(.list) .tile:hover .thumb:after {
+.rbMotion
+  :is(.bookcase:not(.list) .tile, .rail .tile[data-home]):hover
+  .thumb:after {
   background: linear-gradient(
     112deg,
     transparent calc(var(--shine, 50%) - 22%),
@@ -134,10 +141,14 @@ body.still * {
   mask-image: linear-gradient(black 25%, transparent 94%);
   pointer-events: none;
 }
-.rbMotion .bookcase:not(.list) .tile:hover .thumb {
+.rbMotion :is(.bookcase:not(.list) .tile, .rail .tile[data-home]):hover .thumb {
   transition:
     transform 155ms ease-out,
+    scale 140ms ease-out,
     box-shadow 0.24s;
+}
+.rbMotion .rail .tile[data-home]:active .thumb {
+  transition-duration: 75ms;
 }
 .rbMotion .bookcase:not(.list) .tile:is(:focus-visible, :hover) .cut {
   translate: 0 -5px;
@@ -148,37 +159,29 @@ body.still * {
     scale 0.18s,
     translate 0.18s;
 }
+.still .rail .tile[data-home] .thumb,
 .still .bookcase .tile .thumb,
 .still .bookcase .tile .cut {
   transform: none;
   scale: none;
   translate: none;
 }
-.rbMotion nav button[data-act='library'] svg path:first-child {
-  transform-origin: 50% 90%;
-  transition: transform 0.19s ease-out;
+aside button svg.icon {
+  overflow: visible;
+  stroke-linecap: round;
 }
-.rbMotion
-  nav
-  button[data-act='library']:is(:focus-visible, :hover)
-  svg
-  path:first-child {
-  transform: skewX(-7deg);
+.rbMotion aside button:is(:hover, :focus-visible) svg.icon {
+  color: var(--mint);
 }
-.rbMotion
-  nav
-  button[data-act='album']:is(:focus-visible, :hover)
-  svg
-  path:last-child {
-  animation: spGlint 0.4s ease-out;
+aside svg.icon > * {
   transform-box: fill-box;
   transform-origin: center;
 }
-@keyframes spGlint {
-  45% {
-    transform: scale(1.43) rotate(45deg);
-    color: var(--mint);
-  }
+aside [data-act='stats'] svg path {
+  transform-origin: center bottom;
+}
+aside [data-act='library'] svg path:last-child {
+  transform-origin: center bottom;
 }
 #toast:has([data-act='savedJournal']) {
   z-index: var(--above);

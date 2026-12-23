@@ -65,3 +65,7 @@ npm.cmd run bench registró 0 animaciones con ventana oculta. Sin juego vinculad
 ## 0.18.0 · Arranque e Inicio
 
 La secuencia dura 1720 ms y la salida 240 ms cuando la biblioteca está lista. La ilustración entrante se funde durante 220 ms y las pestañas durante 160 ms. Son tiempos de diseño. El recorrido de prueba usó 1366 × 768 píxeles lógicos y escala 1,25 forzada en Electron. Se codificaron 182 capturas del contenido de la ventana en un WebM sin sonido de 1366 × 768. No es una medición de FPS ni una captura del escritorio.
+
+## 0.19.0 · Inicio, música y gestos laterales
+
+La respuesta al puntero reutiliza una sola portada activa y limita los cambios de orientación a un frame por ciclo de pantalla. Los gestos laterales son breves, se cancelan al desactivar movimiento y no se repiten en bucle. scripts/boot.cjs --menu capturó 342 imágenes del recorrido en un perfil temporal con escala del 125 %. La prueba decodificó el WebM a 1366 × 768. No mide los FPS de un juego.

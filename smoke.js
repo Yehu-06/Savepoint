@@ -334,6 +334,44 @@
     await until(() => $('#intro').hidden)
     await call('game', { titulo: 'Prueba', info: {}, nombre: 'Aventura' })
     await refresh()
+    const railIcons = [
+      ...document.querySelectorAll('aside button[data-act] .icon'),
+    ]
+    assert(
+      railIcons.length === Object.keys(pages).length + 2,
+      'Iconos de la barra',
+    )
+    for (const glyph of railIcons) {
+      const button = glyph.closest('button')
+      button.dispatchEvent(
+        new PointerEvent('pointerover', {
+          bubbles: true,
+          pointerType: 'mouse',
+        }),
+      )
+      assert(
+        glyph
+          .getAnimations({ subtree: true })
+          .some((a) => !(a instanceof CSSTransition)),
+        'Gesto de ' + button.dataset.act,
+      )
+    }
+    const homeCover = $('.rail [data-home] .thumb')
+    homeCover.dispatchEvent(
+      new PointerEvent('pointerover', {
+        bubbles: true,
+        pointerType: 'mouse',
+        clientX: 42,
+        clientY: 100,
+      }),
+    )
+    await until(() => homeCover.style.getPropertyValue('--yaw'))
+    assert(homeCover.querySelector('.rbSpot'), 'Reflejo de Inicio')
+    homeCover.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
+    assert(
+      !homeCover.style.getPropertyValue('--yaw'),
+      'Liberar portada de Inicio',
+    )
     const moves = async (el, property) => {
       const first = getComputedStyle(el)[property]
       await until(() => getComputedStyle(el)[property] !== first)
@@ -442,6 +480,14 @@
     assert(
       !animated() && document.body.classList.contains('still'),
       'No se reduce',
+    )
+    const compass = $('nav [data-act=discover]')
+    compass.dispatchEvent(
+      new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
+    )
+    assert(
+      !compass.getAnimations({ subtree: true }).length,
+      'Menú con movimiento reducido',
     )
     markMemory()
     assert(!$('#memoryStamp'), 'Sin órbita al reducir')
@@ -693,6 +739,41 @@
         cardAudio.src.endsWith('/1144909952') && cardAudio.currentTime > 0.2,
     )
     console.log('Continuidad de música y entrada rápida verificadas')
+    go('home')
+    highlight(card(id))
+    hover(id)
+    await until(() => cardAudio.currentTime > 0.38 && cardAudio.volume > 0.25)
+    const here = cardAudio.currentTime
+    interruptions = 0
+    cardAudio.addEventListener('pause', interrupted)
+    cardAudio.addEventListener('loadstart', interrupted)
+    card(id).dispatchEvent(
+      new PointerEvent('pointerout', {
+        bubbles: true,
+        relatedTarget: $('.rail'),
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 240))
+    $('.homeScene .primary').click()
+    await until(() => cardAudio.currentTime > here + 0.8)
+    assert(
+      page === 'game' &&
+        gameId === id &&
+        cardAudio.loop &&
+        !interruptions &&
+        cardAudio.volume > 0.25 &&
+        $('#themeStop'),
+      'La cabecera conserva la música',
+    )
+    cardAudio.removeEventListener('pause', interrupted)
+    cardAudio.removeEventListener('loadstart', interrupted)
+    await action('mute')
+    assert(cardAudio.paused, 'Silenciar música de ficha')
+    await action('mute')
+    await until(
+      () => cardAudio.currentTime > 0.2 && !cardAudio.paused && $('#themeStop'),
+    )
+    console.log('Cabecera sin cortes y reactivación de audio verificadas')
     await action('gallery', id)
     assert(
       !$('.showcase [data-act=roomListen]') &&

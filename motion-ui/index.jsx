@@ -7,6 +7,7 @@ import ShinyText from './react-bits/ShinyText'
 import SpotlightCard from './react-bits/SpotlightCard'
 import './movement.css'
 
+export const railArt = SAVEPOINT_RAIL_ART
 const dialog = document.querySelector('dialog')
 const ambient = document.getElementById('ambientLight')
 const intro = document.getElementById('intro')
@@ -116,10 +117,159 @@ function highlight(e) {
     />,
   )
 }
+function animateRail(button) {
+  if (!enabled || !button) return
+  const glyph = button.querySelector('.icon')
+  if (!glyph) return
+  const parts = [...glyph.children]
+  const move = (el, transform, delay = 0, duration = 420) =>
+    play(
+      el,
+      [
+        { transform: 'none' },
+        { transform, offset: 0.46 },
+        { transform: 'none' },
+      ],
+      duration,
+      delay,
+    )
+  const pulse = (el, delay = 0) =>
+    play(
+      el,
+      [
+        { scale: '1' },
+        { scale: '1.52', color: '#b8ffef', offset: 0.43 },
+        { scale: '1' },
+      ],
+      355,
+      delay,
+    )
+  switch (button.dataset.act) {
+    case 'home':
+      move(parts[1], 'translateY(-2px)')
+      move(parts[0], 'scaleX(.4)', 40)
+      break
+    case 'library':
+      move(parts[0], 'translateX(-1.6px)')
+      move(parts[1], 'rotate(13deg)', 25)
+      break
+    case 'discover':
+      play(
+        parts[1],
+        [
+          { rotate: '0deg' },
+          { rotate: '-72deg', offset: 0.38 },
+          { rotate: '11deg', offset: 0.75 },
+          { rotate: '0deg' },
+        ],
+        570,
+      )
+      break
+    case 'album':
+      move(parts[0], 'rotate(-9deg)')
+      pulse(parts[2], 65)
+      break
+    case 'history':
+      for (const side of [1, -1])
+        play(
+          parts[side === 1 ? 1 : 2],
+          [
+            { translate: '0px' },
+            { translate: side * 7 + 'px ' + side * -1 + 'px', offset: 0.27 },
+            { translate: side * 10 + 'px ' + side * 4 + 'px', offset: 0.53 },
+            { translate: '0px' },
+          ],
+          650,
+        )
+      break
+    case 'people':
+      move(parts[3], 'translateY(-2.2px)')
+      move(parts[1], 'translateY(-2.2px)', 90)
+      break
+    case 'music':
+      move(parts[0], 'rotate(-8deg)')
+      move(parts[1], 'translateY(-3px) scale(1.16)')
+      move(parts[2], 'translateY(-3px) scale(1.16)', 95)
+      break
+    case 'awards':
+      play(
+        parts[4],
+        [
+          { fill: 'transparent' },
+          { fill: '#ffe6a3', color: '#fff4d0', offset: 0.46 },
+          { fill: 'transparent' },
+        ],
+        540,
+      )
+      move(glyph, 'translateY(-2px) rotate(5deg)')
+      break
+    case 'ranks':
+      parts
+        .slice(0, 3)
+        .forEach((p, i) => move(p, 'translateX(-3px) scaleX(.68)', i * 57))
+      break
+    case 'stats':
+      parts.forEach((p, i) =>
+        play(
+          p,
+          [
+            { scale: '1 1' },
+            { scale: '1 .28', offset: 0.3 },
+            { scale: '1 ' + [1.9, 1.08, 1.33][i], offset: 0.66 },
+            { scale: '1 1' },
+          ],
+          510,
+          i * 40,
+        ),
+      )
+      break
+    case 'choose':
+      move(parts[0], 'translateX(3px)', 90)
+      move(parts[1], 'translateX(3px)', 30)
+      move(parts[2], 'translateX(1px) scaleX(.76)')
+      break
+    case 'settings':
+      play(
+        glyph,
+        [
+          { rotate: '0deg' },
+          { rotate: '68deg', offset: 0.72 },
+          { rotate: '60deg' },
+        ],
+        515,
+      )
+      break
+    case 'railToggle':
+      play(
+        glyph,
+        [
+          { translate: '0px' },
+          {
+            translate: document.body.classList.contains('wide')
+              ? '-4px'
+              : '4px',
+            offset: 0.44,
+          },
+          { translate: '0px' },
+        ],
+        365,
+      )
+      break
+  }
+}
+document.addEventListener('focusin', (event) => {
+  const button = event.target.closest('aside button')
+  if (button?.matches(':focus-visible')) animateRail(button)
+})
 function hover(e) {
   if (!enabled || e.pointerType === 'touch') return
   const button = e.target.closest(controls)
   if (button && !button.contains(e.relatedTarget)) {
+    if (button.closest('aside')) {
+      clearSpot()
+      animateRail(button)
+      return
+    }
     const glyph = button.querySelector('.icon')
     if (glyph)
       play(
@@ -254,15 +404,7 @@ export function navigation(kind) {
     return
   }
   const selected = document.querySelector('aside button.selected')
-  play(
-    selected?.querySelector('.icon'),
-    [
-      { scale: '.84', opacity: 0.68 },
-      { scale: '1.08', opacity: 1, offset: 0.55 },
-      { scale: '1' },
-    ],
-    305,
-  )
+  animateRail(selected)
   // Returning already has a shared cover animation.
   if (kind === 'return') skipDeck = true
 }

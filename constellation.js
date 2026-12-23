@@ -15,14 +15,15 @@ function sign(name) {
   )
 }
 function destination(key, label, image, selected) {
-  const art = {
-    library:
-      '<path d="M3 3h7v18H3zM13 5l5-1 4 16-5 1z"/><path d="m6.5 7 1.6 2.3-1.6 2.3-1.6-2.3z" fill="currentColor"/>',
-    album:
-      '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 17 6-6 7 8M14 16l3-3 5 5"/><path d="m16 5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor"/>',
-    history:
-      '<ellipse cx="12" cy="12" rx="12" ry="4" transform="rotate(-32 12 12)"/><circle cx="7" cy="10" r="2" fill="currentColor"/><circle cx="17" cy="14" r="2" fill="currentColor"/>',
-  }[key]
+  const art =
+    {
+      library:
+        '<g><path d="M3 3h7v18H3z"/><path d="m6.5 7 1.6 2.3-1.6 2.3-1.6-2.3z" fill="currentColor"/></g><path d="M13 5l5-1 4 16-5 1z"/>',
+      album:
+        '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 17 6-6 7 8M14 16l3-3 5 5"/><path d="m16 5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor"/>',
+      history:
+        '<ellipse cx="12" cy="12" rx="12" ry="4" transform="rotate(-32 12 12)"/><circle cx="7" cy="10" r="2" fill="currentColor"/><circle cx="17" cy="14" r="2" fill="currentColor"/>',
+    }[key] || SavepointMotion.railArt[image]
   return (
     '<button data-act="' +
     key +

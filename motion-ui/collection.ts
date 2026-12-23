@@ -1,6 +1,8 @@
 // The stationary button remains the hit area. Only its sleeve tilts.
 export function followCover(cover: HTMLElement, first: PointerEvent) {
-  const tile = cover.closest<HTMLElement>('.bookcase:not(.list) .tile')
+  const tile = cover.closest<HTMLElement>(
+    '.bookcase:not(.list) .tile, .rail .tile[data-home]',
+  )
   if (!tile) return
   cover.style.setProperty('--sleeve', cover.dataset.sleeve || '#75f0d7')
   let frame = 0,

@@ -229,6 +229,7 @@ function go(next) {
   revealMenu(back ? 'return' : next, prior)
 }
 function visit(id, a) {
+  carryPreview(id)
   if (page === 'home') {
     const item = $('.rail [data-home][data-id="' + id + '"]')
     if (item) highlight(item)
@@ -1303,6 +1304,7 @@ async function action(key, id) {
     case 'mute':
       await call('prefs', { ...data.prefs, mute: !data.prefs.mute })
       await refresh()
+      if (page === 'game' && !data.prefs.mute) enterTheme(game(gameId))
       tone('open')
       return
     case 'editGame':
