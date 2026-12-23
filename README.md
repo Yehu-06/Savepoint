@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.10.0
+# Savepoint · Vista previa 0.10.1
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\Savepoint-0.10.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\modernizacion\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\modernizacion\Savepoint-0.10.1-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Primera aventura
 
@@ -81,8 +81,8 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci, .\compile.cmd y npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/modernizacion. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 
-La aplicación usa Electron, JavaScript, SQLite integrado y un ayudante de captura en C#. Los recursos de Manrope y Lucide se incluyen en assets con sus licencias. La ilustración de inicio se creó para Savepoint con generación de imágenes. Las portadas pertenecen a sus titulares. npm.cmd run test:catalog prueba el catálogo en vivo con datos temporales.
+La aplicación usa Electron, JavaScript, TypeScript estricto, SQLite integrado y dos auxiliares C# para detección y capturas. Los recursos de Manrope y Lucide se incluyen en assets con sus licencias. La ilustración de inicio se creó para Savepoint con generación de imágenes. Las portadas pertenecen a sus titulares. npm.cmd run test:catalog prueba el catálogo en vivo con datos temporales.

@@ -1,0 +1,26 @@
+# Arquitectura · 0.10.1
+
+Electron ejecuta main.cjs y presenta index.html en un renderer aislado. Preload expone llamadas y notificaciones. El proceso principal coteja ventana, marco y URL local, valida la solicitud en src/ipc.cts y despacha al servicio. Las pruebas especiales requieren --prueba y SQLite en memoria. El protocolo album sirve contenido por identificador. Se conservan CSP, sandbox, denegación de permisos y de navegación externa. Referencia de mantenimiento en la [guía de seguridad de Electron](https://www.electronjs.org/docs/latest/tutorial/security).
+
+|Responsabilidad|Implementación actual|Límite siguiente|
+|---|---|---|
+|Biblioteca, configuración y persistencia|store.cjs abre SQLite, aplica migraciones, valida y ejecuta transacciones. ui.js coordina formularios y navegación. catalog.cjs busca metadatos.|Extraer repositorios por dominio y separar preferencias del estado completo.|
+|Partidas y sesiones|src/tracker.cts decide sobre rutas completas y elige partida fijada, última jugada o última creada. ProcessWatch.cs entrega coincidencias cada 5 s. main.cjs gestiona pulsos, Steam y atajo.|Unificar selección de partida con la vista y medir sesiones extensas.|
+|Capturas y copias|capture.cjs llama a WindowPhoto.cs con juego permitido. src/export.cts hace una instantánea asíncrona en etapas, con destino exclusivo. La cuota afecta capturas del auxiliar.|Migrar conversión JPEG fuera del hilo principal y diseñar cuota para clips antes de grabar.|
+|Steam y Eclipse|steam.cjs mantiene claves efímeras en memoria, envía cabecera HTTPS y valida el catálogo. store.cjs conserva historial. trophy.js y museum.js presentan logros y vitrinas.|Separar cálculos de persistencia. Sin guardado permanente de claves.|
+|Motor gráfico|eclipse.mjs y engraving.mjs, Three.js y WebGL con GLB local. encore.js carga el motor bajo demanda y combina efectos 2D con el objeto 3D.|Perfilar antes de añadir GLSL propio. Mantener alternativa ligera y respetar movimiento reducido según ajustes.|
+|Música y recuerdos|music.cjs, soundtrack.js y signature.js para proveedores, reproducción y tarjetas. journey.js para aventuras, relaciones y cápsulas. console.js y resonance.js para presentación y sonido.|Separar línea temporal y reproductor en componentes con ciclo de vida explícito.|
+
+## Elección de plataforma
+
+|Criterio|Electron actual|Tauri 2 en Windows|
+|---|---|---|
+|Rendimiento y memoria|Mediciones en PERFORMANCE.md. Chromium y procesos residentes.|WebView2 y núcleo Rust. El coste real del WebView, compositor y WebGL exige medir el mismo contenido.|
+|Seguridad|Sandbox, aislamiento y puente validado. Hay que actualizar Chromium y Node.|[Capacidades](https://v2.tauri.app/security/capabilities/) por ventana y comando. También requiere validar datos y servicios nativos.|
+|Compatibilidad|Comportamiento Chromium empaquetado. node:sqlite, nativeImage, bandeja, protocolo multimedia y captura de página en uso.|Depende del WebView de Windows. Validar audio, rangos, WebGL, accesibilidad, atajos, captura y suspensión.|
+|Instalación|Se incluye Chromium. Tamaños locales en PERFORMANCE.md.|Puede reutilizar WebView2 instalado. Medir también equipo sin runtime y paquete offline.|
+|Mantenimiento y migración|Una cadena JS/TS más dos ejecutables C#. Cambios graduales.|Añade Cargo, Rust, adaptadores y pruebas de dos implementaciones durante la transición. Ver [arquitectura de Tauri](https://v2.tauri.app/concept/architecture/).|
+
+Se mantiene Electron. Para justificar el cambio hacen falta resultados de un prototipo comparable, detallado en MIGRATION.md. El auxiliar C# reutiliza el compilador de capturas disponible y reduce memoria sin exigir Rust. Valorar Rust si el perfil muestra costes persistentes o si se comparte un núcleo con Tauri.
+
+El DOM actual y CSS se conservan. Antes de decidir sobre React, separar lecturas y medir repintados de listas grandes. React por sí solo no resuelve la transferencia de un estado completo. Para clips evaluar un proceso FFmpeg bajo demanda, controlando versión, licencia, rutas, duración, espacio libre y cancelación. Contrastar NVENC, QSV o AMF disponibles frente a CPU con el mismo vídeo y carga. Hoy no se incluye grabador ni FFmpeg.

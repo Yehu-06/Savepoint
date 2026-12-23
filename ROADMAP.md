@@ -2,7 +2,15 @@
 
 El inventario completo de ideas y la motivación del proyecto se mantienen en SAVEPOINT_CONTEXTO_COMPLETO.md. Las siguientes prioridades son propuestas.
 
-## Dirección actual en 0.10.0
+## Modernización desde 0.10.1
+
+1. Fiabilidad en juego. Medir sesiones largas con y sin Savepoint, FPS y tiempos de fotograma, RAM privada y compartida, GPU en reposo y consumo con capturas. Repetir tras abrir vitrinas y suspender el equipo.
+2. Seguridad de compilación. Revisar actualizaciones de electron-builder y transitivas con alertas, verificar licencias y preparar firma de la distribución.
+3. Datos. Migrar repositorios y validadores de sesiones a TypeScript. Versionar la siguiente migración y probar recuperación sobre copias. Paginar recuerdos y evitar transferir el historial cuando solo cambia una ficha.
+4. Interfaz. Extraer componentes y selectores comunes. Medir actualización, navegación con teclado y fluidez con bibliotecas grandes antes de escoger framework.
+5. Prototipos condicionados por estas medidas. Comparar Tauri si compensa el coste de migración y evaluar clips bajo demanda en una rama independiente. Ver MIGRATION.md.
+
+## Dirección de producto en 0.10.0
 
 Eclipse identifica a Savepoint con un trofeo único. La paleta, los grabados y la ceremonia se adaptan al juego. Las muestras musicales se escuchan en las tarjetas de Inicio. El visor usa giro horizontal.
 

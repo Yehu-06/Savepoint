@@ -1,0 +1,15 @@
+# Historial de cambios
+
+## 0.10.1 · Vista previa local · 23 de diciembre de 2026
+
+- Se conserva el diseño, la selección automática de partida, la navegación y el contenido de Eclipse.
+- El detector de juegos utiliza un auxiliar C# de lectura limitada. Se conservan las dos ausencias antes de cerrar una sesión y la pausa tras finalizar manualmente.
+- El inicio difiere Three.js. Ocultar la ventana pausa animaciones, reloj y presentación, libera la escena y agrupa actualizaciones para la reapertura.
+- Consultas puntuales para preferencias y última partida, índice de aventuras y consulta única de vínculos. El pulso de sesiones se activa solo mientras se juega.
+- Se comprueba el tamaño de la captura antes de guardarla. Las exportaciones manuales usan SQLite asíncrono y rechazan destinos existentes.
+- Electron pasa de 44.4.5 a 44.13.3. TypeScript estricto en tres módulos. Validación de emisor y operaciones IPC, sin exponer el evento de introducción.
+- Nuevas pruebas y mediciones reproducibles. Ver PERFORMANCE.md y PROGRESS.md para alcance y límites.
+
+## 0.10.0
+
+Referencia original del museo Eclipse, las firmas visuales y la música en tarjetas. El historial anterior se mantiene en PROGRESO.md.

@@ -1,0 +1,34 @@
+# Rendimiento local · 23 de diciembre de 2026
+
+Windows x64, Ryzen 7 5700X con 16 procesadores lógicos, RTX 4060 y adaptador virtual. Node 24.19.0. Ejecuciones desde fuentes con Electron, 30 juegos temporales sin imágenes, sin introducción, audio silenciado, sin grabar. Perfil nuevo por ejecución. Se vinculó el ejecutable real de Electron para ejercitar detección y registro. No se lanzó un videojuego exigente.
+
+|Escenario|Hasta datos listos (ms)|CPU Electron (%)|RAM privada residente total (MiB)|De ella, auxiliar (MiB)|WS agregado Electron (MiB)|Animaciones en ejecución|
+|---|---:|---:|---:|---:|---:|---:|
+|0.10.0 oculta desde inicio|237|0,074|112,41|0|362,41|15|
+|0.10.0 oculta con detección|241|0,074|150,13|31,83|376,46|0|
+|0.10.1 oculta desde inicio|232|0,011|81,18|0|311,53|0|
+|0.10.1 oculta con detección|230|0,016|86,32|5,67|312,14|0|
+|0.10.1 mostrar y ocultar|210|0,010|109,00|0|362,11|0|
+|0.10.1 mostrar y ocultar con detección|226|0,011|115,08|5,60|357,01|0|
+
+El escenario de arranque oculto con detector bajó unos 63,8 MiB (42,5 %). Parte de la diferencia procede de evitar la pintura inicial en una ventana que nunca se muestra. Tras mostrarla, la huella aumenta. No se midió el mismo ciclo de reapertura en la versión anterior. Ambas reaperturas de la versión nueva recuperaron visibilidad y estado de sesión. El motor 3D permaneció sin cargar en Inicio.
+
+## Cómo interpretar las cifras
+
+- npm.cmd run bench ejecuta scripts/sql.cjs y dos perfiles. Para repetir la reanudación, node scripts/bench.cjs --cycle con o sin --linked. La ventana se muestra sin activar, con opacidad cero durante 1,8 s y después se oculta. Los perfiles de prueba quedan en la carpeta temporal sp-metric-*.
+- Una ejecución por fila, seis muestras separadas por cuatro segundos tras 4,5 s de estabilización. CPU según [app.getAppMetrics](https://www.electronjs.org/docs/latest/api/app), tiempo acumulado dividido por tiempo real y procesadores. La referencia usa diferencia agregada. Se descartó una medición posterior negativa al desaparecer un proceso y se repitió contabilizando incrementos por PID. Queda fuera el último tramo de un proceso que desaparece entre muestras. La CPU del auxiliar no se suma. ProcessWatch acumuló 0,0625 s de CPU hasta el muestreo CIM en ambas pruebas vinculadas.
+- RAM privada residente medida en una lectura de WorkingSetPrivate con CIM incluyendo el detector. El WS agregado promedia workingSetSize y puede contar páginas compartidas varias veces. privateBytes mide memoria privada comprometida, diferente de la residente. En el ciclo con detección alcanzó 326,56 MiB de media en Electron. Solo la métrica privada residente queda por debajo de 150 MB en estas pruebas de la nueva versión.
+- GPU de Electron en la muestra puntual de contadores de motores de Windows, 0 % en las seis filas. No descarta picos. La CPU de Electron quedó por debajo del 1 % y los datos estuvieron disponibles antes de 3 s. El arranque incluye lanzar Electron y leer la biblioteca hasta ready, excluye primera pintura visible, introducción y arranque en frío de Windows.
+- No hay medición de FPS en juego, ni de una partida prolongada, ni de una biblioteca de imágenes grande. Para verificar el objetivo del 1 % se necesita repetir una escena reproducible con Savepoint cerrado y abierto, mismo límite de FPS, resolución y carga, alternando el orden. Comparar FPS, tiempos de fotograma y percentiles sin inyectar código en el juego.
+
+## SQLite y distribución
+
+Base en memoria con 1.000 juegos, una partida y un vínculo por juego. Una ejecución de calentamiento y media de 20 llamadas, en milisegundos.
+
+|Lectura|Referencia|Nueva|
+|---|---:|---:|
+|Vínculos|8,24|0,74|
+|Preferencias|3,84|0,004|
+|Estado completo|3,29|3,32|
+
+La mejora consiste en evitar lecturas completas. El coste del estado completo continúa pendiente. La carpeta Windows pasó de 381,13 a 372,98 MiB y el instalador de 126,72 a 117,70 MiB. Comparación de los artefactos locales, sin atribuir el cambio de tamaño a una sola dependencia.
