@@ -381,15 +381,16 @@
     }
     await until(() => homeCover.querySelector('img.back')?.naturalWidth)
     homeCover.closest('button').click()
-    await moves($('#travel'), 'transform')
+    await moves($('#travel'), 'clipPath')
     assert(
-      $('#travel .flightArc path') && $('#leavingRail')?.inert,
-      'Órbita desde Inicio',
+      $('#travel .transitionPoster img') && $('#previousView')?.inert,
+      'Expansión desde Inicio',
     )
     go('home')
+    await until(() => !$('#travel'))
     assert(
       !$('#travel') &&
-        !$('#leavingRail') &&
+        !$('#previousView') &&
         document.activeElement.dataset.id === '1',
       'Interrumpir vuelo desde Inicio',
     )
@@ -420,11 +421,11 @@
     assert(!thumb.style.getPropertyValue('--yaw'), 'Liberar giro')
     assert(!$('.rbSpot'), 'Liberar el reflejo')
     $('.tiles [data-act=open]').click()
-    await moves($('.scene'), 'clipPath')
-    await moves($('#travel'), 'transform')
+    await moves($('#travel'), 'clipPath')
+    await moves($('#travel .scene'), 'transform')
     assert(
-      $('#travel .near path').getAnimations().length,
-      'Órbita desde Biblioteca',
+      $('#travel .transitionPoster').getAnimations().length,
+      'Expansión desde Biblioteca',
     )
     await action('tab-profile')
     assert(!$('#travel'), 'Interrupción por pestaña')

@@ -1107,6 +1107,3 @@ aside button:is(:hover, :focus-visible):after {
   outline: 2px dashed #fff;
   outline-offset: 5px;
 }
-#leavingRail {
-  z-index: 5;
-}

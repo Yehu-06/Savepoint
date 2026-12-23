@@ -77,7 +77,8 @@ function cancelFlight() {
   for (const effect of transient) effect.cancel()
   transient = []
   $('#travel')?.remove()
-  $('#leavingRail')?.remove()
+  $('#previousView')?.remove()
+  clearExpansion?.()
 }
 function fly(
   el,
@@ -102,11 +103,11 @@ function fly(
   transient.push(animation)
   return animation
 }
-function coverSource(item) {
+function coverSource(item, returning = false) {
   if (!animated() || !item) return null
   const hit = item.querySelector('.thumb')
   const image = hit?.querySelector('img.back')
-  if (!image?.naturalWidth || image.hidden) return null
+  if (!image || (!image.naturalWidth && !returning) || image.hidden) return null
   const box = hit.getBoundingClientRect()
   if (
     !box.width ||
@@ -118,123 +119,230 @@ function coverSource(item) {
     return null
   return { ...box.toJSON(), content: image.outerHTML }
 }
-function travel(source, dest, reverse) {
-  if (!source?.width || !dest?.width) return
+let clearExpansion
+// Keep only visible rows of the outgoing view. Never duplicate a playing media element.
+function captureView() {
+  const view = document.createElement('div')
+  view.id = 'previousView'
+  view.inert = true
+  view.setAttribute('aria-hidden', 'true')
+  for (const node of [$('#bar'), $('#content')]) {
+    const rect = node.getBoundingClientRect()
+    const block = document.createElement('div')
+    block.className = node.id === 'bar' ? 'previousBar' : 'previousContent'
+    Object.assign(block.style, {
+      left: rect.left + 'px',
+      top: rect.top + 'px',
+      width: rect.width + 'px',
+    })
+    freezeRows(node, block, rect)
+    view.append(block)
+  }
+  function freezeRows(node, block, rect) {
+    for (const child of node.children) {
+      const bounds = child.getBoundingClientRect()
+      if (bounds.top > innerHeight) break
+      if (bounds.bottom < 0) continue
+      const group = child.matches('#results,.bookcase')
+      const copy = child.cloneNode(!group)
+      if (group) freezeRows(child, copy, bounds)
+      Object.assign(copy.style, {
+        position: 'absolute',
+        margin: '0',
+        left: bounds.left - rect.left + 'px',
+        top: bounds.top - rect.top + 'px',
+        width: bounds.width + 'px',
+        height: bounds.height + 'px',
+      })
+      block.append(copy)
+    }
+  }
+  for (const el of view.querySelectorAll('video,audio,.rbLight,iframe'))
+    el.remove()
+  for (const el of view.querySelectorAll('[id]')) {
+    if (el.id === 'search') el.classList.add('previousSearch')
+    el.removeAttribute('id')
+  }
+  for (const el of view.querySelectorAll('[data-act]'))
+    el.removeAttribute('data-act')
+  for (const el of view.querySelectorAll(
+    '.tile[data-id="' + gameId + '"] .thumb',
+  ))
+    if (page !== 'game') el.style.visibility = 'hidden'
+  const rail = $('#content .rail')
+  return { view, x: rail?.scrollLeft || 0 }
+}
+function sceneFrame() {
+  const hero = $('.scene')
+  if (!hero) return null
+  const box = hero.getBoundingClientRect()
+  if (box.bottom < 90) return null
+  const art = hero.cloneNode(false)
+  const sky =
+    hero.querySelector('.sky') || [...hero.querySelectorAll('.homeArt')].pop()
+  if (!sky) return null
+  const copy = sky.cloneNode(true)
+  for (const image of copy.querySelectorAll('img')) {
+    image.loading = 'eager'
+    image.style.opacity = ''
+  }
+  copy.querySelector('.placeholder')?.remove()
+  art.append(copy)
+  return { box, art }
+}
+function expandScene(cover, scene, previous, reverse) {
+  const { box, art } = scene
+  const { view, x } = previous
   const layer = document.createElement('div')
   layer.id = 'travel'
+  layer.inert = true
   layer.setAttribute('aria-hidden', 'true')
-  const cover = reverse ? dest : source
-  const hero = reverse ? source : dest
-  const size = Math.min(
-    (hero.width * 0.87) / cover.width,
-    (hero.height * 0.69) / cover.height,
-  )
-  const dx = hero.left + hero.width * 0.5 - cover.left - cover.width * 0.5
-  const dy = hero.top + hero.height * 0.56 - cover.top - cover.height * 0.5
-  const dir = dx < 0 ? -1 : 1
-  Object.assign(layer.style, {
-    top: cover.top + 'px',
+  const poster = document.createElement('div')
+  poster.className = 'transitionPoster'
+  poster.innerHTML = cover.content
+  poster.querySelector('img').loading = 'eager'
+  const rim = document.createElement('div')
+  rim.className = 'transitionRim'
+  layer.append(art, poster, rim)
+  if (reverse) view.style.background = 'transparent'
+  document.body.append(view, layer)
+  const rail = view.querySelector('.rail')
+  if (rail) rail.scrollLeft = x
+  const anchorX = box.left + box.width * 0.59,
+    anchorY = box.top + box.height * 0.33
+  const cx = cover.left + cover.width / 2,
+    cy = cover.top + cover.height * 0.41
+  Object.assign(art.style, {
+    left: box.left + 'px',
+    top: box.top + 'px',
+    width: box.width + 'px',
+    height: box.height + 'px',
+    transformOrigin: '59% 33%',
+  })
+  Object.assign(poster.style, {
     left: cover.left + 'px',
+    top: cover.top + 'px',
     width: cover.width + 'px',
     height: cover.height + 'px',
+    transformOrigin: '50% 41%',
   })
-  // Both arcs share the same ellipse. The far half passes behind the cover.
-  const orbit = (side, path) =>
-    '<svg class="flightArc ' +
-    side +
-    '" viewBox="0 0 200 300"><path pathLength="1" d="' +
-    path +
-    '"/></svg>'
-  layer.innerHTML =
-    orbit('far', 'M-44 226 C-94 146 196 -4 244 74') +
-    '<div class="flightCover">' +
-    source.content +
-    '<i></i></div>' +
-    orbit('near', 'M244 74 C294 154 4 304 -44 226') +
-    sign('memory')
-  if (reverse) layer.querySelector('b')?.remove()
-  const image = layer.querySelector('img')
-  if (image) image.loading = 'eager'
-  document.body.append(layer)
-  const pose = (x, y, s, tilt, roll) =>
-    'perspective(1100px) translate3d(' +
-    x +
-    'px,' +
-    y +
-    'px,0) rotateY(' +
-    tilt * dir +
-    'deg) rotateZ(' +
-    roll * dir +
-    'deg) scale(' +
-    s +
-    ')'
-  const start = {
-    opacity: 1,
-    transform: pose(0, 0, 1, 0, 0),
-    easing: 'ease-in',
+  view.style.transformOrigin = cx + 'px ' + cy + 'px'
+  const smooth = (x) => {
+    x = Math.max(0, Math.min(1, x))
+    return x * x * (3 - 2 * x)
   }
-  const finish = { opacity: 0, transform: pose(dx, dy, size * 1.09, 0, 0) }
-  const middle = {
-    opacity: 1,
-    transform: pose(dx * 0.56, dy * 0.56 - 28, (1 + size) * 0.51, -17, -4),
+  const mix = (a, b, f) => a + (b - a) * f
+  const clips = [],
+    images = [],
+    posters = [],
+    edges = []
+  // Sample the timing of the supplied canvas once. Chromium interpolates the keyframes.
+  const length = 655
+  for (let i = 0; i <= 48; i++) {
+    const t = (length * i) / 48
+    const u = Math.max(0, Math.min(1, (t - 62) / 555))
+    const f = 1 - (1 - u) ** 4 * (1 + 4 * u)
+    const k = 1 - 0.044 * smooth(t / 82) * (1 - smooth((t - 75) / 115))
+    const left = mix(cx - (cover.width * k) / 2, box.left, f)
+    const top = mix(cover.top + (cover.height * (1 - k)) / 2, box.top, f)
+    const w = mix(cover.width * k, box.width, f),
+      h = mix(cover.height * k, box.height, f)
+    const radius = 10 * (1 - f) + 12 * Math.sin(Math.PI * f)
+    const inset = [top, innerWidth - left - w, innerHeight - top - h, left]
+      .map((n) => n.toFixed(2) + 'px')
+      .join(' ')
+    clips.push({ clipPath: 'inset(' + inset + ' round ' + radius + 'px)' })
+    const transform = (dx, dy, s) =>
+      'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')'
+    images.push({
+      transform: transform(
+        (cx - anchorX) * (1 - f),
+        (cy - anchorY) * (1 - f),
+        1 + 0.38 * (1 - f),
+      ),
+    })
+    posters.push({
+      transform: transform(
+        (anchorX - cx) * f,
+        (anchorY - cy) * f,
+        k * (1 + f * 0.39),
+      ),
+      opacity: 1 - smooth((t - 76) / 195),
+    })
+    edges.push({
+      inset,
+      borderRadius: radius + 'px',
+      opacity: 1 - smooth((t - 60) / 125),
+    })
   }
-  const frames = reverse
-    ? [finish, middle, start]
-    : [
-        start,
-        {
-          offset: 0.14,
-          opacity: 1,
-          transform: pose(dx * 0.055, dy * 0.055 - 12, 1.075, -7, -2),
-        },
-        { ...middle, offset: 0.36, easing: 'cubic-bezier(.27,.58,.47,1)' },
-        { offset: 0.68, opacity: 1, transform: pose(dx, dy, size, 0, 0) },
-        finish,
-      ]
-  const flight = fly(
-    layer,
+  const rate = reverse ? 1.34 : 1
+  const track = (
+    el,
     frames,
-    reverse ? 295 : 650,
-    0,
-    reverse ? 'ease-out' : 'linear',
-  )
-  if (!reverse) {
-    fly(
-      layer.querySelector('i'),
-      [{ translate: '-110% 0' }, { translate: '110% 0' }],
-      440,
-      80,
-      'ease-in-out',
+    start = 0,
+    duration = length,
+    easing = 'linear',
+  ) => {
+    if (!el) return
+    const a = fly(
+      el,
+      frames,
+      duration / rate,
+      (reverse ? length - start - duration : start) / rate,
+      easing,
     )
-    for (const [index, path] of [
-      ...layer.querySelectorAll('path[pathLength]'),
-    ].entries()) {
-      fly(
-        path,
-        [
-          { strokeDashoffset: '1', opacity: 0 },
-          { opacity: 1, offset: 0.23 },
-          { strokeDashoffset: '0', opacity: 1, offset: 0.72 },
-          { strokeDashoffset: '-.16', opacity: 0 },
-        ],
-        360,
-        95 + index * 138,
-        'ease-in-out',
-      )
-    }
-    fly(
-      layer.querySelector('.sign'),
-      [
-        { scale: '.1', opacity: 0 },
-        { scale: '1', opacity: 1, offset: 0.45 },
-        { scale: '.2', opacity: 0 },
-      ],
-      300,
-      310,
-      'ease-out',
-    )
+    a.effect.updateTiming({
+      direction: reverse ? 'reverse' : 'normal',
+      fill: 'both',
+    })
+    return a
   }
-  flight.onfinish = flight.oncancel = () => layer.remove()
+  const end = track(layer, clips)
+  const solid = poster.firstElementChild.cloneNode(true)
+  poster.append(solid)
+  track(solid, [{ opacity: 1 }, { opacity: 0 }], 64, 90)
+  track(art, images)
+  track(poster, posters)
+  track(rim, edges)
+  const retreat = [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'translateY(16px) scale(.971)' },
+  ]
+  const shelf = reverse ? $('main') : view
+  const detail = reverse ? view : $('main')
+  const local = []
+  const run = (el, ...args) => {
+    const a = track(el, ...args)
+    if (a) local.push(a)
+  }
+  run(shelf, retreat, 115, 229, 'ease-in-out')
+  if (reverse) run(view, [{ opacity: 0 }, { opacity: 1 }], 254, 68)
+  const enter = (selector, delay, y) =>
+    run(
+      detail.querySelector(selector),
+      [
+        { opacity: 0, translate: '0 ' + y + 'px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      delay,
+      290,
+      'cubic-bezier(.22,.72,.26,1)',
+    )
+  enter(reverse ? '.previousBar' : '#bar', 285, 6)
+  enter('.scene section', 288, 18)
+  enter('.tabs', 305, 19)
+  enter('.tabBody', 354, 25)
+  run(detail.querySelector('.scene'), [{ opacity: 0 }, { opacity: 1 }], 290, 60)
+  track(layer, [{ opacity: 1 }, { opacity: 0 }], 315, 120)
+  const cleanup = () => {
+    if (clearExpansion !== cleanup) return
+    clearExpansion = null
+    layer.remove()
+    view.remove()
+    for (const a of local) a.cancel()
+  }
+  clearExpansion = cleanup
+  end.onfinish = end.oncancel = cleanup
 }
 function revealMenu(kind, prior) {
   cancelFlight()
@@ -254,27 +362,10 @@ function revealMenu(kind, prior) {
   if (kind === 'game' || kind === 'homeDetail') {
     const home = kind === 'homeDetail'
     const hero = $('.scene')
-    const dest = hero.getBoundingClientRect()
-    if (source) {
-      travel(
-        source,
-        {
-          ...dest.toJSON(),
-          width: dest.width * 0.36,
-          left: dest.left + dest.width * 0.56,
-        },
-        false,
-      )
-      const panorama = [
-        ...hero.querySelectorAll('.sky .back,.homeArt .back'),
-      ].pop()
-      fly(
-        panorama,
-        [{ scale: '1.01' }, { scale: '1.085', offset: 0.55 }, { scale: '1' }],
-        800,
-        0,
-        'ease-in-out',
-      )
+    const scene = source && sceneFrame()
+    if (scene && source.previous) {
+      expandScene(source, scene, source.previous, false)
+      return
     }
     if (!home) {
       fly(
@@ -298,15 +389,9 @@ function revealMenu(kind, prior) {
   } else if (kind === 'tab') {
     return
   } else if (kind === 'return') {
-    const item = $('.bookcase .picked .thumb')
-    if (source && item) {
-      travel(source, item.getBoundingClientRect(), true)
-      fly(
-        item,
-        [{ opacity: 0 }, { opacity: 0, offset: 0.46 }, { opacity: 1 }],
-        295,
-      )
-    } else fly($('#content'), [{ opacity: 0.6 }, { opacity: 1 }], 150)
+    if (source?.cover && source.scene)
+      expandScene(source.cover, source.scene, source.previous, true)
+    else fly($('#content'), [{ opacity: 0.6 }, { opacity: 1 }], 150)
   } else {
     fly($('#content'), rise, 220)
     fly($('#content .grid:not(.filmGrid), #content .vSteps'), rise, 230, 40)

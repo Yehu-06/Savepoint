@@ -162,22 +162,16 @@ function go(next) {
   const opening = page === 'home' && next === 'game' && homeReturn
   const returning = page === 'game' && next === 'home' && homeReturn
   const oldHeader = opening && $('.homeScene')
-  const strip = opening && animated() && $('.rail')
-  const stripBox = strip && strip.getBoundingClientRect()
+  cancelFlight()
   if (next !== 'game') homeReturn = null
   if (returning) spotlightId = returning.id
   const prior = $('aside button.selected')?.getBoundingClientRect()
   const back = next === 'library' && page === 'game' && shelfReturn
-  if (back) {
-    const hero = $('.scene')?.getBoundingClientRect()
-    if (hero)
-      transitionSource = {
-        ...hero.toJSON(),
-        width: hero.width * 0.31,
-        left: hero.right - hero.width * 0.31,
-        content: coverArt(game(gameId)),
-      }
-  }
+  if ((back || returning) && animated()) {
+    const scene = sceneFrame()
+    if (scene) transitionSource = { scene, previous: captureView() }
+  } else if (next === 'game' && transitionSource)
+    transitionSource.previous = captureView()
   page = next
   filter = back?.filter || ''
   query = back?.query || ''
@@ -202,35 +196,21 @@ function go(next) {
       .replaceWith(scene.querySelector('section'))
     oldHeader.classList.add('homeDetail')
     scene.replaceWith(oldHeader)
-    if (strip && transitionSource)
-      strip
-        .querySelector('[data-id="' + opening.id + '"] .thumb')
-        ?.style.setProperty('visibility', 'hidden')
     revealMenu('homeDetail', prior)
-    if (strip) {
-      Object.assign(strip.style, {
-        position: 'fixed',
-        left: stripBox.left + 'px',
-        top: stripBox.top + 'px',
-        width: stripBox.width + 'px',
-        margin: '0',
-        pointerEvents: 'none',
-      })
-      strip.inert = true
-      strip.id = 'leavingRail'
-      document.body.append(strip)
-      strip.scrollLeft = opening.x
-      const fade = fly(strip, [{ opacity: 1 }, { opacity: 0 }], 160)
-      fade.onfinish = fade.oncancel = () => strip.remove()
-    }
     return
+  }
+  if ((back || returning) && transitionSource) {
+    const target = back
+      ? $('.bookcase [data-id="' + back.id + '"]')
+      : $('.rail [data-home][data-id="' + returning.id + '"]')
+    transitionSource.cover = coverSource(target, true)
   }
   if (back) {
     const target = $('.bookcase [data-id="' + back.id + '"]')
     if (!target) transitionSource = null
     ;(target || $('#search')).focus({ preventScroll: true })
   }
-  revealMenu(back ? 'return' : next, prior)
+  revealMenu(back || returning ? 'return' : next, prior)
 }
 function visit(id, a) {
   carryPreview(id)

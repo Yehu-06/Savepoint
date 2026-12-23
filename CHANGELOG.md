@@ -75,3 +75,7 @@ Las portadas de Biblioteca se inclinan y reflejan luz al pasar el cursor. La por
 ## 0.20.0 · Vuelo de portada
 
 La portada se eleva al abrir una aventura desde Inicio o Biblioteca. Una estrella sigue la órbita de Savepoint antes de que la portada se funda con la cabecera. Los controles funcionan durante la transición.
+
+## 0.21.0 · De portada a panorámica
+
+En Inicio y Biblioteca la portada se expande hasta ocupar la cabecera. La imagen panorámica toma el relevo mientras aparecen los controles. Al volver, la cabecera se recoge hacia la tarjeta. Se retiran el giro y la estrella orbital de la transición anterior.

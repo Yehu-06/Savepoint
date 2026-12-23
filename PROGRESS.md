@@ -97,3 +97,7 @@ node_modules\.bin\electron.cmd scripts/boot.cjs --menu grabó el vídeo mudo de 
 ## 0.20.0 · Vuelo de portada
 
 Pasaron typecheck, npm.cmd test (49 pruebas e interfaz), test:motion, test:music y test:journey. Se probaron interrupciones con Atrás y cambio de pestaña, la recuperación del foco y la continuidad de audio de muestra. Tras ajustar el tamaño y la posición se repitió la grabación de clics desde Inicio y Biblioteca con escala del 125 % en Electron. Vídeo sin audio en dist/Revision-0.20.0/inicio.webm. Se verificaron --prueba y --prueba --movimiento en el ejecutable x64 independiente de dist/vuelo, ambos con salida 0. SHA256 del instalador sin firma 677C175A79ED6EFE365F73AF7FB34F0A0DA96462BE975CB4CC88C2BDBD0217B9.
+
+## 0.21.0 · De portada a panorámica
+
+Transición adaptada del HTML y vídeo de referencia. Se verificaron Inicio con Cyberpunk 2077 y Biblioteca con Elden Ring en un perfil temporal. Pasaron typecheck, 49 pruebas generales, interfaz, test:motion, test:music con muestra real de 29,99 s y test:journey. El ejecutable de dist/expansion terminó con código 0 tanto en --prueba como en --prueba --movimiento. Grabación sin audio en dist/Revision-0.21.0/inicio.webm. Instalador x64 sin firma, sin instalar. SHA-256 1CAE23E65D78ADCD6F8209ED42B192769B4E2847D124D35C5E3B706F242189BD.

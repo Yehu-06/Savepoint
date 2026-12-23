@@ -257,19 +257,25 @@ app.once('browser-window-created', (_, win) => {
           const click = Date.now() - start
           check(
             await run(
-              "return !!$('#travel .flightCover img') && page==='game'",
+              "return !!$('#travel .transitionPoster img') && page==='game'",
             ),
             'Vuelo ' + scene,
           )
-          await until(click + 421)
+          await until(click + 185)
           save('vuelo-' + scene)
           await until(click + 1210)
           check(
-            await run("return !$('#travel')&&!$('#leavingRail')"),
+            await run("return !$('#travel')&&!$('#previousView')"),
             'Fin ' + scene,
           )
           await run("$('#bar h2 button').click()")
-          await until(Date.now() - start + 640)
+          check(
+            await run("return !!$('#travel .transitionPoster')"),
+            'Retorno ' + scene,
+          )
+          await until(Date.now() - start + 310)
+          save('regreso-' + scene)
+          await until(Date.now() - start + 330)
         }
         await run("go('home');highlight($('.rail [data-id=\\\"1\\\"]'))")
         await wait(450)

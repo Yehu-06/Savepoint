@@ -67,3 +67,7 @@ visit transfiere la muestra con carryPreview antes de cambiar de pantalla. Se co
 ## 0.20.0 · Vuelo de portada
 
 visit registra el rectángulo de la portada visible antes de cambiar de vista. revealMenu comparte travel entre Inicio y Biblioteca. La capa temporal conserva la proporción de la portada, separa los dos arcos de la órbita en SVG y deja pasar los clics. La navegación interrumpida elimina la portada y la fila saliente. Si la imagen no está lista o queda fuera de pantalla, se omite el vuelo. Se mantiene la preferencia de movimiento y la limitación durante una partida.
+
+## 0.21.0 · De portada a panorámica
+
+journey.js captura los límites de la portada y los bloques visibles antes del cambio de pantalla. La cuadrícula se copia por filas visibles. Dos capas inertes y sin identificadores de los controles originales conservan la vista saliente y el arte. Web Animations interpola 49 muestras del recorte, la escala y el fundido. La navegación elimina las capas al cancelar o terminar. El reproductor sigue en la vista real. El retorno recupera la posición de la tarjeta y reproduce la trayectoria inversa. Con movimiento reducido se omite la expansión.

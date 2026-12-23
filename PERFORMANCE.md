@@ -73,3 +73,7 @@ La respuesta al puntero reutiliza una sola portada activa y limita los cambios d
 ## 0.20.0 · Vuelo de portada
 
 La portada tarda 650 ms y la panorámica completa su acercamiento en 800 ms. Son tiempos de diseño. Se animan una sola portada y dos arcos con Web Animations. Se retiran las referencias a las animaciones al terminar o cancelar. La grabación de 158 capturas realizada con scripts/boot.cjs --flight se decodificó a 1366 × 768. No mide la frecuencia de renderizado de la aplicación.
+
+## 0.21.0 · De portada a panorámica
+
+Captura aislada de Electron con --flight a 1366 × 768 y escala 1,25. Se decodificó el WebM de 152 fotogramas. Se revisaron capturas de apertura y retorno en Inicio y Biblioteca. Los tiempos programados son 655 ms al entrar y 489 ms al volver. El recuento de fotogramas del vídeo no mide la fluidez de la interfaz. No se midió una biblioteca de gran tamaño.

@@ -610,66 +610,99 @@ body[data-page='game'] .tabs button.selected::after {
   font-size: 13px;
   margin: 0 12px 8px;
 }
-#travel {
+#travel,
+#previousView {
   position: fixed;
-  pointer-events: none;
-  z-index: var(--above);
-  color: color-mix(in srgb, var(--glow, var(--mint)) 24%, #baffef);
-}
-#travel .flightCover {
-  position: absolute;
   inset: 0;
+  pointer-events: none;
   overflow: hidden;
-  border-radius: 6%;
-  box-shadow:
-    0 0 0 1.5px currentColor,
-    0 16px 36px #01081799,
-    0 0 35px color-mix(in srgb, currentColor 34%, transparent);
-  background: var(--surface);
+  z-index: var(--above);
 }
-#travel .back {
+#previousView {
+  background: var(--ink);
+  left: 0;
+  clip-path: inset(0 0 0 var(--rail));
+}
+#previousView > div {
+  position: absolute;
+}
+#previousView .previousBar {
+  z-index: 3;
+}
+.previousBar .row,
+.previousBar .actions {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.previousBar h2 {
+  font-size: clamp(24px, 2.1vw, 36px);
+  letter-spacing: -0.05em;
+}
+.previousBar time {
+  display: none;
+}
+.previousBar .previousSearch {
+  flex: 1;
+  min-width: 100px;
+  margin-right: auto;
+  background: #122235bb;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  padding: 11px 20px;
+  font-size: 14px;
+}
+.previousBar button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.previousBar .link {
+  font-size: 16px;
+  color: var(--reading);
+}
+.previousBar .steamAccount {
+  font-size: 13px;
+  border-radius: 24px;
+}
+#previousView .tabs {
+  gap: 24px;
+  padding: 0;
+}
+#previousView .tabs button {
+  border: none;
+  background: transparent;
+  padding: 14px 2px;
+}
+#previousView *,
+#travel * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+#travel {
+  background: var(--ink);
+}
+#travel .scene {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+#travel .transitionPoster {
+  position: absolute;
+}
+#travel .transitionPoster img:first-child {
+  position: absolute;
+  mask-image:
+    linear-gradient(to right, transparent, #000 17%, #000 83%, transparent),
+    linear-gradient(to bottom, transparent, #000 17%, #000 83%, transparent);
+  mask-composite: intersect;
+}
+#travel .transitionPoster img {
   z-index: 0;
 }
-#travel .flightCover i {
+#travel .transitionRim {
   position: absolute;
-  inset: -25% -40%;
-  background: linear-gradient(
-    112deg,
-    transparent 37%,
-    #ffffff18 46%,
-    #fff8 50%,
-    transparent 59%
-  );
-  translate: 110% 0;
-}
-#travel .flightArc {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.55;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  filter: drop-shadow(0 0 4px currentColor);
-}
-#travel .flightArc path {
-  opacity: 0;
-}
-#travel .far {
-  opacity: 0.65;
-}
-#travel .sign {
-  position: absolute;
-  width: 22%;
-  height: auto;
-  right: -11%;
-  top: 49%;
-  color: #edfffb;
-  opacity: 0;
-  filter: drop-shadow(0 0 7px currentColor);
+  border: 2px solid var(--mint);
 }
 .resting :is(.glints i, .sigil i, .vinyl, .meter),
 .resting .cardPlaying strong:before {
