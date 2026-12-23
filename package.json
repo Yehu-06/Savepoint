@@ -1,6 +1,6 @@
 {
   "name": "savepoint",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Biblioteca y diario personal de videojuegos",
   "author": "Savepoint",
   "private": true,
@@ -15,7 +15,7 @@
     "test:museum": "Savepoint.cmd --prueba --museo",
     "model": "esbuild eclipse.mjs --bundle --minify --format=iife --global-name=Exhibit --outfile=assets/exhibit.js",
     "dist": "npm run model && npm run build && electron-builder --win nsis --x64",
-    "typecheck": "tsc --noEmit && tsc --strict --noEmit --target es2022 --module node16 motion-ui/collection.ts",
+    "typecheck": "tsc --noEmit && tsc --strict --noEmit --target es2022 --module node16 motion-ui/collection.ts motion-ui/intro.ts",
     "movement": "node scripts/motion-build.cjs",
     "build": "tsc && npm run movement && compile.cmd",
     "pretest": "npm run build",

@@ -24,35 +24,6 @@
   height: min(80vh, 740px);
   background: radial-gradient(ellipse, #456fd321, transparent 71%);
 }
-.seal .rbTitle {
-  font-size: clamp(46px, 6.1vw, 96px);
-  letter-spacing: -0.06em;
-  line-height: 1.16;
-  margin: 18px 0 8px;
-  height: 1.16em;
-  min-width: 5.6em;
-}
-.seal .rbTitle p {
-  font: inherit;
-  font-weight: 800;
-  text-shadow: 0 3px 20px #061625af;
-  text-transform: none;
-  letter-spacing: inherit;
-  justify-content: center;
-  margin: 0;
-  animation: none;
-}
-.seal .rbTag,
-.seal:has(.rbTitle) .mark {
-  animation: none;
-}
-.seal:has(.rbTitle) .mark {
-  color: #a7ffec;
-  overflow: visible;
-}
-.seal .rbTag {
-  margin: 12px auto 0;
-}
 .rbMotion dialog[open],
 .rbMotion .busy {
   animation: none;

@@ -61,3 +61,7 @@ La aparición escalonada examina hasta 24 tarjetas y limita el retraso a 232 ms.
 ## 0.17.0 · Órbita
 
 npm.cmd run bench registró 0 animaciones con ventana oculta. Sin juego vinculado se observaron 153,31 MiB privados y 0,0131 % de CPU. Con juego vinculado, 156,65 MiB privados y 0,0121 %. Las cifras corresponden al proceso medido en segundo plano y no permiten inferir FPS en primer plano.
+
+## 0.18.0 · Arranque e Inicio
+
+La secuencia dura 1720 ms y la salida 240 ms cuando la biblioteca está lista. La ilustración entrante se funde durante 220 ms y las pestañas durante 160 ms. Son tiempos de diseño. El recorrido de prueba usó 1366 × 768 píxeles lógicos y escala 1,25 forzada en Electron. Se codificaron 182 capturas del contenido de la ventana en un WebM sin sonido de 1366 × 768. No es una medición de FPS ni una captura del escritorio.

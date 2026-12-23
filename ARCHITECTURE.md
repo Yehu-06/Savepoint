@@ -51,3 +51,9 @@ npm.cmd run movement, incluido en build, agrupa React, Motion, componentes, CSS 
 ## 0.17.0 · Órbita
 
 motion-ui/collection.ts contiene followCover y archive. El primer efecto se asocia a la misma portada que SpotlightCard y libera el evento y el frame al desmontarse. El segundo comparte una curva entre CSS offset-path y SVG. La órbita se cancela al navegar, perder foco, desactivar movimiento o iniciar otro guardado. La persistencia precede a la confirmación. Sin dependencias nuevas. Referencias de diseño [Tilted Card](https://reactbits.dev/components/tilted-card) y [Glare Hover](https://reactbits.dev/animations/glare-hover).
+
+## 0.18.0 · Arranque e Inicio
+
+El proceso principal conserva las dimensiones normales y el estado maximizado en ventana.json del perfil. El preload entrega solo el modo inicial mediante bridge.intro. La URL del renderer permanece sin parámetros. El estado y las sugerencias se solicitan en paralelo. motion-ui/intro.ts adapta el lienzo de Savepoint_Intro.html a Manrope y a la densidad de pantalla. Sustituye el sello de React y el lienzo anterior. No añade dependencias. El montaje devuelve la función de cancelación.
+
+En Inicio, highlight conserva la cabecera y cambia título, datos de las acciones e indicador en una misma tarea. changeArt decodifica fuera de la vista, comprueba la última solicitud por cabecera y mantiene la imagen anterior hasta que la entrante está lista. Si falla, prueba la portada y después la ilustración local. La transición a la ficha reutiliza la cabecera y retira la fila inerte tras el cruce con las pestañas. El regreso recupera selección, foco y desplazamiento.

@@ -143,7 +143,7 @@ await refresh();spotlightId=1`)
           )
           await shot('loader', 450)
           await run("$('dialog').close();showIntro(true)")
-          await shot('seal', 2110)
+          await shot('seal', 1590)
           app.exit(0)
           return
         }

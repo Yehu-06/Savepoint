@@ -1051,3 +1051,65 @@ aside button:is(:hover, :focus-visible):after {
     transparent 80%
   );
 }
+
+/* El plano de lectura y las acciones permanecen sobre las dos ilustraciones. */
+.homeScene .homeArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--base);
+}
+.homeScene .back,
+.homeScene section {
+  animation: none;
+}
+.homeScene .spec:empty {
+  display: none;
+}
+.homeScene.homeDetail {
+  margin-bottom: 0;
+}
+.homeScene .pathName button {
+  color: var(--mint);
+  padding-left: 0;
+}
+.rail [data-home] .thumb {
+  transition:
+    scale 140ms ease-out,
+    box-shadow 140ms;
+}
+.rail [data-home]:is(:focus-visible, :hover) .thumb {
+  transform: none;
+  box-shadow: 0 0 0 1px #bbe3e48c;
+}
+.rail [data-home]:active {
+  transform: none;
+}
+.rail [data-home]:active .thumb {
+  scale: 0.985;
+  transition-duration: 75ms;
+}
+.rail [data-home][aria-current='true'] .thumb {
+  box-shadow: 0 0 0 2px var(--mint);
+}
+.rail [data-home][aria-current='true']:after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: var(--mint);
+  border: 2px solid var(--base);
+  left: 50%;
+  top: 0;
+  margin-top: 150%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+.rail [data-home]:focus-visible {
+  outline: 2px dashed #fff;
+  outline-offset: 5px;
+}
+#leavingRail {
+  z-index: 5;
+}

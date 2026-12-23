@@ -5,12 +5,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(
-    ellipse at 50% 42%,
-    #103446 0%,
-    #091727 38%,
-    #050a14 80%
-  );
+  background: var(--base);
   isolation: isolate;
 }
 #intro canvas {
@@ -19,24 +14,17 @@
   width: 100%;
   height: 100%;
 }
-.seal {
-  text-align: center;
+#intro.departing {
+  background: transparent;
+  transition: background-color 240ms ease-out;
+}
+#intro.departing button {
+  visibility: hidden;
+}
+#intro output {
   position: absolute;
-  top: calc(50% - 111px);
-  color: #e8fff9;
-}
-.seal .mark {
-  width: 106px;
-  display: block;
-  margin: auto;
-  filter: drop-shadow(0 0 25px #5effda);
-}
-.seal .rbTag {
-  font-size: 12px;
-  letter-spacing: 5px;
-  text-transform: uppercase;
-  color: #ffdcac;
-  font-weight: 700;
+  top: 68%;
+  color: var(--muted);
 }
 #intro button {
   position: absolute;
@@ -485,22 +473,6 @@ body[data-page='music'] .song [data-music='heart'].on img {
   }
 }
 
-.seal .mark ellipse {
-  stroke: #ffe4ad;
-}
-.seal .rbTag::before,
-.seal .rbTag::after {
-  content: '';
-  display: inline-block;
-  vertical-align: middle;
-  width: 52px;
-  height: 1px;
-  margin: 0 15px;
-  background: linear-gradient(90deg, transparent, #ffdcacb3);
-}
-.seal .rbTag::after {
-  transform: rotate(180deg);
-}
 .soundSearchBar {
   margin: 0 0 18px;
 }

@@ -2,21 +2,18 @@ import { followCover, endOrbit } from './collection'
 export { archive } from './collection'
 import { createRoot } from 'react-dom/client'
 import { motion } from 'motion/react'
-import BlurText from './react-bits/BlurText'
+export { mountIntro } from './intro'
 import ShinyText from './react-bits/ShinyText'
 import SpotlightCard from './react-bits/SpotlightCard'
 import './movement.css'
 
-const ease = [0.19, 0.82, 0.22, 1]
 const dialog = document.querySelector('dialog')
 const ambient = document.getElementById('ambientLight')
 const intro = document.getElementById('intro')
 let enabled = false,
   foreground = false,
-  logoRoot,
   lightRoot,
-  spot,
-  wordTimer
+  spot
 const loaders = new Map(),
   runs = new Map()
 const cards = '.bookcase .tile,.rail .tile,.dsCard,.filmGrid .clipCard'
@@ -26,89 +23,6 @@ const controls =
 let skipDeck = false,
   lastCards = '',
   lastPage = ''
-function Logo() {
-  return (
-    <motion.svg
-      aria-hidden="true"
-      className="mark"
-      viewBox="0 0 64 64"
-      initial={{ opacity: 0, scale: 0.65 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: 0.21, duration: 1.04, ease }}
-    >
-      <motion.path
-        d="M32 2 54 32 32 62 10 32Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        pathLength="1"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 0.88, delay: 0.32, ease }}
-      />
-      <motion.path
-        d="M32 12 Q34 30 55 32 Q34 34 32 52 Q30 34 9 32 Q30 30 32 12Z"
-        fill="currentColor"
-        initial={{ scale: 0, rotate: -40 }}
-        animate={{ scale: [0, 1.12, 1], rotate: 0 }}
-        transition={{ duration: 0.68, delay: 0.78, ease }}
-      />
-      <motion.ellipse
-        cx="32"
-        cy="32"
-        rx="31"
-        ry="10"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        initial={{ pathLength: 0, rotate: 12 }}
-        animate={{ pathLength: 1, rotate: -32 }}
-        transition={{ delay: 0.44, duration: 0.96, ease }}
-      />
-    </motion.svg>
-  )
-}
-export function seal(el) {
-  if (!enabled) return
-  logoRoot = createRoot(el)
-  function render(ready) {
-    logoRoot.render(
-      <>
-        <Logo />
-        <div role="heading" aria-level="1" className="rbTitle">
-          {ready && (
-            <BlurText
-              text="Savepoint"
-              animateBy="letters"
-              trigger="load"
-              direction="bottom"
-              delay={46}
-              blur={7}
-              distance={15}
-              stepDuration={0.31}
-              color="#e2fff9"
-            />
-          )}
-        </div>
-        <motion.p
-          className="rbTag"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ease, delay: 1.46, duration: 0.63 }}
-        >
-          Tu historia sigue aquí
-        </motion.p>
-      </>,
-    )
-  }
-  render(false)
-  wordTimer = setTimeout(() => render(true), 830)
-}
-export function releaseSeal() {
-  clearTimeout(wordTimer)
-  logoRoot?.unmount()
-  logoRoot = null
-}
 function lights() {
   const on =
     enabled &&
@@ -376,9 +290,9 @@ export function sync(allow, focused) {
   if (!allow || !focused) endOrbit()
   lights()
 }
-export function introChanged() {
+export function introChanged(completed = false) {
   lights()
-  if (enabled && intro.hidden) {
+  if (enabled && intro.hidden && !completed) {
     lastCards = ''
     cascade()
     document.querySelectorAll('aside nav button').forEach((el, i) =>
@@ -422,7 +336,6 @@ window.addEventListener(
   'pagehide',
   () => {
     sync(false, false)
-    releaseSeal()
   },
   { once: true },
 )

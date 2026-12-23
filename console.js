@@ -114,7 +114,7 @@ function backdrop(g, a) {
     )
   return '<img class="back" src="assets/odyssey.png" alt="">'
 }
-function front(g, a, home) {
+function front(g, a, home, fromHome = false) {
   const playing = active()
   const action = !g
     ? btn('add', 'Buscar un juego', 'search', '', 'primary') +
@@ -135,7 +135,7 @@ function front(g, a, home) {
         : btn('start', 'Registrar sesión', 'play', a.id, 'primary')
   if (g && !home) {
     const elapsed = total(sessions(a.id))
-    return `<header class="scene gameScene expedition${g.titulo.length > 44 ? ' longName' : ''}"><div class="sky">${backdrop(g, a)}${arcArt()}</div>
+    return `<header class="scene gameScene ${fromHome ? 'homeScene homeDetail' : 'expedition'}${g.titulo.length > 44 ? ' longName' : ''}"><div class="${fromHome ? 'homeArt' : 'sky'}">${backdrop(g, a)}${fromHome ? '' : arcArt()}</div>${fromHome ? glints() : ''}
     <section><small>${sign('place')}${esc(g.info.estado || 'Mi aventura')}</small><h1>${esc(g.titulo)}</h1>
     <div class="pathName">${btn('journeys', a.nombre, 'chevron-down', g.id, 'link')}${elapsed ? ' · ' + duration(elapsed) : ''}</div>
     <div class="actions">${action}${btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost')}${btn('moreGame', 'Más acciones', 'chevron-down', '', 'mini')}</div></section></header>`
@@ -146,10 +146,10 @@ function front(g, a, home) {
         .map(esc)
         .join('   ·   ')
     : ''
-  return `<header class="scene ${g ? 'gameScene' : 'welcome'}">${backdrop(g, a)}${glints()}
+  return `<header class="scene homeScene ${g ? 'gameScene' : 'welcome'}"><div class="homeArt">${backdrop(g, a)}</div>${glints()}
  <section><small>${monogram()} ${g ? (home ? 'EN TU BIBLIOTECA' : esc(g.info.estado || 'Mi aventura')) : 'TU HISTORIA COMO JUGADOR'}</small>
  <h1>${g ? esc(g.titulo) : 'Tu próxima<br><em>aventura.</em>'}</h1>
- ${details ? `<div class="spec">${details}</div>` : ''}
+ <div class="spec">${details}</div>
  <p>${g ? esc(a.nombre) + (sessions(a.id).length ? '  ·  ' + duration(total(sessions(a.id))) : '') + (memories(a.id)[0]?.nota ? ' — ' + esc(memories(a.id)[0].nota.slice(0, 120)) : '') : 'Encuentra un juego y guarda tu propia historia.'}</p>
  <div class="actions">${action}${g && !home ? btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost') : ''}${g ? btn('music', 'Banda sonora', 'music', g.id, 'ghost') : ''}</div></section></header>`
 }
@@ -174,7 +174,7 @@ function poster(g, options = {}) {
       : time
         ? ' · ' + duration(time)
         : ''
-  return `<button class="tile${picked ? ' picked' : ''}" data-act="open" ${home ? 'data-home' : ''} data-id="${g.id}">
+  return `<button class="tile${picked ? ' picked' : ''}" data-act="open" ${home ? 'data-home aria-current="' + (spotlightId === g.id) + '"' : ''} data-id="${g.id}">
  <div class="thumb" data-sleeve="${coverColor(g)}">${coverArt(g)}${g.info.fav ? icon('heart') : ''}${badge}${insight ? '<span class="insight">' + esc(insight) + '</span>' : ''}</div>
  ${insight ? '<span class="cut"></span>' : ''}<strong>${esc(g.titulo)}</strong><div class="muted">${esc(label)}${hours}</div></button>`
 }
@@ -198,6 +198,7 @@ function landing() {
         data.memories[0]?.aventura,
     ) || data.paths[0]
   const g = game(spotlightId) || game(latest?.juego)
+  spotlightId = g?.id
   const a = g && preferred(g)
   const today = local(Date.now()).slice(5, 10)
   const anniversaries = data.memories.filter(
@@ -249,13 +250,80 @@ function landing() {
   )
 }
 function highlight(item) {
-  if (!item || !$('.rail') || page !== 'home' || $('dialog').open) return
+  if (!item?.isConnected || !$('.rail') || page !== 'home' || $('dialog').open)
+    return
   const g = game(item.dataset.id)
   if (!g || spotlightId === g.id) return
   spotlightId = g.id
   atmosphere(g)
   const a = preferred(g)
-  $('.scene').outerHTML = front(g, a, true)
+  const scene = $('.homeScene')
+  const template = document.createElement('template')
+  template.innerHTML = front(g, a, true)
+  const next = template.content
+  const title = scene.querySelector('h1')
+  for (const field of ['h1', '.spec', 'p'])
+    scene.querySelector(field).textContent =
+      next.querySelector(field).textContent
+  for (const button of scene.querySelectorAll('.actions button')) {
+    const match = next.querySelector('[data-act="' + button.dataset.act + '"]')
+    if (match) button.dataset.id = match.dataset.id
+  }
+  $('.rail [data-home][aria-current=true]')?.setAttribute(
+    'aria-current',
+    'false',
+  )
+  item.setAttribute('aria-current', 'true')
+  title.getAnimations().forEach((effect) => effect.cancel())
+  if (animated())
+    title.animate([{ translate: '0 5px' }, { translate: '0 0' }], {
+      duration: 160,
+      easing: 'ease-out',
+    })
+  changeArt(scene, next.querySelector('.homeArt'), g)
+}
+const artRequests = new WeakMap()
+async function changeArt(scene, layer, g, initial = false) {
+  if (!initial) document.adoptNode(layer)
+  artRequests.set(scene, layer)
+  const requested = layer
+  const valid = () => requested === artRequests.get(scene) && scene.isConnected
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await Promise.all(
+        [...layer.querySelectorAll('img')].map((img) => {
+          img.loading = 'eager'
+          return img.decode()
+        }),
+      )
+      break
+    } catch {
+      if (!valid() || attempt === 2) return
+      if (initial) {
+        layer = document.createElement('div')
+        layer.className = 'homeArt'
+        initial = false
+      }
+      layer.innerHTML =
+        attempt === 0
+          ? coverArt(g)
+          : '<img class="back" src="assets/odyssey.png" alt="">'
+      layer.querySelector('b')?.remove()
+      layer.querySelector('img')?.classList.toggle('softened', attempt === 0)
+    }
+  }
+  if (!valid() || initial) return
+  const layers = scene.querySelectorAll('.homeArt')
+  const current = layers[layers.length - 1]
+  current.getAnimations().forEach((a) => a.cancel())
+  for (const previous of layers) if (previous !== current) previous.remove()
+  current.after(layer)
+  if (!animated()) return current.remove()
+  const fade = layer.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 220,
+    easing: 'ease-out',
+  })
+  fade.onfinish = () => current.remove()
 }
 function searchModal(target, term = '') {
   if (data.prefs.offline) return editGame(target)
@@ -431,6 +499,13 @@ document.addEventListener('keydown', (e) => {
   }
 })
 let hoverTimer
+document.addEventListener('pointerdown', (e) => {
+  const item = e.target.closest('.rail [data-home]')
+  if (!item || e.button !== 0) return
+  clearTimeout(hoverTimer)
+  highlight(item)
+})
+document.addEventListener('keydown', () => clearTimeout(hoverTimer), true)
 document.addEventListener('pointerover', (e) => {
   const item = e.target.closest('.rail .tile[data-act=open]')
   if (!item || item.contains(e.relatedTarget)) return

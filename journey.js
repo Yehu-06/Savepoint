@@ -35,7 +35,8 @@ function syncMotion() {
   SavepointMotion.sync(animated(), document.hasFocus())
   if (!animated()) {
     cancelFlight()
-    if (!$('#intro').hidden) dismissIntro(true)
+    if (!$('#intro').hidden && (!motionAllowed() || active()))
+      dismissIntro(true)
   }
 }
 for (const type of ['focus', 'blur', 'visibilitychange'])
@@ -147,6 +148,11 @@ function revealMenu(kind, prior) {
     { opacity: 0, transform: 'translateY(10px)' },
     { opacity: 1, transform: 'none' },
   ]
+  if (kind === 'homeDetail') {
+    fly($('.tabs'), [{ opacity: 0 }, { opacity: 1 }], 160)
+    fly($('.tabBody'), [{ opacity: 0 }, { opacity: 1 }], 160)
+    return
+  }
   if (kind === 'game') {
     const hero = $('.scene')
     const dest = hero.getBoundingClientRect()

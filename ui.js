@@ -157,7 +157,15 @@ async function refresh() {
   }
   presentEarned()
 }
+let homeReturn
 function go(next) {
+  const opening = page === 'home' && next === 'game' && homeReturn
+  const returning = page === 'game' && next === 'home' && homeReturn
+  const oldHeader = opening && $('.homeScene')
+  const strip = opening && animated() && $('.rail')
+  const stripBox = strip && strip.getBoundingClientRect()
+  if (next !== 'game') homeReturn = null
+  if (returning) spotlightId = returning.id
   const prior = $('aside button.selected')?.getBoundingClientRect()
   const back = next === 'library' && page === 'game' && shelfReturn
   if (back) {
@@ -177,7 +185,42 @@ function go(next) {
   if (next !== 'game') shelfReturn = null
   choice = null
   draw()
-  window.scrollTo({ top: back?.y || 0, behavior: 'instant' })
+  window.scrollTo({ top: back?.y || returning?.y || 0, behavior: 'instant' })
+  if (returning) {
+    const target = $('.rail [data-home][data-id="' + returning.id + '"]')
+    if (target) {
+      target
+        .closest('.rail')
+        .scrollTo({ left: returning.x, behavior: 'instant' })
+      target.focus({ preventScroll: true })
+    }
+  }
+  if (oldHeader) {
+    const scene = $('.scene')
+    oldHeader
+      .querySelector('section')
+      .replaceWith(scene.querySelector('section'))
+    oldHeader.classList.add('homeDetail')
+    scene.replaceWith(oldHeader)
+    revealMenu('homeDetail', prior)
+    if (strip) {
+      Object.assign(strip.style, {
+        position: 'fixed',
+        left: stripBox.left + 'px',
+        top: stripBox.top + 'px',
+        width: stripBox.width + 'px',
+        margin: '0',
+        pointerEvents: 'none',
+      })
+      strip.inert = true
+      strip.id = 'leavingRail'
+      document.body.append(strip)
+      strip.scrollLeft = opening.x
+      const fade = fly(strip, [{ opacity: 1 }, { opacity: 0 }], 160)
+      fade.onfinish = fade.oncancel = () => strip.remove()
+    }
+    return
+  }
   if (back) {
     const target = $('.bookcase [data-id="' + back.id + '"]')
     if (!target) transitionSource = null
@@ -186,6 +229,13 @@ function go(next) {
   revealMenu(back ? 'return' : next, prior)
 }
 function visit(id, a) {
+  if (page === 'home') {
+    const item = $('.rail [data-home][data-id="' + id + '"]')
+    if (item) highlight(item)
+    homeReturn = item
+      ? { id, x: item.closest('.rail').scrollLeft, y: scrollY }
+      : null
+  }
   if (page === 'library') {
     shelfId = id
     shelfReturn = { id, y: scrollY, query, filter, onlyFav }
@@ -311,7 +361,7 @@ function detail() {
       )
   }
   return (
-    hero(g, a) +
+    hero(g, a, false, !!homeReturn) +
     `<div class="tabs">${tabs.map(([k, v]) => btn('tab-' + k, v, '', '', tab === k ? 'selected' : '')).join('')}${data.prefs.quiet ? '' : btn('gallery', 'Vitrina', 'trophy', g.id, 'goldTab')}</div>` +
     '<div class="tabBody">' +
     content +
@@ -701,7 +751,7 @@ function draw() {
   drawRail()
   const live = active()
   $('#bar').innerHTML =
-    `<div class="row"><h2>${page === 'game' ? btn('library', 'Biblioteca', 'arrow-left', '', 'link') : pages[page]?.[0] || 'Ajustes'}</h2>
+    `<div class="row"><h2>${page === 'game' ? btn(homeReturn ? 'home' : 'library', homeReturn ? 'Inicio' : 'Biblioteca', 'arrow-left', '', 'link') : pages[page]?.[0] || 'Ajustes'}</h2>
   ${page === 'library' ? '<input type="search" aria-label="Buscar en la biblioteca" id="search" placeholder="Buscar juego, género o colección" value="' + esc(query) + '">' : ''}
   <div class="actions">${live ? '<button class="on" data-act="openPath" data-id="' + live.aventura + '">● <span id="running"></span></button>' : ''}
   ${['library', 'home'].includes(page) ? btn('add', 'Añadir juego', 'plus', '', 'primary') : btn('add', 'Buscar y añadir juego', 'search', '', 'mini')}</div></div>`
@@ -749,6 +799,13 @@ function draw() {
       : '') +
     views[page]()
   chromeUI()
+  if ((page === 'home' && spotlightId) || (page === 'game' && homeReturn))
+    changeArt(
+      $('.homeScene'),
+      $('.homeArt'),
+      game(page === 'game' ? gameId : spotlightId),
+      true,
+    )
   preparePanorama()
   alignRail()
   if (retaining) {
@@ -1524,6 +1581,7 @@ bridge.onChange((msg) => {
 document.addEventListener('visibilitychange', async () => {
   clockVisibility()
   if (document.hidden) {
+    if (!$('#intro').hidden) dismissIntro(true)
     clearInterval(slides)
     stopCardMusic()
     endExhibit()
@@ -1544,6 +1602,15 @@ document.addEventListener('visibilitychange', async () => {
   presentEarned()
 })
 const ready = (async () => {
-  featuredSet = (await call('search', { query: '' })).items
-  await refresh()
+  const [catalog, state] = await Promise.all([
+    call('search', { query: '' }).catch(() => ({ items: [] })),
+    call('state'),
+  ])
+  featuredSet = catalog.items
+  data = state
+  audio.muted = previewAudio.muted = !!data.prefs.mute
+  draw()
+  presentEarned()
 })()
+const coldMode = bridge.intro
+if (coldMode) showIntro(false, coldMode)

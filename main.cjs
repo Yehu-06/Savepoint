@@ -355,18 +355,44 @@ async function launch() {
   const icon = nativeImage.createFromPath(
     path.join(__dirname, 'assets/orbita.png'),
   )
+  const geometry = path.join(app.getPath('userData'), 'ventana.json')
+  let width = 1340,
+    height = 890,
+    maximized = false
+  if (!test) {
+    const area = require('electron').screen.getPrimaryDisplay().workAreaSize
+    try {
+      const saved = JSON.parse(fs.readFileSync(geometry, 'utf8'))
+      if (
+        Number.isSafeInteger(saved.width) &&
+        Number.isSafeInteger(saved.height)
+      ) {
+        width = Math.max(920, saved.width)
+        height = Math.max(660, saved.height)
+        maximized = saved.maximized === true
+      }
+    } catch {}
+    width = Math.min(width, area.width)
+    height = Math.min(height, area.height)
+  }
+  const prefs = db.preferences()
+  const intro =
+    test || prefs.skipIntro || db.active()
+      ? ''
+      : prefs.motion || (prefs.still ? 'reduced' : 'system')
   win = new BrowserWindow({
     title: 'Savepoint',
     icon,
-    width: 1340,
-    height: 890,
+    width,
+    height,
     minWidth: 920,
     minHeight: 660,
     show: false,
     paintWhenInitiallyHidden: test,
-    backgroundColor: '#101219',
+    backgroundColor: '#080e18',
     autoHideMenuBar: true,
     webPreferences: {
+      additionalArguments: ['--savepoint-intro=' + intro],
       preload: path.join(__dirname, 'preload.cjs'),
       backgroundThrottling: !test,
       offscreen:
@@ -421,6 +447,14 @@ async function launch() {
   }
   win.on('closed', () => alerts.close())
   win.on('close', (e) => {
+    if (!test)
+      try {
+        const { width, height } = win.getNormalBounds()
+        fs.writeFileSync(
+          geometry,
+          JSON.stringify({ width, height, maximized: win.isMaximized() }),
+        )
+      } catch {}
     if (!quitting && (db.active() || db.preferences().tray)) {
       e.preventDefault()
       win.hide()
@@ -871,8 +905,8 @@ async function launch() {
     console.log('Interfaz verificada')
     app.quit()
   } else {
+    if (maximized) win.maximize()
     show()
-    win.webContents.send('intro')
     steam.restore().catch(() => update('Comprueba tu sesión de Steam.'))
   }
 }

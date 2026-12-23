@@ -59,3 +59,9 @@ Jugar hoy separa biblioteca y recomendaciones externas. Se amplían el catálogo
 ## 0.17.0 · Órbita
 
 Las portadas de Biblioteca se inclinan y reflejan luz al pasar el cursor. La portada viaja a la ficha y vuelve con sus proporciones originales. Una foto guardada se convierte en la estrella de Savepoint y viaja al álbum. La confirmación incluye acceso al diario también con movimiento reducido.
+
+## 0.18.0 · Arranque e Inicio
+
+- Nueva presentación de arranque con estrella, órbita y salida hacia la marca lateral. Escape permite saltarla. La restauración desde la bandeja conserva la vista y omite la presentación.
+- Selección persistente con rombo menta, foco diferenciado y cambio de ilustración sin repetir la entrada de los botones.
+- Al entrar desde Inicio, la ficha permite regresar a la misma portada con el botón Inicio.

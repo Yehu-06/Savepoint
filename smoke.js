@@ -296,7 +296,7 @@
     showIntro(true)
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const until = async (fn) => {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 120; i++) {
         if (fn()) return
         await wait(25)
       }
@@ -310,26 +310,28 @@
     console.log(
       JSON.stringify({
         hidden: document.hidden,
-        frame: introFrame,
+        frame: canvas.width,
         length: frame.length,
         root: $('#intro').hidden,
       }),
     )
     await until(() => frame !== canvas.toDataURL())
-    await until(
-      () =>
-        document.querySelectorAll('.rbTitle [aria-hidden=true]').length === 9,
+    await until(() => canvas.dataset.formed === 'true')
+    assert(canvas.width > 0, 'Emblema dibujado')
+    await until(() => $('#intro').hidden)
+    assert(!$('#intro canvas'), 'Desmontar presentación')
+    showIntro(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    assert(
+      $('#intro').hidden && !$('#intro canvas') && !$('main').inert,
+      'Saltar presentación',
     )
-    const letters = [
-      ...document.querySelectorAll('.rbTitle [aria-hidden=true]'),
-    ]
-    await until(() =>
-      letters.every((el) => Number(getComputedStyle(el).opacity) > 0.98),
+    showIntro(false, 'reduced')
+    assert(
+      $('#intro canvas')?.dataset.formed === 'true',
+      'Marca fija en modo reducido',
     )
-    assert($('.seal .mark ellipse'), 'Órbita de la marca')
-    await snap('intro')
-    dismissIntro()
-    assert(!$('.rbTitle'), 'Desmontar presentación')
+    await until(() => $('#intro').hidden)
     await call('game', { titulo: 'Prueba', info: {}, nombre: 'Aventura' })
     await refresh()
     const moves = async (el, property) => {
