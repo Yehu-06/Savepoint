@@ -28,3 +28,7 @@ El DOM actual y CSS se conservan. Antes de decidir sobre React, separar lecturas
 ## Actualización 0.11.0
 
 El registro de trofeos se separa de la persistencia general en ledger.cjs. src/medals.cts reemplaza las fases antiguas. providers.cjs gestiona fuentes y detectores, openid.cjs identifica al usuario y steam.cjs sincroniza. collection.js presenta las dos salas, prizes.js comparte vectores entre el podio y los avisos independientes de alerts.cjs. El GLB se difiere a la ceremonia. Las decisiones, referencias y límites se documentan en TROPHIES.md.
+
+## Cuenta global · 0.11.1
+
+La vinculación manual por juego se ha retirado del puente y la interfaz. Steam OpenID y la clave de API se usan una vez por cuenta. El proceso principal conserva las credenciales y puede restaurarlas desde steam-session.bin cifrado con safeStorage. La copia de SQLite excluye este archivo. La correspondencia y conservación de títulos se definen en src/steam-library.cts y store.cjs. El proceso de sincronización está en steam.cjs. La descarga de portadas se aplaza hasta que se solicitan y se evita durante una partida.

@@ -38,3 +38,7 @@ La mejora consiste en evitar lecturas completas. El coste del estado completo co
 El 23 de diciembre de 2026 se repitió node scripts/bench.cjs --cycle --linked con el mismo perfil temporal de 30 juegos. 241 ms hasta datos listos. CPU de Electron 0,0149 % sin incluir el auxiliar. En la lectura CIM, memoria privada residente de Electron de 109,20 MiB y 9,11 MiB del detector, 118,31 MiB en conjunto. WS agregado medio de Electron de 358,46 MiB, memoria privada comprometida media de 330,53 MiB y muestra puntual de GPU de 0 %. Cero animaciones en ejecución y motor 3D sin cargar. Reanudación verificada.
 
 La prueba no representa un catálogo de miles de logros ni una partida real. Se pagina el DOM en grupos de 40 y los iconos se piden a demanda. La consulta de estado todavía materializa las filas del registro y el JSON de Steam. Medir su coste con colecciones extensas antes de habilitar una importación masiva. El proveedor de avances solo observa un archivo durante una sesión del juego vinculado.
+
+## 0.11.1 · Biblioteca Steam
+
+Ensayo local en memoria con 1.000 fichas sintéticas. La incorporación de juegos y aventuras tardó 17,45 ms y la segunda conciliación 10,77 ms. Se mantuvieron exactamente 1.000 fichas y 1.000 aventuras. No incluye red ni renderizado. La cola de logros consulta un juego a la vez con una espera de 1,5 segundos entre juegos. El primer recorrido de colecciones grandes puede tardar varios minutos.

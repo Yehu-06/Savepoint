@@ -22,6 +22,10 @@
   }
   if (await call('museumTest')) {
     assert(typeof Exhibit === 'undefined', 'Carga diferida')
+    await action('pr-account')
+    assert($('dialog [data-act="pr-login"]'), 'Acceso a la cuenta global')
+    await snap('account')
+    await action('cancel')
     await call('prefs', { offline: true, mute: true })
     const titles = [
       'Cyberpunk 2077',
@@ -504,8 +508,11 @@
   assert(game(1).info.votos === 1, 'duelo')
   await action('stats')
   assert($('.calendar').children.length === 91, 'calendario')
-  await action('steam', 1)
-  assert($('input[type=password]'), 'conexión opcional')
+  await action('pr-account')
+  assert(
+    $('dialog [data-act="pr-login"]') && !$('dialog input[type=password]'),
+    'Cuenta global en Steam',
+  )
   await action('cancel')
   for (const key of [...Object.keys(pages), 'settings']) {
     await action(key)

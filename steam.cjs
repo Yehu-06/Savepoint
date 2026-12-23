@@ -5,9 +5,81 @@ const validIcon = (url) =>
   )
     ? url
     : null
-function steam(db, update, request = fetch, announce = () => {}) {
+function steam(db, update, request = fetch, announce = () => {}, options = {}) {
+  const { vault, delay = 1500, login = require('./openid.cjs').login } = options
+  let queue = [],
+    report = null,
+    working,
+    remembered = false,
+    restoring = false
+  const stopQueue = () => {
+    epoch++
+    queue = []
+    connections.clear()
+    report = null
+    working?.abort()
+    working = undefined
+  }
+  async function runQueue(token) {
+    const signal = working.signal
+    while (queue.length && token === epoch) {
+      if (db.preferences().offline) {
+        report.paused = true
+        update('')
+        return
+      }
+      const job = queue.shift()
+      try {
+        const ok = await sync(job, true)
+        if (token !== epoch) return
+        if (ok) report.loaded++
+        else report.unavailable++
+      } catch {
+        if (token !== epoch) return
+        report.unavailable++
+      }
+      report.checked++
+      if (
+        !queue.length ||
+        report.checked === 1 ||
+        report.checked % 10 === 0 ||
+        job.priority
+      )
+        update('')
+      if (queue.length && delay)
+        await require('node:timers/promises').setTimeout(delay, undefined, {
+          signal,
+        })
+    }
+  }
+  function startQueue(profile, owned, force = false) {
+    const jobs = db.reconcileSteam(profile, owned)
+    const token = epoch
+    working = new AbortController()
+    report = {
+      total: jobs.length,
+      checked: 0,
+      loaded: 0,
+      unavailable: 0,
+      skipped: owned.length - jobs.length,
+      paused: false,
+    }
+    for (const job of jobs) {
+      connections.set(job.id, { ...account, appid: job.appid })
+      const prior = db.steamData(job.id)
+      if (!force && prior?.entries.length && Date.now() - prior.date < 180000) {
+        report.checked++
+        report.loaded++
+      } else queue.push(job)
+    }
+    update('')
+    runQueue(token).catch((e) => {
+      if (token === epoch && e.name !== 'AbortError')
+        update('No se pudo completar la sincronización de Steam.')
+    })
+  }
   const connections = new Map(),
-    pending = new Set()
+    pending = new Map()
   let account,
     verified,
     epoch = 0
@@ -17,13 +89,15 @@ function steam(db, update, request = fetch, announce = () => {}) {
     const res = await request(url, {
       headers: key ? { 'x-webapi-key': key } : {},
       redirect: 'error',
-      signal: AbortSignal.timeout(12000),
+      signal: working
+        ? AbortSignal.any([working.signal, AbortSignal.timeout(12000)])
+        : AbortSignal.timeout(12000),
     })
     if (!res.ok) throw Error('Steam no está disponible.')
     return res.json()
   }
-  async function sync({ id, steamid, appid, key }) {
-    if (pending.has(id)) return
+  async function sync({ id, steamid, appid, key }, background = false) {
+    if (pending.get(id) === epoch) return !!db.steamData(id)
     const generation = epoch
     const old = db.steamData(id)
     if (!key) {
@@ -54,7 +128,7 @@ function steam(db, update, request = fetch, announce = () => {}) {
       db.ledger.meta('link-' + steamid + '-' + appid) !== id
     )
       throw Error('Ya has vinculado ese juego.')
-    pending.add(id)
+    pending.set(id, generation)
     try {
       const stats = (name, v, args, k = key) =>
         api('ISteamUserStats/' + name + '/v' + v, args, k)
@@ -72,6 +146,7 @@ function steam(db, update, request = fetch, announce = () => {}) {
         !s.achievements.length
       )
         throw Error()
+      if (generation !== epoch) return false
       const prev = new Map(old?.entries.map((x) => [x.code, x]))
       const codes = new Set(s.achievements.map((a) => a.apiname))
       if (
@@ -157,16 +232,18 @@ function steam(db, update, request = fetch, announce = () => {}) {
       connections.set(id, { steamid, appid, key })
       const fresh = old ? db.ledger.diff(id, before) : []
       if (fresh.length) announce(id, fresh)
-      update(fresh.length ? 'Nuevos trofeos en Steam' : '')
+      if (!background || fresh.length)
+        update(fresh.length ? 'Nuevos trofeos en Steam' : '')
+      return true
     } catch {
       throw Error(
         'Steam no devolvió un catálogo completo. Comprueba la red, la privacidad, la clave y si el juego tiene logros. Se conserva tu progreso.',
       )
     } finally {
-      pending.delete(id)
+      if (pending.get(id) === generation) pending.delete(id)
     }
   }
-  async function connect(key) {
+  async function connect(key, remember = false, force = false) {
     if (!verified || typeof key !== 'string' || !/^[a-f0-9]{32}$/i.test(key))
       throw Error('Inicia sesión con Steam y comprueba la clave.')
     const generation = epoch,
@@ -210,84 +287,73 @@ function steam(db, update, request = fetch, announce = () => {}) {
       date: Date.now(),
       count: list.size,
     }
-    db.ledger.set('owned', [...list.values()])
-    db.ledger.set('profile', profile)
-    epoch++
-    const linkEpoch = epoch
-    connections.clear()
-    account = { steamid, key }
-    const linked = db
-      .snapshot()
-      .steam.filter((s) => s.datos.steamid === steamid)
-    for (const s of linked)
-      connections.set(s.juego, { ...account, appid: s.datos.appid })
-    const refreshLinked = async () => {
-      for (const s of linked) {
-        if (
-          epoch !== linkEpoch ||
-          account?.steamid !== steamid ||
-          db.preferences().offline
+    if (remember && vault) {
+      try {
+        await vault.save(steamid, key, () => generation === epoch)
+      } catch {
+        throw Error(
+          'Windows no pudo guardar la sesión. Desmarca Recordar cuenta para continuar.',
         )
-          break
-        if (connections.has(s.juego) && Date.now() - s.datos.date > 180000) {
-          await sync({ id: s.juego }).catch(() => {})
-          await new Promise((resolve) => setTimeout(resolve, 1500))
-        }
       }
-    }
-    refreshLinked().catch(() => {})
+    } else vault?.forget()
+    if (generation !== epoch) return
+    stopQueue()
+    remembered = !!remember && !!vault
+    account = { steamid, key }
+    startQueue(profile, [...list.values()], force)
     return profile
   }
-  async function importGame(appid, target) {
-    const owned = db.ledger.meta('owned')?.find((x) => x.id === appid)
-    if (!owned) throw Error('Juego desconocido.')
-    const state = db.snapshot()
-    const linked = state.steam.find(
-      (x) =>
-        String(x.datos.appid) === String(appid) &&
-        x.datos.steamid === db.ledger.meta('profile')?.steamid,
-    )
-    const game =
-      state.games.find((g) => g.id === linked?.juego) ||
-      state.games.find((g) => String(g.info.appid) === String(appid)) ||
-      state.games.find(
-        (g) => g.titulo.toLowerCase() === owned.name.toLowerCase(),
-      )
-    if (target && game && game.id !== target)
-      throw Error('Ya existe una ficha para este juego.')
-    const id =
-      target ||
-      game?.id ||
-      db.actions.game({
-        titulo: owned.name,
-        nombre: 'Mi primera partida',
-        info: {
-          appid,
-          ref: 's' + appid,
-          tienda: 'Steam',
-          estado: 'Pendiente de jugar',
-        },
-      })
-    if (account)
-      await sync({ id, appid }).catch(() =>
-        update(
-          'Se guardó la ficha, pero Steam no proporcionó un catálogo completo.',
-        ),
-      )
-    return id
+  async function restore() {
+    const profile = db.ledger.meta('profile')
+    if (!profile || !vault) return
+    const generation = epoch
+    restoring = true
+    try {
+      const key = await vault.load(profile.steamid)
+      if (!key || epoch !== generation) return
+      verified = profile.steamid
+      account = { steamid: verified, key }
+      remembered = true
+      if (!db.preferences().offline) await connect(key, true)
+      else update('')
+    } catch {
+      if (epoch === generation)
+        update('Steam sin conexión. Se conserva la última sincronización.')
+    } finally {
+      restoring = false
+    }
   }
   return {
     sync,
     connect,
-    importGame,
+    restore,
+    status: () => ({ remembered, restoring, ...report }),
+    prioritize(id) {
+      const i = queue.findIndex((job) => job.id === id)
+      if (i < 0) return
+      const [job] = queue.splice(i, 1)
+      queue.unshift({ ...job, priority: true })
+    },
+    refresh() {
+      if (!account) throw Error('Inicia sesión con Steam.')
+      verified = account.steamid
+      return connect(account.key, remembered, true)
+    },
     login: async (open) => {
-      const id = await require('./openid.cjs').login(open)
+      const token = epoch
+      const id = await login(open)
+      if (epoch !== token) throw Error('Se canceló el inicio de sesión.')
       verified = id
       return id
     },
     logout() {
-      epoch++
-      connections.clear()
+      stopQueue()
+      verified = account = undefined
+      remembered = false
+      vault?.forget()
+    },
+    stop() {
+      stopQueue()
       verified = account = undefined
     },
     ids: () => Array.from(connections.keys()),

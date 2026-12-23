@@ -275,6 +275,23 @@ function catalog(request = fetch) {
       description: meta?.short_description?.slice(0, 500),
     }
   }
-  return { search, details, thumbnail }
+  const loading = new Map()
+  async function steamArt(id) {
+    if (!Number.isSafeInteger(id) || id < 1) return
+    const key = 'cover-' + id
+    if (thumbs.has(key)) return thumbs.get(key)
+    if (!loading.has(id))
+      loading.set(
+        id,
+        image(asset(id, 'library_600x900'), asset(id, 'header'))
+          .then((bytes) => {
+            if (bytes && bytes.length < 1500000) keep(thumbs, key, bytes, 48)
+            return bytes
+          })
+          .finally(() => loading.delete(id)),
+      )
+    return loading.get(id)
+  }
+  return { search, details, thumbnail, steamArt }
 }
 module.exports = { catalog, safeImage }

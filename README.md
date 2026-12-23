@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.11.0
+# Savepoint · Vista previa 0.11.1
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\trofeos\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\trofeos\Savepoint-0.11.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\cuenta-steam\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\cuenta-steam\Savepoint-0.11.1-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Primera aventura
 
@@ -64,11 +64,13 @@ Desactivadas de forma predeterminada. Se activan en **Editar juego** después de
 
 Hay juegos que no admiten esta técnica. Menús, conversaciones y superposiciones dentro del juego podrían aparecer en las imágenes. Desactiva las capturas en juegos con contenido privado. El límite de Ajustes pausa nuevas capturas del proceso automático y por atajo. Es un umbral de las fotos del álbum, no una cuota de disco estricta. Las importaciones manuales y portadas no están limitadas por ese umbral.
 
-## Steam opcional
+## Cuenta de Steam
 
-En **Trofeos → Iniciar sesión en Steam** verifica tu identidad en el navegador de Steam. Vuelve a Savepoint y escribe tu clave personal de la API web solamente en la aplicación. Nunca la compartas por chat. La identidad de OpenID y el acceso a la biblioteca son independientes. El perfil debe permitir consultar los juegos. Al pulsar tu nombre podrás ver horas e importar una ficha y sus logros. Se conserva la vinculación manual con SteamID64 y AppID desde un juego.
+Abre **Iniciar sesión en Steam** en la barra superior o ve a **Ajustes → Cuenta de Steam**. Confirma la identidad en el navegador de Steam. La Web API requiere una clave personal y permisos para consultar tus juegos. El botón **Abrir mi clave en Steam** lleva a la página oficial. Escribe la clave en Savepoint, nunca en el chat. La aplicación no solicita tu contraseña.
 
-La clave se mantiene en memoria hasta desconectar la cuenta o cerrar. Las consultas automáticas se hacen al volver a vincular, al iniciar y terminar una sesión y aproximadamente cada tres minutos durante el juego. La primera importación es silenciosa. Steam permanece como autoridad para sus logros. Los datos locales anteriores se conservan. Se cachean las imágenes consultadas y el último estado válido. Desconectar mantiene la copia local. No se puede cambiar de cuenta en una ficha ya sincronizada.
+Pulsa **Sincronizar mi biblioteca**. Se añaden automáticamente los juegos que Steam devuelve, se conservan las fichas anteriores y se consultan los logros desbloqueados y pendientes. El avance aparece en la barra superior. Los juegos que abres tienen prioridad. Los títulos ambiguos o de otra cuenta se omiten para proteger las partidas existentes. En el menú de la cuenta puedes buscar por juego, consultar las horas de Steam y acceder directamente a la vitrina.
+
+**Recordar esta cuenta en Windows** permite volver a entrar automáticamente. La clave se cifra con la protección de Windows y se almacena fuera de SQLite. Si desmarcas la opción, solo se utiliza en la ejecución actual. **Cerrar sesión** detiene la cola y elimina la credencial local. Las fichas, los logros y las horas se conservan. El modo local pausa las consultas automáticas. Las horas de Steam se muestran separadas de las sesiones locales.
 
 ## Conservación
 
@@ -80,7 +82,7 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/trofeos. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/cuenta-steam. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 

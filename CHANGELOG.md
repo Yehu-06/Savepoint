@@ -21,3 +21,9 @@ Referencia original del museo Eclipse, las firmas visuales y la música en tarje
 - Identidad Steam OpenID, biblioteca, esquema de logros y porcentajes globales. La vinculación manual anterior sigue disponible.
 - Proveedores de diario y Minecraft Java. Avisos configurables. Revelaciones diferenciadas de Eclipse y Eclipse Plus.
 - Eliminado el módulo de fases por porcentaje. Se conservan las distinciones y fichas anteriores.
+
+## 0.11.1 · Cuenta global de Steam
+
+- Acceso desde la barra superior y Ajustes. Se elimina el formulario de Steam por juego.
+- Importación y actualización automáticas de la biblioteca y los logros personales. Búsqueda, horas y estado de sincronización en el menú de cuenta.
+- Sesión recordable en Windows con almacenamiento cifrado local y cierre que elimina la credencial. Se conservan los datos de la biblioteca.

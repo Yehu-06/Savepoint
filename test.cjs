@@ -877,3 +877,184 @@ test(
     assert.equal(db.ledger.list().find((m) => m.code === 'nether').done, 0)
   },
 )
+
+test('Una cuenta incorpora toda la biblioteca, mezcla por AppID o título único y conserva el diario', async (t) => {
+  const { db, api } = example(t)
+  const steamid = '76561198000000000',
+    key = 'c'.repeat(32)
+  api.memory({ aventura: 1, fecha: 100, nota: 'Nota original' })
+  api.game({
+    titulo: 'Mi nombre local',
+    nombre: 'Mi partida',
+    info: { appid: 2, fav: true },
+  })
+  let saved,
+    logins = 0
+  const vault = {
+    save: async (id, k, valid) => {
+      if (valid()) saved = { id, k }
+    },
+    load: async (id) => (saved?.id === id ? saved.k : undefined),
+    forget: () => (saved = undefined),
+  }
+  const login = async () => {
+    logins++
+    return steamid
+  }
+  const queried = []
+  const request = async (url) => {
+    let payload
+    if (url.pathname.includes('GetPlayerSummaries'))
+      payload = { response: { players: [{ steamid, personaname: 'Cuenta' }] } }
+    else if (url.pathname.includes('GetOwnedGames'))
+      payload = {
+        response: {
+          games: [
+            { appid: 1, name: 'JUEGO', playtime_forever: 100 },
+            { appid: 2, name: 'Otro nombre' },
+            { appid: 3, name: 'Nuevo' },
+            { appid: 3, name: 'Nuevo' },
+            { appid: 4, name: 'Sin catálogo' },
+          ],
+        },
+      }
+    else if (url.pathname.includes('GetGlobalAchievement'))
+      payload = {
+        achievementpercentages: {
+          achievements: [{ name: 'a', percent: '12' }],
+        },
+      }
+    else if (url.pathname.includes('GetSchema'))
+      payload = {
+        game: {
+          availableGameStats: {
+            achievements: [
+              { name: 'a', displayName: 'Victoria' },
+              { name: 'b' },
+            ],
+          },
+        },
+      }
+    else {
+      const appid = url.searchParams.get('appid')
+      queried.push(appid)
+      if (appid === '4') throw Error('Sin catálogo')
+      payload = {
+        playerstats: {
+          steamID: steamid,
+          success: true,
+          achievements: [
+            { apiname: 'a', achieved: 1, unlocktime: 123 },
+            { apiname: 'b', achieved: 0 },
+          ],
+        },
+      }
+    }
+    return { ok: true, json: async () => payload }
+  }
+  const client = () =>
+    require('./steam.cjs')(
+      db,
+      () => {},
+      request,
+      () => assert.fail('Importación histórica con avisos'),
+      { vault, login, delay: 0 },
+    )
+  const wait = async (s) => {
+    for (let i = 0; i < 100 && s.status().checked !== 4; i++)
+      await new Promise((r) => setTimeout(r, 5))
+    assert.equal(s.status().checked, 4)
+  }
+  const s = client()
+  await s.login()
+  await s.connect(key, true)
+  await wait(s)
+  assert.deepEqual(queried, ['1', '2', '3', '4'])
+  assert.equal(s.status().loaded, 3)
+  assert.equal(s.status().unavailable, 1)
+  const state = db.snapshot()
+  assert.equal(state.games.length, 4)
+  assert.equal(state.paths.length, 5)
+  assert.equal(state.games.find((g) => g.id === 2).info.fav, true)
+  assert.equal(state.games.find((g) => g.id === 1).info.steamMinutes, 100)
+  assert.equal(state.memories[0].nota, 'Nota original')
+  assert.equal(state.medals.filter((m) => m.done).length, 3)
+  assert.equal(state.medals.filter((m) => !m.done).length, 3)
+  assert.equal(JSON.stringify(state).includes(key), false)
+  s.stop()
+  const restored = client()
+  await restored.restore()
+  await wait(restored)
+  assert.equal(logins, 1)
+  assert.equal(restored.online(), true)
+  await restored.refresh()
+  await wait(restored)
+  assert.equal(db.snapshot().games.length, 4)
+  assert.equal(db.snapshot().medals.length, 6)
+  restored.logout()
+  assert.equal(saved, undefined)
+  assert.equal(restored.online(), false)
+  assert.equal(db.snapshot().medals.length, 6)
+})
+test('Steam deja sin asociar títulos ambiguos y no cambia de cuenta en fichas existentes', () => {
+  const { plan } = require('./generated/steam-library.cjs')
+  const owned = [
+    { id: 1, name: 'A' },
+    { id: 2, name: 'A' },
+    { id: 3, name: 'B' },
+    { id: 4, name: 'C' },
+  ]
+  const local = [
+    { id: 1, titulo: 'A', info: {} },
+    { id: 2, titulo: 'B', steamid: 'otro', linked: '3', info: {} },
+    { id: 3, titulo: 'C', info: { appid: 88 } },
+  ]
+  assert.equal(plan(owned, local, 'yo').length, 0)
+})
+test('Cerrar la cuenta cancela una descarga pendiente y el modo local conserva el progreso', async (t) => {
+  const { db } = example(t)
+  const steamid = '76561198000000000',
+    key = 'b'.repeat(32)
+  let resolve
+  const request = async (url) => {
+    if (url.pathname.includes('GetPlayerSummaries'))
+      return {
+        ok: true,
+        json: async () => ({ response: { players: [{ steamid }] } }),
+      }
+    if (url.pathname.includes('GetOwnedGames'))
+      return {
+        ok: true,
+        json: async () => ({
+          response: { games: [{ appid: 1, name: 'Juego' }] },
+        }),
+      }
+    if (url.pathname.includes('GetPlayerAchievements'))
+      await new Promise((r) => (resolve = r))
+    return {
+      ok: true,
+      json: async () => ({
+        playerstats: {
+          success: true,
+          steamID: steamid,
+          achievements: [{ apiname: 'a', achieved: 1 }],
+        },
+        game: { availableGameStats: { achievements: [{ name: 'a' }] } },
+      }),
+    }
+  }
+  const s = require('./steam.cjs')(
+    db,
+    () => {},
+    request,
+    () => {},
+    { login: async () => steamid },
+  )
+  await s.login()
+  await s.connect(key)
+  s.logout()
+  resolve()
+  await new Promise((r) => setTimeout(r, 25))
+  assert.equal(db.steamData(1), null)
+  assert.equal(s.ids().length, 0)
+})

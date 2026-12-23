@@ -101,13 +101,15 @@ function chromeUI() {
   if (page === 'home') $('#bar h2').textContent = 'Savepoint'
   $('#bar .actions').insertAdjacentHTML(
     'afterbegin',
-    btn(
-      'mute',
-      data.prefs.mute ? 'Activar sonido' : 'Silenciar interfaz',
-      data.prefs.mute ? 'volume-x' : 'volume-2',
-      '',
-      'mini',
-    ) + '<time id="systemTime"></time>',
+    steamButton() +
+      btn(
+        'mute',
+        data.prefs.mute ? 'Activar sonido' : 'Silenciar interfaz',
+        data.prefs.mute ? 'volume-x' : 'volume-2',
+        '',
+        'mini',
+      ) +
+      '<time id="systemTime"></time>',
   )
   showClock()
 }
@@ -123,6 +125,11 @@ function backdrop(g, a) {
   if (m && (!g.fondo || data.prefs.personal))
     return photo('memory', m.id, 'back')
   if (g?.fondo) return photo('backdrop', g.id, 'back')
+  if (!g?.imagen && g?.info.steamOwner && !data.prefs.offline)
+    return (
+      photo('steamart', g.id, 'back softened') +
+      photo('steamart', g.id, 'floating')
+    )
   if (g?.imagen)
     return (
       photo('game', g.id, 'back softened') + photo('game', g.id, 'floating')
@@ -162,7 +169,7 @@ function front(g, a, home) {
  <div class="actions">${action}${g && !home ? btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost') : ''}${g ? btn('music', 'Banda sonora', 'music', g.id, 'ghost') : ''}</div></section></header>`
 }
 function poster(g) {
-  return `<button class="tile" data-act="open" data-id="${g.id}"><div class="thumb">${g.imagen ? photo('game', g.id, 'back') : `<img src="assets/odyssey.png" class="back hue${g.id % 5}" alt=""><b>${esc(g.titulo)}</b>`}${g.info.fav ? icon('heart') : ''}</div><strong>${esc(g.titulo)}</strong><div class="muted">${esc(g.info.estado || 'Mi biblioteca')}${gameTime(g) ? ' · ' + duration(gameTime(g)) : ''}</div></button>`
+  return `<button class="tile" data-act="open" data-id="${g.id}"><div class="thumb">${g.imagen ? photo('game', g.id, 'back') : g.info.steamOwner && !data.prefs.offline ? photo('steamart', g.id, 'back') : `<img src="assets/odyssey.png" class="back hue${g.id % 5}" alt=""><b>${esc(g.titulo)}</b>`}${g.info.fav ? icon('heart') : ''}</div><strong>${esc(g.titulo)}</strong><div class="muted">${esc(g.info.estado || 'Mi biblioteca')}${g.info.steamMinutes ? ' · Steam ' + duration(g.info.steamMinutes * 60000) : gameTime(g) ? ' · ' + duration(gameTime(g)) : ''}</div></button>`
 }
 function rail(title, items) {
   return (

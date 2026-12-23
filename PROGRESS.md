@@ -32,3 +32,11 @@ Instalador local Savepoint-0.10.1-Windows.exe, SHA-256 DE1E49C79874FCDD6D288C971
 |10. Entrega|35 pruebas Node correctas, TypeScript estricto y recorridos de interfaz, museo, música, catálogo, aventuras y movimiento. Paquete Windows ejecutado con --prueba --museo y salida 0.|Sin firma, sin instalar y sin medición de FPS en partida.|
 
 Paquete separado en dist\trofeos. SHA-256 del instalador 0.11.0 DE2C0ECFD1E739C13C10CFA9FE27DB222140C6DA07C68C1CCBABA3C306E37109. Ver TROPHIES.md y PERFORMANCE.md.
+
+## Cuenta global · 0.11.1
+
+La barra superior y Ajustes ofrecen una sola conexión a Steam. La biblioteca y los logros se sincronizan automáticamente. Una ficha ambigua no se modifica. Los juegos que abres pasan al principio de la cola. Las portadas remotas se piden a demanda. La opción de recordar cuenta usa safeStorage y el cierre borra la credencial local sin retirar las partidas ni los logros.
+
+Pasaron 38 pruebas Node, el recorrido de interfaz, el museo y el catálogo en vivo. Se comprobó el cifrado en Windows con un secreto de prueba y la eliminación al cerrar sesión. El paquete dist\cuenta-steam ejecutó --prueba --museo con salida 0. El instalador local sigue sin firmar. SHA-256 F4D3FE29B57CE50C736BC42554E61B234F7B02D7B7ACEC8A5F2ABBEC32BF5DDD.
+
+Prueba adicional con node_modules\.bin\electron.cmd scripts/steam-flow.cjs después de compilar. El recorrido usa un perfil temporal y respuestas controladas de identidad y API, comprueba los controles reales, la importación de dos juegos, el buscador, la vitrina, los logros obtenidos y pendientes y el cierre de sesión. El primer intento dejó la ventana oculta, lo que pospone las actualizaciones de interfaz. Con la ventana activa sin foco el flujo se completó. Queda validar la autorización externa y los permisos de una cuenta real.

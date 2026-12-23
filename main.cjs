@@ -44,6 +44,7 @@ let win,
   monitorError = false,
   exporting,
   services,
+  steam,
   alerts
 function show() {
   if (win) {
@@ -68,7 +69,13 @@ async function launch() {
   db = require('./store.cjs')(test ? ':memory:' : file)
   const catalog = require('./catalog.cjs').catalog()
   const announce = (id, items) => alerts.announce(id, items)
-  const steam = require('./steam.cjs')(db, update, fetch, announce)
+  const vault = test
+    ? null
+    : require('./generated/steam-library.cjs').credentialFile(
+        require('electron').safeStorage,
+        app.getPath('userData'),
+      )
+  steam = require('./steam.cjs')(db, update, fetch, announce, { vault })
   services = require('./providers.cjs').providers(db, update, announce, catalog)
   let lastPoll = 0,
     previousGame
@@ -183,6 +190,27 @@ async function launch() {
       } catch {
         return new Response(null, { status: 503 })
       }
+    }
+    if (url.hostname === 'steamart') {
+      try {
+        const { info } = db.ledger.game(id)
+        if (info.steamOwner && !db.preferences().offline && !db.active()) {
+          const art = jpeg(await catalog.steamArt(Number(info.appid)), 520)
+          if (art)
+            return new Response(art, {
+              headers: {
+                'Content-Type': 'image/jpeg',
+                'Cache-Control': 'private, max-age=86400',
+              },
+            })
+        }
+      } catch {}
+      return new Response(
+        await fs.promises.readFile(path.join(__dirname, 'assets/odyssey.png')),
+        {
+          headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' },
+        },
+      )
     }
     if (url.hostname === 'preview') {
       try {
@@ -373,6 +401,7 @@ async function launch() {
           app.getPath('userData'),
           [
             'home',
+            'account',
             'search',
             'preview',
             'library',
@@ -427,12 +456,16 @@ async function launch() {
       if (shot.getSize().width > 1920) shot = shot.resize({ width: 1920 })
       return 'data:image/jpeg;base64,' + shot.toJPEG(92).toString('base64')
     }
+    if (action === 'steamKeyPage')
+      return require('electron').shell.openExternal(
+        'https://steamcommunity.com/dev/apikey',
+      )
     if (action === 'loginSteam')
       return steam.login((url) => require('electron').shell.openExternal(url))
-    if (action === 'accountSteam') return steam.connect(p.key)
-    if (action === 'ownedSteam') return db.ledger.meta('owned') || []
+    if (action === 'accountSteam') return steam.connect(p.key, p.remember)
+    if (action === 'refreshSteam') return steam.refresh()
+    if (action === 'prioritizeSteam') return steam.prioritize(p.id)
     if (action === 'logoutSteam') return steam.logout()
-    if (action === 'importSteam') return steam.importGame(p.id)
     if (action === 'noticePrefs') return alerts.configure(p)
     if (action === 'generate') return services.generate(p.id, p.edition)
     if (action === 'advances') {
@@ -466,8 +499,6 @@ async function launch() {
       services.changes(p.id, () => db.ledger.plus(p.id))
       return
     }
-    if (action === 'steam') return steam.sync(p)
-    if (action === 'disconnect') return steam.disconnect(p.id)
     if (action === 'state')
       return {
         ...db.snapshot(),
@@ -475,6 +506,7 @@ async function launch() {
         monitorError,
         connected: steam.ids(),
         steamOnline: steam.online(),
+        steamStatus: steam.status(),
         notices: alerts.prefs(),
       }
     if (action === 'location' && !test) {
@@ -564,7 +596,14 @@ async function launch() {
     }
     if (action === 'end') watcher.ignore(p.id)
     if (!Object.hasOwn(db.actions, action)) throw Error('Acción desconocida')
+    const resumeSteam =
+      action === 'prefs' &&
+      db.preferences().offline &&
+      !p.offline &&
+      steam.online()
     const result = db.actions[action](p)
+    if (resumeSteam)
+      steam.refresh().catch(() => update('No se pudo actualizar Steam.'))
     if (action === 'memory') services.memory(p.aventura)
     if (['start', 'end', 'game'].includes(action)) syncShortcut()
     return result
@@ -604,6 +643,7 @@ async function launch() {
   } else {
     show()
     win.webContents.send('intro')
+    steam.restore().catch(() => update('Comprueba tu sesión de Steam.'))
   }
 }
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -638,6 +678,7 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   clearInterval(beat)
   stop?.()
+  steam?.stop()
   services?.stop()
   alerts?.close()
   if (db) {

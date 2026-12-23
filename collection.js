@@ -185,8 +185,7 @@ function displayRoom(g) {
  ${podium(items, g.titulo, total ? `<strong>${won} / ${total}</strong> · ${hasSteam ? 'Steam' : 'Savepoint'} ${p.hidePct ? '' : ' · ' + pct.toLocaleString('es-ES') + ' %'}<progress value="${won}" max="${total}"></progress>` : 'Sin catálogo')}
  <div class="actions vButtons">${controls}${!plus && (!total || awards.some((x) => x.tier === 'eclipse')) ? btn('pr-plus', 'Conceder Eclipse Plus', 'sparkles') : ''}
  ${!collection && !hasSteam ? btn('pr-generate', 'Generar logros', 'plus', g.id, 'primary') : ''}
- ${btn('steam', data.connected.includes(g.id) ? 'Sincronizar Steam' : 'Vincular Steam', 'link', g.id)}
- ${data.connected.includes(g.id) ? btn('disconnect', 'Desconectar', 'x', g.id) : ''}
+ ${steamGameStatus(g.id)}
  ${collection && !hasSteam && /^minecraft\b/i.test(g.titulo) ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
  ${p.epitaph ? '<h3>' + esc(p.epitaph) + '</h3>' : ''}
  ${collection ? '<p>' + esc(collection.edition || 'Catálogo de Savepoint') + (hasSteam ? ' · Se conserva el catálogo local. Solo Steam cuenta para el progreso oficial.' : '') + '</p>' : ''}
@@ -265,11 +264,11 @@ function museum() {
       })
       .join('')
   const pending = won.filter((m) => m.source === 'award' && !isRevealed(m))
-  return `<div class="vaultPage"><div class="hallTools"><div class="actions">${btn('pr-login', data.steamOnline ? 'Actualizar cuenta' : 'Iniciar sesión en Steam', 'link')}${profile ? btn('pr-owned', profile.name + ' · ' + profile.count + ' juegos', 'library') : ''}${data.steamOnline ? btn('pr-logout', 'Desconectar cuenta') : ''}</div>${btn('pr-settings', 'Avisos', 'sliders-horizontal')}</div>
+  return `<div class="vaultPage"><div class="hallTools"><div class="actions">${steamAccountSummary()}</div>${btn('pr-settings', 'Avisos', 'sliders-horizontal')}</div>
  ${podium(data.medals, 'Sala de trofeos', '<strong>' + won.length + '</strong> trofeos · ' + data.games.length + ' juegos' + (won.some((m) => !m.tier) ? '<br>' + won.filter((m) => !m.tier).length + ' sin rareza publicada' : ''))}
  ${pending.length ? heading('Por revelar') + '<div class="shelf">' + pending.map((m) => btn('gallery', game(m.juego).titulo + ' · ' + m.name, 'sparkles', m.juego)).join('') + '</div>' : ''}
  ${heading('Mis vitrinas', btn('add', 'Añadir juego', 'plus'))}
- <div class="vLibrary">${list.map(({ g, total, won, items }) => `<button data-act="gallery" data-id="${g.id}">${g.imagen ? photo('game', g.id) : icon('gamepad-2')}<span>${esc(g.titulo)}<small>${total ? won + ' de ' + total + ' logros' : 'Abrir vitrina'}${items.some((m) => m.tier === 'plus') ? ' · Eclipse Plus' : items.some((m) => m.tier === 'eclipse') ? ' · Eclipse' : ''}</small></span></button>`).join('')}</div>
+ <div class="vLibrary">${list.map(({ g, total, won, items }) => `<button data-act="gallery" data-id="${g.id}">${g.imagen ? photo('game', g.id) : g.info.steamOwner && !data.prefs.offline ? photo('steamart', g.id) : icon('gamepad-2')}<span>${esc(g.titulo)}<small>${total ? won + ' de ' + total + ' logros' : 'Abrir vitrina'}${items.some((m) => m.tier === 'plus') ? ' · Eclipse Plus' : items.some((m) => m.tier === 'eclipse') ? ' · Eclipse' : ''}</small></span></button>`).join('')}</div>
  <div class="vStats">${card('Últimos trofeos', won.slice(0, 4).map(line))}${card(
    'Más raros · Steam',
    won
@@ -478,44 +477,218 @@ async function collectionAction(key, id) {
         }),
     )
   }
+  if (key === 'account') return steamAccountDialog()
+  if (key === 'openSteam') {
+    $('dialog').close()
+    return data.prefs.quiet ? visit(id) : action('gallery', id)
+  }
+  if (key === 'apiKey') return call('steamKeyPage')
+  if (key === 'refresh') {
+    notify('Consultando tu biblioteca de Steam…')
+    $('dialog').close()
+    await call('refreshSteam')
+    return refresh()
+  }
   if (key === 'login') {
+    $('dialog').close()
     notify('Confirma tu cuenta en el navegador de Steam')
-    const steamid = await call('loginSteam')
-    return modal(
+    await call('loginSteam')
+    if ($('dialog').open) $('dialog').close()
+    modal(
       'Cuenta verificada',
-      `<p>SteamID · ${esc(steamid)}</p><p>La contraseña se queda en Steam. Para consultar la biblioteca se utiliza tu clave personal de la Web API solo durante esta ejecución. Tu perfil debe permitir consultar los juegos.</p>` +
+      '<p>Steam ha verificado tu cuenta. Introduce una única vez la clave personal de la Web API para consultar tu biblioteca y tus logros. No introduzcas tu contraseña.</p>' +
+        btn('pr-apiKey', 'Abrir mi clave en Steam', 'link') +
         input(
           'key',
           'Clave personal de Steam Web API',
           '',
           'required type="password" autocomplete="off" pattern="[a-fA-F0-9]{32}"',
-        ),
-      (f) => call('accountSteam', { key: f.key }),
+        ) +
+        check('remember', 'Recordar esta cuenta en Windows', true) +
+        '<p>Se añadirán automáticamente los juegos de Steam y se sincronizarán sus logros. Las fichas existentes conservarán tus partidas. Si recuerdas la cuenta, Windows protegerá la clave en este equipo.</p>',
+      (f) => call('accountSteam', { key: f.key, remember: f.remember }),
     )
+    $('form [type=submit]').textContent = 'Sincronizar mi biblioteca'
+    return
   }
   if (key === 'logout') {
+    $('dialog').close()
     await call('logoutSteam')
     return refresh()
   }
-  if (key === 'owned') {
-    const owned = await call('ownedSteam'),
-      p = data.steamProfile
-    return modal(
-      'Biblioteca Steam',
-      `<div class="vFocus">${p.avatar && !data.prefs.offline ? '<img src="' + esc(p.avatar) + '" alt="">' : ''}<p>${esc(p.name)} · ${when(p.date)}<br>${data.steamOnline ? 'Al importar se intentarán sincronizar los logros.' : 'Copia local. Inicia sesión para actualizar los logros.'}</p></div>` +
-        select(
-          'appid',
-          'Juego y tiempo acumulado',
-          owned
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map((x) => [x.id, x.name + ' · ' + duration(x.minutes * 60000)]),
-        ) +
-        '<p>Importar crea la ficha si falta. Las horas de Steam no se suman a las sesiones locales.</p>',
-      async (f) => {
-        const target = await call('importSteam', { id: +f.appid })
-        roomId = target
-        resetCollection()
-      },
-    )
-  }
 }
+
+function steamPortrait() {
+  const p = data.steamProfile
+  return p?.avatar && !data.prefs.offline && data.steamOnline
+    ? '<img class="steamAvatar" src="' + esc(p.avatar) + '" alt="">'
+    : icon('users')
+}
+function steamButton() {
+  const s = data.steamStatus || {}
+  const busy = s.checked < s.total && !s.paused
+  const label = data.steamOnline
+    ? busy
+      ? 'Steam · ' + s.checked + '/' + s.total
+      : data.steamProfile?.name || 'Steam'
+    : 'Iniciar sesión en Steam'
+  return (
+    '<button class="steamAccount ' +
+    (data.steamOnline ? 'online' : '') +
+    '" data-act="pr-account" title="' +
+    esc(label) +
+    '">' +
+    steamPortrait() +
+    '<span>' +
+    esc(label) +
+    '</span></button>'
+  )
+}
+function steamAccountSummary() {
+  const s = data.steamStatus || {},
+    p = data.steamProfile
+  if (!data.steamOnline)
+    return p
+      ? 'Steam · Última copia local del ' + when(p.date)
+      : 'Steam · Sin cuenta conectada'
+  return (
+    '<strong>' +
+    esc(p?.name) +
+    '</strong> · ' +
+    (p?.count || 0) +
+    ' juegos' +
+    (s.total == null
+      ? ' · Sin actualizar'
+      : s.paused
+        ? ' · En pausa'
+        : s.checked < s.total
+          ? ' · Sincronizando ' + s.checked + ' de ' + s.total
+          : ' · ' + s.loaded + ' con logros')
+  )
+}
+function steamAccountPanel() {
+  const s = data.steamStatus || {},
+    p = data.steamProfile
+  return (
+    '<article class="pad steamPanel"><div class="steamIdentity">' +
+    steamPortrait() +
+    '<div>' +
+    steamAccountSummary() +
+    '</div></div>' +
+    (data.steamOnline
+      ? (s.checked < s.total
+          ? '<progress max="' +
+            s.total +
+            '" value="' +
+            s.checked +
+            '"></progress>'
+          : '') +
+        '<p>' +
+        (s.remembered ? 'Cuenta recordada en Windows.' : 'Sesión temporal.') +
+        ' ' +
+        (data.prefs.offline
+          ? 'Desactiva el modo local para sincronizar.'
+          : 'Tus juegos, horas y logros se sincronizan automáticamente.') +
+        '</p>' +
+        (s.unavailable
+          ? '<p>' +
+            s.unavailable +
+            ' juegos sin logros disponibles o sin respuesta de Steam. Se mantienen los datos guardados.</p>'
+          : '') +
+        (s.skipped
+          ? '<p>' +
+            s.skipped +
+            ' coincidencias dudosas sin asociar para proteger tus partidas.</p>'
+          : '') +
+        '<div class="actions">' +
+        (!data.prefs.offline && !(s.checked < s.total)
+          ? btn('pr-refresh', 'Actualizar biblioteca')
+          : '') +
+        btn('pr-logout', 'Cerrar sesión', 'x') +
+        '</div>'
+      : '<p>Accede una vez para traer toda tu biblioteca, tus horas y los logros desbloqueados y pendientes. Savepoint asociará los juegos existentes y añadirá los que falten.</p><p>El navegador de Steam verificará tu identidad. Después necesitarás tu clave personal de la Web API y acceso al perfil de juegos.</p>' +
+        btn('pr-login', 'Continuar con Steam', 'link', '', 'primary')) +
+    (p
+      ? '<p>La copia local se conserva al cerrar sesión. Las horas de Steam se muestran aparte de las que registra Savepoint.</p>'
+      : '') +
+    '</article>'
+  )
+}
+function steamGameStatus(id) {
+  const g = game(id),
+    status = data.steamStatus || {},
+    linked = data.connected.includes(id)
+  const hasData = data.steam.some((s) => s.juego === id)
+  const time = Number.isFinite(g.info.steamMinutes)
+    ? ' · ' + duration(g.info.steamMinutes * 60000) + ' en Steam'
+    : ''
+  if (!data.steamOnline)
+    return (
+      '<span class="tag">' +
+      (hasData ? 'Steam · Copia local' : 'Steam sin conexión') +
+      time +
+      '</span>'
+    )
+  const text = hasData
+    ? 'Logros de Steam'
+    : !linked
+      ? 'Sin coincidencia en Steam'
+      : status.paused
+        ? 'Sincronización en pausa'
+        : status.checked < status.total
+          ? 'Consultando Steam…'
+          : 'Sin logros disponibles en Steam'
+  return '<span class="tag">' + text + time + '</span>'
+}
+function steamAccountDialog() {
+  modal(
+    'Cuenta de Steam',
+    '<div id="accountStatus">' +
+      steamAccountPanel() +
+      '</div>' +
+      (data.steamOnline
+        ? '<h3>Tu progreso en Steam</h3><input id="steamFind" type="search" placeholder="Buscar en tu biblioteca"><div id="steamRows"></div>'
+        : ''),
+  )
+  steamRows()
+}
+function steamRows() {
+  if (!$('#steamRows')) return
+  const q = $('#steamFind').value.trim().toLowerCase()
+  const stats = new Map(data.steam.map((s) => [s.juego, s.datos]))
+  const connected = new Set(data.connected)
+  const rows = data.games.filter(
+    (g) =>
+      (connected.has(g.id) ||
+        g.info.steamOwner === data.steamProfile?.steamid) &&
+      g.titulo.toLowerCase().includes(q),
+  )
+  rows.sort((a, b) => (b.info.steamMinutes || 0) - (a.info.steamMinutes || 0))
+  $('#steamRows').innerHTML =
+    rows
+      .slice(0, 100)
+      .map((g) => {
+        const list = stats.get(g.id)?.entries || []
+        return (
+          '<button data-act="pr-openSteam" data-id="' +
+          g.id +
+          '"><span>' +
+          esc(g.titulo) +
+          '</span><small>' +
+          duration((g.info.steamMinutes || 0) * 60000) +
+          (list.length
+            ? ' · ' +
+              list.filter((m) => m.done).length +
+              ' / ' +
+              list.length +
+              ' logros'
+            : '') +
+          '</small></button>'
+        )
+      })
+      .join('') +
+    (rows.length > 100 ? '<p>Busca por título para ver más juegos.</p>' : '')
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'steamFind') steamRows()
+})

@@ -148,6 +148,10 @@ async function refresh() {
     if (fresh) queuedEclipse = fresh.juego
   }
   draw()
+  if ($('dialog').open && $('#accountStatus')) {
+    $('#accountStatus').innerHTML = steamAccountPanel()
+    steamRows()
+  }
   presentEarned()
 }
 function go(next) {
@@ -160,6 +164,7 @@ function go(next) {
   revealMenu(next)
 }
 function visit(id, a) {
+  if (data.steamOnline) call('prioritizeSteam', { id }).catch(() => {})
   gameId = id
   pathId = a || preferred(game(id)).id
   tab = 'diary'
@@ -213,7 +218,6 @@ function library() {
 }
 function steamPanel(id) {
   const stats = data.steam.find((x) => x.juego === id)?.datos
-  const connected = data.connected.includes(id)
   const done = stats?.entries.filter((x) => x.done) || []
   const summary = stats
     ? `<p>${done.length} de ${stats.entries.length} · Actualizado el ${esc(new Date(stats.date).toLocaleString('es-ES'))}</p>
@@ -221,40 +225,7 @@ function steamPanel(id) {
     : ''
   return (
     heading('Logros de Steam') +
-    `<article class="pad"><div class="actions">${btn('steam', connected ? 'Actualizar Steam' : 'Conectar Steam', 'link', id)}${connected ? btn('disconnect', 'Desconectar', 'x', id) : ''}</div>
- ${summary || '<p>Sin sincronización. En otras plataformas puedes registrar tus logros a mano.</p>'}</article>`
-  )
-}
-function connect(id) {
-  const old = data.steam.find((x) => x.juego === id)?.datos
-  if (data.connected.includes(id)) return call('steam', { id }).then(refresh)
-  if (data.steamOnline && (old?.appid || game(id).info.appid))
-    return call('steam', { id, appid: old?.appid || game(id).info.appid }).then(
-      refresh,
-    )
-  modal(
-    'Conectar Steam',
-    `<p>Para ${esc(game(id).titulo)}. Comprueba los identificadores antes de vincularlos. Los logros pertenecen a la cuenta, no a cada aventura.</p>` +
-      input(
-        'steamid',
-        'SteamID64',
-        old?.steamid || data.steamProfile?.steamid,
-        'required pattern="[0-9]{17}"',
-      ) +
-      input(
-        'appid',
-        'AppID del juego',
-        old?.appid || game(id).info.appid,
-        'required pattern="[0-9]{1,10}"',
-      ) +
-      input(
-        'key',
-        'Clave personal de Steam Web API',
-        '',
-        'required type="password" autocomplete="off"',
-      ) +
-      '<p>La clave se envía a Steam y se mantiene solo en memoria hasta desconectar o salir. Se consultarán los logros durante las sesiones de este juego. Los identificadores y los resultados se guardan en la biblioteca.</p>',
-    (f) => call('steam', { ...f, id }),
+    `<article class="pad">${steamGameStatus(id)}${summary}</article>`
   )
 }
 function detail() {
@@ -554,6 +525,8 @@ function choose() {
 }
 function settings() {
   return (
+    heading('Cuenta de Steam') +
+    steamAccountPanel() +
     heading('Experiencia') +
     `<article class="pad">${check('mute', 'Silenciar sonidos de interfaz', data.prefs.mute)}
     ${check('noHoverMusic', 'Desactivar muestras al pasar el ratón en Inicio', data.prefs.noHoverMusic)}
@@ -583,7 +556,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.11.0 · Trofeos</p>`
+    `<p>Savepoint · 0.11.1 · Steam</p>`
   )
 }
 function tick() {
@@ -972,6 +945,7 @@ async function action(key, id) {
   if (key === 'awards' || key === 'gallery') resetCollection()
   if (key === 'awards') roomId = 0
   if (key === 'gallery') {
+    if (data.steamOnline) call('prioritizeSteam', { id }).catch(() => {})
     roomId = id
     go('awards')
     if (
@@ -1119,11 +1093,6 @@ async function action(key, id) {
     }
     case 'play':
       return play(id)
-    case 'steam':
-      return connect(id)
-    case 'disconnect':
-      await call('disconnect', { id })
-      break
     case 'start':
       await call('start', { id })
       break

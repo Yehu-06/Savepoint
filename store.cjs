@@ -525,6 +525,59 @@ function open(file, now = Date.now) {
         id,
       )?.aventura
     },
+    reconcileSteam(profile, owned) {
+      const local = unpack(
+        all(
+          `SELECT j.id,j.titulo,j.info,json_extract(s.datos,'$.steamid') AS steamid,json_extract(s.datos,'$.appid') AS linked FROM juegos j LEFT JOIN steam s ON s.juego=j.id`,
+        ),
+      )
+      const matches = require('./generated/steam-library.cjs').plan(
+        owned,
+        local,
+        profile.steamid,
+      )
+      const rows = new Map(local.map((g) => [g.id, g]))
+      return transaction(() => {
+        const jobs = []
+        for (const { game, local: id, title } of matches) {
+          const old = rows.get(id)
+          const data = {
+            ...old?.info,
+            appid: game.id,
+            steamOwner: profile.steamid,
+            steamMinutes: game.minutes,
+          }
+          if (old) {
+            if (
+              old.info.appid !== data.appid ||
+              old.info.steamOwner !== data.steamOwner ||
+              old.info.steamMinutes !== data.steamMinutes
+            )
+              run('UPDATE juegos SET info=? WHERE id=?', json(data), id)
+            jobs.push({ id, appid: String(game.id) })
+          } else {
+            const info = {
+              ...data,
+              ref: 's' + game.id,
+              tienda: 'Steam',
+              estado: game.minutes ? 'Jugando' : 'Pendiente de jugar',
+              steamImported: true,
+            }
+            const added = run(
+              'INSERT OR IGNORE INTO juegos(titulo,info) VALUES(?,?)',
+              title,
+              json(info),
+            )
+            if (!added.changes) continue
+            adventure(added.lastInsertRowid, 'Mi primera partida')
+            jobs.push({ id: added.lastInsertRowid, appid: String(game.id) })
+          }
+        }
+        ledger.set('owned', owned)
+        ledger.set('profile', profile)
+        return jobs
+      })
+    },
     steamData(id) {
       return JSON.parse(
         one('SELECT datos FROM steam WHERE juego=?', id)?.datos || 'null',

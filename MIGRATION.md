@@ -28,3 +28,7 @@ No se sustituyó Electron. Si persiste un problema medido, crear una rama con un
 ## Trofeos 0.11.0
 
 Referencia de partida preview-0.10.1. Se archivó el código junto a copias verificadas de ambas bases en %LOCALAPPDATA%\Savepoint-Backups\pre-trofeos-20261223-133117. La prueba sobre un duplicado conservó los recuentos de 16 tablas previas, con quick_check correcto y sin infracciones de claves foráneas. Las tablas nuevas son aditivas. No alternar dos versiones escribiendo la misma base, puesto que la anterior desconoce los trofeos nuevos y sus reglas. La primera apertura de la versión nueva inicializa el registro de trofeos. Véase TROPHIES.md.
+
+## 0.11.1 · Cuenta de Steam
+
+Se preservó preview-0.11.0 y se archivaron las fuentes y copias verificadas en %LOCALAPPDATA%\Savepoint-Backups\pre-cuenta-20261223-135610. No hay conversión de tablas al iniciar. La primera conexión crea fichas para los juegos nuevos, conserva las anteriores y guarda AppID, propietario y minutos de Steam en los metadatos de juego. Cerrar sesión no revierte la importación.

@@ -10,18 +10,17 @@ const commands = {
   details: [],
   albums: [],
   cardTheme: [],
-  steam: ['id'],
+  prioritizeSteam: ['id'],
   loginSteam: [],
   accountSteam: [],
-  ownedSteam: [],
-  importSteam: ['id'],
+  steamKeyPage: [],
+  refreshSteam: [],
   logoutSteam: [],
   generate: ['id'],
   medal: ['id'],
   plus: ['id'],
   advances: ['id'],
   noticePrefs: [],
-  disconnect: ['id'],
   music: ['id'],
   link: ['id'],
   unlink: ['id'],
@@ -99,14 +98,16 @@ export function accepts(
       return false
   }
   if (action === 'accountSteam')
-    return typeof p.key === 'string' && /^[a-f0-9]{32}$/i.test(p.key)
+    return (
+      typeof p.remember === 'boolean' &&
+      typeof p.key === 'string' &&
+      /^[a-f0-9]{32}$/i.test(p.key)
+    )
   if (action === 'generate' && p.edition !== undefined)
     return typeof p.edition === 'string' && p.edition.length <= 100
   if (action === 'pin') return p.aventura === null || id(p.aventura)
   if (action === 'adventure' && !p.id && !id(p.juego)) return false
   if (action === 'game' && (!record(p.info) || typeof p.titulo !== 'string'))
-    return false
-  if (action === 'steam' && p.key !== undefined && typeof p.key !== 'string')
     return false
   if (
     action === 'prefs' &&
