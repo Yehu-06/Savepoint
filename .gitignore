@@ -1,0 +1,6 @@
+node_modules/
+.prueba/
+*.sqlite*
+dist/
+WindowPhoto.exe
+*.log

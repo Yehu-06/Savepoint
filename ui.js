@@ -1,0 +1,1262 @@
+const $ = (s) => document.querySelector(s)
+const pages = {
+  home: ['Inicio', 'house'],
+  library: ['Biblioteca', 'library'],
+  album: ['Recuerdos', 'images'],
+  history: ['Mi historia', 'network'],
+  people: ['Personajes', 'users'],
+  music: ['Soundtrack', 'music'],
+  awards: ['Trofeos', 'trophy'],
+  ranks: ['Rankings', 'list-ordered'],
+  stats: ['Estadísticas', 'chart-no-axes-column'],
+  choose: ['¿A qué juego?', 'shuffle'],
+}
+const kinds = {
+  personaje: 'Personaje',
+  logro: 'Logro manual',
+  reto: 'Reto personal',
+  vinculo: 'Influencia',
+  cancion: 'Canción',
+}
+const statuses = [
+  'Pendiente de jugar',
+  'Jugando',
+  'En pausa',
+  'Historia completada',
+  'Rejugando',
+  'Abandonado',
+  'Pendiente de comprar',
+]
+const tiers = ['S+', 'S', 'A', 'B', 'C', 'D', 'F']
+let data,
+  page = 'home',
+  gameId,
+  pathId,
+  tab = 'diary',
+  filter = '',
+  query = '',
+  onlyFav = false,
+  choice,
+  toastTimer,
+  submitForm
+const esc = (value) =>
+  String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const icon = (name) =>
+  name ? `<img class="icon" src="assets/icons/${name}.svg" alt="">` : ''
+const btn = (action, label, image = '', id = '', cls = '') =>
+  `<button type="button" class="${cls}" data-act="${action}" data-id="${id}" title="${esc(label)}">${icon(image)}${cls.includes('mini') ? '' : esc(label)}</button>`
+const heading = (title, extra = '') =>
+  `<div class="row heading"><h2>${esc(title)}</h2>${extra}</div>`
+const empty = (title, body = '') =>
+  `<div class="empty"><strong>${esc(title)}</strong><p>${esc(body)}</p></div>`
+const grid = (items, f, cls = 'grid') =>
+  `<div class="${cls}">${items.map(f).join('')}</div>`
+const by = (list, id) => list.find((x) => x.id === Number(id))
+const game = (id) => by(data.games, id)
+const pathFor = (id) => by(data.paths, id)
+const paths = (id) => data.paths.filter((a) => a.juego === id)
+const cards = (kind, id) =>
+  data.cards.filter((c) => c.tipo === kind && (!id || c.juego === id))
+const active = () => data.sessions.find((s) => s.fin == null)
+const sessions = (id) => data.sessions.filter((s) => s.aventura === id)
+const memories = (id) => data.memories.filter((m) => m.aventura === id)
+const total = (list) =>
+  list.reduce((sum, s) => sum + (s.fin == null ? 0 : s.fin - s.inicio), 0)
+const gameTime = (g) =>
+  total(data.sessions.filter((s) => pathFor(s.aventura).juego === g.id)) +
+  Number(g.info.horas || 0) * 3600000
+const when = (t) =>
+  new Date(t).toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+const local = (t) =>
+  new Date(t - new Date(t).getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 19)
+const duration = (t) =>
+  Math.floor(t / 3600000) + ' h ' + Math.floor((t / 60000) % 60) + ' min'
+const clock = (t) =>
+  [
+    Math.floor(t / 3600000),
+    Math.floor((t / 60000) % 60),
+    Math.floor((t / 1000) % 60),
+  ]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+const photo = (type, id, cls = '') =>
+  `<img loading="lazy" class="${cls}" src="album://${type}/${id}" alt="">`
+const fields = (obj, keys) =>
+  keys
+    .filter((k) => obj[k])
+    .map((k) => `<span class="tag">${esc(obj[k])}</span>`)
+    .join('')
+const options = (items, selected) =>
+  items
+    .map((item) => {
+      const [v, label] = Array.isArray(item) ? item : [item, item]
+      return `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(label)}</option>`
+    })
+    .join('')
+function notify(message) {
+  clearTimeout(toastTimer)
+  $('#toast').hidden = false
+  $('#toast').textContent = message
+  toastTimer = setTimeout(() => ($('#toast').hidden = true), 4200)
+}
+async function call(action, payload) {
+  const result = await bridge.call(action, payload)
+  if (result.error) throw Error(result.error)
+  return result.data
+}
+let queuedEclipse
+function presentEarned() {
+  if (
+    !queuedEclipse ||
+    document.hidden ||
+    active() ||
+    !document.hasFocus() ||
+    data.prefs.quiet ||
+    $('dialog').open ||
+    sceneStage
+  )
+    return
+  const g = game(queuedEclipse)
+  queuedEclipse = null
+  if (g && !roomFor(g).seen && animated() && !roomPrefs(g).light) {
+    roomId = g.id
+    go('awards')
+  }
+}
+window.addEventListener('focus', presentEarned)
+async function refresh() {
+  const prior = data
+  data = await call('state')
+  if (prior) {
+    const fresh = data.eclipses.find(
+      (x) =>
+        !prior.eclipses.some((old) => old.juego === x.juego) &&
+        prior.steam.some(
+          (s) => s.juego === x.juego && s.datos.entries.some((t) => !t.done),
+        ),
+    )
+    if (fresh) queuedEclipse = fresh.juego
+  }
+  draw()
+  presentEarned()
+}
+function go(next) {
+  page = next
+  filter = query = ''
+  onlyFav = false
+  choice = null
+  draw()
+  window.scrollTo(0, 0)
+  revealMenu(next)
+}
+function visit(id, a) {
+  gameId = id
+  pathId = a || preferred(game(id)).id
+  tab = 'diary'
+  go('game')
+}
+const hero = front,
+  tile = poster
+function memory(m) {
+  const a = pathFor(m.aventura)
+  return `<article class="memory">${m.imagen ? `<button class="photo" data-act="zoom" data-id="${m.id}">${photo('memory', m.id)}</button>` : ''}
+ <div class="pad"><div class="row"><button class="link" data-act="openPath" data-id="${a.id}">${esc(game(a.juego).titulo)} · ${esc(a.nombre)}</button>
+ ${btn('favorite', 'Favorito', 'heart', m.id, 'mini ' + (m.favorito ? 'on' : ''))}</div>
+ <p>${esc(m.nota)}</p>${echoLink(m.id)}<div class="row"><time>${when(m.fecha)} · ${local(m.fecha).slice(11, 16)}</time>${btn('editNote', 'Editar', 'pencil', m.id, 'mini')}</div></div></article>`
+}
+function album(list) {
+  return list.length
+    ? grid(list, memory, 'grid memories')
+    : empty(
+        'Sin recuerdos aquí',
+        'Guarda una foto o una nota desde una aventura.',
+      )
+}
+function metrics(items) {
+  return grid(
+    items,
+    ([i, t, v]) =>
+      `<article class="metric">${icon(i)}<div><span>${t}</span><strong>${esc(v)}</strong></div></article>`,
+    'metrics',
+  )
+}
+const home = landing
+function libraryList() {
+  const list = data.games.filter(
+    (g) =>
+      (!filter || g.info.estado === filter) &&
+      (!onlyFav || g.info.fav) &&
+      [g.titulo, g.info.coleccion, g.info.genero, g.info.tienda]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  )
+  return list.length
+    ? grid(list, tile, 'tiles')
+    : empty(
+        'No hay juegos para mostrar',
+        'Añade un juego o cambia los filtros.',
+      )
+}
+function library() {
+  return `<div class="actions filters"><input type="search" id="search" placeholder="Buscar juego, género, colección o tienda" value="${esc(query)}"><select id="filter">${options([['', 'Todos los estados'], ...statuses], filter)}</select>${btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : '')}</div><div id="results">${libraryList()}</div>`
+}
+function steamPanel(id) {
+  const stats = data.steam.find((x) => x.juego === id)?.datos
+  const connected = data.connected.includes(id)
+  const done = stats?.entries.filter((x) => x.done) || []
+  const summary = stats
+    ? `<p>${done.length} de ${stats.entries.length} · Actualizado el ${esc(new Date(stats.date).toLocaleString('es-ES'))}</p>
+ <details><summary>Ver logros de la cuenta</summary>${stats.entries.map((x) => `<p>${x.done ? '✓' : '○'} ${esc(x.done || !data.prefs.spoilers ? x.name : 'Logro oculto')} ${x.done && x.at ? ' · ' + when(x.at) : ''}</p>`).join('')}</details>`
+    : ''
+  return (
+    heading('Logros de Steam') +
+    `<article class="pad"><div class="actions">${btn('steam', connected ? 'Actualizar Steam' : 'Conectar Steam', 'link', id)}${connected ? btn('disconnect', 'Desconectar', 'x', id) : ''}</div>
+ ${summary || '<p>Sin sincronización. En otras plataformas puedes registrar tus logros a mano.</p>'}</article>`
+  )
+}
+function connect(id) {
+  const old = data.steam.find((x) => x.juego === id)?.datos
+  if (data.connected.includes(id)) return call('steam', { id }).then(refresh)
+  modal(
+    'Conectar Steam',
+    `<p>Para ${esc(game(id).titulo)}. Comprueba los identificadores antes de vincularlos. Los logros pertenecen a la cuenta, no a cada aventura.</p>` +
+      input(
+        'steamid',
+        'SteamID64',
+        old?.steamid,
+        'required pattern="[0-9]{17}"',
+      ) +
+      input(
+        'appid',
+        'AppID del juego',
+        old?.appid || game(id).info.appid,
+        'required pattern="[0-9]{1,10}"',
+      ) +
+      input(
+        'key',
+        'Clave personal de Steam Web API',
+        '',
+        'required type="password" autocomplete="off"',
+      ) +
+      '<p>La clave se envía a Steam y se mantiene solo en memoria hasta desconectar o salir. Se consultarán los logros durante las sesiones de este juego. Los identificadores y los resultados se guardan en la biblioteca.</p>',
+    (f) => call('steam', { ...f, id }),
+  )
+}
+function detail() {
+  const g = game(gameId),
+    a = pathFor(pathId),
+    i = g.info,
+    d = a.info
+  const tabs = [
+    ['diary', 'Aventura'],
+    ['times', 'Sesiones'],
+    ['profile', 'Ficha'],
+    ['extras', 'Colecciones'],
+  ]
+  let content = ''
+  if (tab === 'diary') {
+    content =
+      heading(
+        'Anteriormente en tu partida',
+        btn('editPath', 'Editar aventura', 'pencil', a.id),
+      ) +
+      `<article class="pad"><div class="actions">${fields(d, ['personaje', 'clase', 'dificultad', 'build', 'estado'])}<span class="tag">${duration(total(sessions(a.id)))}</span></div>
+   <p>${esc(d.volver || memories(a.id).find((m) => m.nota)?.nota || 'Puedes dejar aquí una pista para tu próxima sesión.')}</p>
+   ${d.detalles ? `<p>${esc(d.detalles)}</p>` : ''}</article>` +
+      heading(
+        'Recuerdos',
+        memories(a.id).some((m) => m.imagen)
+          ? btn('film', 'Revive tu aventura', 'play', a.id)
+          : '',
+      ) +
+      album(memories(a.id))
+  } else if (tab === 'times') {
+    content = heading('Historial de sesiones') + sessionRows(sessions(a.id))
+  } else if (tab === 'profile') {
+    content =
+      heading(
+        'Ficha del juego',
+        btn('editGame', 'Editar juego', 'pencil', g.id),
+      ) +
+      `<article class="pad"><div class="actions">${fields(i, ['tienda', 'genero', 'coleccion', 'tier', 'compra'])}
+   ${i.nota ? esc(i.nota) + '/10' : ''} ${i.precio ? esc(i.precio) + ' €' : ''} · ${duration(gameTime(g))}</div><p>${esc([i.studio, i.year].filter(Boolean).join(' · '))}</p><p>${esc(i.description)}</p><p>${esc(i.comentario)}</p><p>${esc(i.favoritos)}</p></article>` +
+      heading('Seguimiento automático') +
+      `<article class="pad"><p>${esc(g.exe || 'Elige el ejecutable del juego. Mientras Savepoint esté abierto, registrará el tiempo desde la detección hasta el cierre.')}</p>
+   <div class="actions">${btn('link', 'Vincular .exe', 'link', g.id)}${g.exe ? btn('unlink', 'Desvincular', 'x', g.id) : ''}</div></article>` +
+      heading('Comparar aventuras') +
+      grid(
+        paths(g.id),
+        (p) =>
+          `<article class="pad"><h3>${esc(p.nombre)}</h3><p>${duration(total(sessions(p.id)))} · ${memories(p.id).length} recuerdos</p>${fields(p.info, ['personaje', 'clase', 'build', 'estado'])}<p>${esc(p.info.detalles)}</p>${btn('openPath', 'Abrir', 'chevron-right', p.id)}</article>`,
+      )
+  } else {
+    content =
+      heading('Colecciones del juego') +
+      `<div class="actions">${['personaje', 'vinculo', 'cancion', ...(data.prefs.quiet ? [] : ['logro', 'reto'])].map((t) => btn('new-' + t, kinds[t], 'plus', g.id)).join('')}</div>` +
+      (data.prefs.quiet ? '' : steamPanel(g.id)) +
+      cardGrid(
+        data.cards.filter(
+          (c) =>
+            c.juego === g.id &&
+            (!data.prefs.quiet || !['reto', 'logro'].includes(c.tipo)),
+        ),
+      )
+  }
+  return (
+    hero(g, a) +
+    adventureToolbar(g, a) +
+    `<div class="tabs">${tabs.map(([k, v]) => btn('tab-' + k, v, '', '', tab === k ? 'selected' : '')).join('')}${data.prefs.quiet ? '' : btn('gallery', 'Vitrina', 'trophy', g.id, 'goldTab')}</div>` +
+    content
+  )
+}
+function sessionRows(list) {
+  return list.length
+    ? list
+        .map(
+          (
+            s,
+          ) => `<article class="row line"><div><strong>${esc(game(pathFor(s.aventura).juego).titulo)} · ${esc(pathFor(s.aventura).nombre)}</strong><p>${when(s.inicio)} · ${local(s.inicio).slice(11, 16)} · ${s.auto ? 'Automática' : 'Manual'} ${s.revisar ? ' · Revisar cierre inesperado' : ''}</p></div>
+ ${s.fin == null ? 'En curso' : clock(s.fin - s.inicio) + btn('session', 'Corregir', 'pencil', s.id)}</article>`,
+        )
+        .join('')
+    : empty('Todavía no hay sesiones')
+}
+function cardGrid(list) {
+  return list.length
+    ? grid(list, (c) => {
+        const d = c.datos
+        return `<article>${c.imagen ? photo('card', c.id, 'portrait') : ''}<div class="pad">
+   <div class="row"><small>${kinds[c.tipo]}</small>${btn('card', 'Editar', 'pencil', c.id, 'mini')}</div>
+   <h3>${esc(d.nombre)}</h3>
+   ${btn('open', game(c.juego).titulo, '', c.juego, 'link')}
+   ${c.tipo === 'vinculo' ? ' → ' + btn('open', game(d.destino)?.titulo, '', Number(d.destino), 'link') : ''}
+   <p>${esc(d.comentario)}</p>${fields(d, ['rol', 'lista', 'fecha', 'rareza'])}
+   ${d.destacado ? ' ★' : ''}${d.hecho ? ' ✓ Conseguido' : ''}
+   ${c.tipo === 'cancion' ? btn('play', 'Escuchar', 'play', c.id) : ''}</div></article>`
+      })
+    : empty(
+        'Aún no hay fichas',
+        'Añade una desde Colecciones en la ficha de un juego.',
+      )
+}
+function globalCards() {
+  const types = {
+    history: ['vinculo'],
+    music: ['cancion'],
+    people: ['personaje'],
+  }[page]
+  const list = data.cards.filter((c) => types.includes(c.tipo))
+  const extra = data.games.length
+    ? types.map((t) => btn('new-' + t, kinds[t], 'plus')).join('')
+    : ''
+  let top = ''
+  if (page === 'history') top = heading('Juegos que te abrieron caminos', extra)
+  if (page === 'music')
+    top =
+      heading('Tu música local', extra) +
+      `<select id="filter">${options([['', 'Todas las listas'], ...new Set(list.map((c) => c.datos.lista).filter(Boolean))], filter)}</select>`
+  if (page === 'people') top = heading('Álbum de personajes', extra)
+  return (
+    top +
+    cardGrid(
+      list
+        .filter((c) => !filter || c.datos.lista === filter)
+        .sort(
+          (a, b) => Number(!!b.datos.destacado) - Number(!!a.datos.destacado),
+        ),
+    ) +
+    (page === 'history'
+      ? heading('Mi vida jugando') + album(data.memories)
+      : '')
+  )
+}
+let duelPair = []
+function duel() {
+  const pool = data.games.filter(
+    (g) => g.info.estado !== 'Pendiente de comprar',
+  )
+  if (pool.length < 2) return notify('Añade dos juegos para compararlos.')
+  const left = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]
+  const right = pool[Math.floor(Math.random() * pool.length)]
+  duelPair = [left, right]
+  modal(
+    '¿Cuál elegirías?',
+    grid(
+      duelPair,
+      (g) => tile(g).replace('data-act="open"', 'data-act="vote"'),
+      'columns',
+    ) +
+      '<p>Tu elección suma un voto al juego. La valoración y la tier list se mantienen.</p>',
+  )
+}
+function ranks() {
+  const ordered = data.games
+    .filter((g) => g.info.nota)
+    .sort((a, b) => Number(b.info.nota) - Number(a.info.nota))
+  const votes = data.games
+    .filter((g) => g.info.votos)
+    .sort((a, b) => b.info.votos - a.info.votos)
+  return (
+    heading('Tier list', btn('duel', 'Duelo de juegos', 'shuffle')) +
+    `<p>Elige una categoría en la ficha o arrastra un juego entre filas.</p>` +
+    [...tiers, '']
+      .map(
+        (t) =>
+          `<div class="tier" data-tier="${t}"><strong>${t || '—'}</strong>${data.games
+            .filter((g) => (g.info.tier || '') === t)
+            .map(
+              (g) =>
+                `<button draggable="true" data-act="editGame" data-id="${g.id}">${esc(g.titulo)}</button>`,
+            )
+            .join('')}</div>`,
+      )
+      .join('') +
+    (votes.length
+      ? heading('Victorias en duelos') +
+        votes
+          .map(
+            (g) =>
+              `<article class="row line">${esc(g.titulo)}<strong>${g.info.votos}</strong></article>`,
+          )
+          .join('')
+      : '') +
+    heading('Por valoración') +
+    ordered
+      .map(
+        (g, i) =>
+          `<article class="row line">${i + 1}. ${btn('open', g.titulo, '', g.id, 'link')}<strong>${esc(g.info.nota)} / 10</strong></article>`,
+      )
+      .join('')
+  )
+}
+function calendar() {
+  const days = new Map()
+  for (const s of data.sessions) {
+    if (s.fin == null) continue
+    let start = s.inicio
+    while (start < s.fin) {
+      const key = local(start).slice(0, 10)
+      const midnight = new Date(start)
+      midnight.setHours(24, 0, 0, 0)
+      const end = Math.min(+midnight, s.fin)
+      days.set(key, (days.get(key) || 0) + end - start)
+      start = end
+    }
+  }
+  const date = new Date()
+  const year = date.getFullYear()
+  const key = local(+date)
+  let week = 0,
+    month = 0,
+    annual = 0
+  const cells = []
+  for (let i = 0; i < 91; i++) {
+    const k = local(+date).slice(0, 10)
+    const t = days.get(k) || 0
+    if (i < 7) week += t
+    cells.unshift(
+      `<button title="${when(+date)} · ${duration(t)}" data-act="day" data-id="${+date}" class="level${t === 0 ? 0 : t < 3600000 ? 1 : t < 10800000 ? 2 : 3}" aria-label="${k}"></button>`,
+    )
+    date.setDate(date.getDate() - 1)
+  }
+  for (const [k, t] of days) {
+    if (k.startsWith(key.slice(0, 7))) month += t
+    if (k.startsWith(String(year))) annual += t
+  }
+  return (
+    heading('Actividad · últimos 91 días') +
+    `<article class="pad"><div class="calendar">${cells.join('')}</div>
+ <p>Últimos 7 días · ${duration(week)}     Este mes · ${duration(month)}     ${year} · ${duration(annual)}</p></article>`
+  )
+}
+function showDay(id) {
+  const start = new Date(id)
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 1)
+  const items = data.sessions.filter(
+    (s) => s.inicio < +end && (s.fin ?? Date.now()) > +start,
+  )
+  const notes = data.memories.filter((m) => m.fecha >= +start && m.fecha < +end)
+  modal(
+    when(id),
+    items
+      .map(
+        (s) =>
+          `<p>${esc(game(pathFor(s.aventura).juego).titulo)} · ${duration(Math.min(+end, s.fin ?? Date.now()) - Math.max(+start, s.inicio))}</p>`,
+      )
+      .join('') +
+      notes
+        .map(
+          (m) =>
+            `<p>${esc(m.nota)}</p>${m.imagen ? photo('memory', m.id, 'full') : ''}`,
+        )
+        .join('') || empty('Un día sin registros'),
+  )
+}
+function stats() {
+  const games = [...data.games].sort((a, b) => gameTime(b) - gameTime(a))
+  const cost = games.reduce((sum, g) => sum + Number(g.info.precio || 0), 0)
+  const log = data.sessions.filter((s) => s.fin != null)
+  const t = games.reduce((sum, g) => sum + gameTime(g), 0)
+  return (
+    metrics([
+      ['clock-3', 'Horas registradas', duration(total(log))],
+      ['calendar-days', 'Sesiones', log.length],
+      ['bookmark', 'Gasto anotado', cost.toFixed(2) + ' €'],
+      [
+        'gamepad-2',
+        'Coste por hora',
+        t ? ((cost * 3600000) / t).toFixed(2) + ' €' : '—',
+      ],
+    ]) +
+    calendar() +
+    heading('Tiempo por juego') +
+    games
+      .map(
+        (g) =>
+          `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}<progress value="${gameTime(g)}" max="${gameTime(games[0]) || 1}"></progress>${duration(gameTime(g))}</article>`,
+      )
+      .join('') +
+    heading('Historial de sesiones') +
+    sessionRows(data.sessions)
+  )
+}
+function choose() {
+  const genres = [
+    ...new Set(data.games.map((g) => g.info.genero).filter(Boolean)),
+  ]
+  return (
+    heading('Elige según lo que te apetezca') +
+    `<div class="actions filters"><select id="filter">${options([['', 'Cualquier género'], ...genres], filter)}</select>${btn('favs', 'Solo favoritos', 'heart', '', onlyFav ? 'on' : '')}${btn('roll', 'Sorpréndeme', 'shuffle', '', 'primary')}</div>` +
+    (choice
+      ? hero(choice, paths(choice.id)[0], true)
+      : empty(
+          'Un juego de tu biblioteca',
+          'La ruleta excluye tu lista de deseos y los juegos abandonados.',
+        ))
+  )
+}
+function settings() {
+  return (
+    heading('Experiencia') +
+    `<article class="pad">${check('mute', 'Silenciar sonidos de interfaz', data.prefs.mute)}
+    ${check('noHoverMusic', 'Desactivar muestras al pasar el ratón en Inicio', data.prefs.noHoverMusic)}
+    ${check('skipIntro', 'Omitir animación de inicio', data.prefs.skipIntro)}
+    ${btn('intro', 'Ver presentación', 'sparkles')}
+    ${motionSettings()}
+    ${check('personal', 'Usar mi última foto como fondo de aventura', data.prefs.personal)}
+    ${check('offline', 'Modo local para catálogos de juegos y música', data.prefs.offline)}
+    <p>Al buscar se consulta Steam y Wikipedia. Al abrir Soundtrack, Deezer recibe el título para buscar álbumes. Algunas portadas proceden de Xbox. Tus imágenes guardadas siguen disponibles sin conexión.</p></article>` +
+    heading('Preferencias') +
+    `<article class="pad">
+ ${check('quiet', 'Modo disfrutar · ocultar trofeos y retos', data.prefs.quiet)}
+ ${check('spoilers', 'Ocultar nombres de logros de Steam pendientes', data.prefs.spoilers)}
+ ${check('tray', 'Seguir en la bandeja al cerrar la ventana', data.prefs.tray)}
+ ${select('limit', 'Pausar capturas automáticas si el álbum alcanza (MB)', [128, 256, 512, 1024, 2048], data.prefs.limit || 512)}
+ <p>Con una sesión activa siempre se minimiza a la bandeja. Para salir del todo, usa el icono junto al reloj.</p></article>` +
+    heading('Datos y privacidad') +
+    `<article class="pad"><p>${esc(data.file)}</p><p>La copia incluye fotos y notas. La música y los ejecutables se vinculan por ruta. Conserva los archivos originales.</p>
+ <div class="actions">${btn('backup', 'Guardar copia de seguridad', 'download')}${btn('location', 'Cambiar carpeta de biblioteca', 'folder-open')}</div></article>` +
+    heading('Juegos vinculados') +
+    `<p>Solo se consultan procesos para juegos vinculados. Se mide el tiempo abierto, incluidos menús y pausas. Puedes corregirlo en Sesiones.</p>` +
+    data.games
+      .filter((g) => g.exe)
+      .map(
+        (g) =>
+          `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
+      )
+      .join('') +
+    `<p>Savepoint · 0.10.0 · Eclipse</p>`
+  )
+}
+function tick() {
+  showClock()
+  if ($('#running') && active())
+    $('#running').textContent = clock(Math.max(0, Date.now() - active().inicio))
+}
+function draw() {
+  stopCardMusic()
+  endExhibit()
+  if (data.prefs.quiet && page === 'awards') page = 'home'
+  $('nav').innerHTML = Object.entries(pages)
+    .filter(([k]) => k !== 'awards' || !data.prefs.quiet)
+    .map(
+      ([k, [label, i]]) =>
+        (k === 'history'
+          ? '<small>MI UNIVERSO</small>'
+          : k === 'ranks'
+            ? '<small>EXPLORAR</small>'
+            : '') +
+        btn(
+          k,
+          label,
+          i,
+          '',
+          page === k || (page === 'game' && k === 'library') ? 'selected' : '',
+        ),
+    )
+    .join('')
+  const live = active()
+  $('#bar').innerHTML =
+    `<div class="row"><h2>${page === 'game' ? btn('library', 'Biblioteca', 'arrow-left', '', 'link') : pages[page]?.[0] || 'Ajustes'}</h2><div class="actions">
+ ${live ? `<button class="on" data-act="openPath" data-id="${live.aventura}">● <span id="running"></span></button>` : ''}
+ ${page === 'game' ? btn('editGame', 'Editar juego', 'pencil', gameId) : btn('add', 'Añadir juego', 'plus', '', 'primary')}</div></div>`
+  const views = {
+    home,
+    library,
+    game: detail,
+    history: influenceMap,
+    music: musicView,
+    people: globalCards,
+    awards: museum,
+    ranks,
+    stats,
+    settings,
+    choose,
+    album: () =>
+      capsuleShelf() +
+      heading(
+        'Álbum y diario',
+        btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : ''),
+      ) +
+      album(data.memories.filter((m) => !onlyFav || m.favorito)),
+  }
+  $('#content').innerHTML =
+    (data.monitorError
+      ? empty(
+          'Seguimiento automático no disponible',
+          'Puedes registrar sesiones manualmente.',
+        )
+      : '') +
+    (page === 'home' && data.sessions.some((s) => s.revisar)
+      ? btn('stats', 'Hay sesiones interrumpidas. Revisar', 'clock-3')
+      : '') +
+    views[page]()
+  chromeUI()
+  if (page === 'awards' && roomId) startExhibit()
+  planCapsule()
+  if (page === 'music') {
+    updateDeck()
+    applyTrackFilter()
+  }
+  tick()
+}
+function check(name, label, value) {
+  return `<label class="check"><input type="checkbox" name="${name}" ${value ? 'checked' : ''}>${esc(label)}</label>`
+}
+function input(name, label, value = '', attrs = '') {
+  return `<label>${label}<input name="${name}" value="${esc(value)}" maxlength="100" ${attrs}></label>`
+}
+function select(name, label, items, value) {
+  return `<label>${label}<select name="${name}">${options(items, value)}</select></label>`
+}
+function area(name, label, value = '') {
+  return `<label>${label}<textarea maxlength="4000" name="${name}">${esc(value)}</textarea></label>`
+}
+function file(label) {
+  return `<label>${label}<input name="foto" type="file" accept="image/png,image/jpeg,image/webp"></label>`
+}
+async function convert(image) {
+  if (!image?.size) return undefined
+  if (image.size > 60 * 1024 * 1024)
+    throw Error('Elige una foto menor de 60 MB.')
+  const bitmap = await createImageBitmap(image)
+  const canvas = document.createElement('canvas')
+  const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height))
+  canvas.width = Math.max(1, bitmap.width * scale)
+  canvas.height = Math.max(1, bitmap.height * scale)
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.88)
+}
+function modal(title, body, save, remove = '') {
+  submitForm = save
+  $('form').innerHTML =
+    heading(title, btn('cancel', 'Cerrar', 'x', '', 'mini')) +
+    body +
+    `<div id="error" role="alert"></div>` +
+    (save
+      ? `<footer>${remove}${btn('cancel', 'Cancelar')}<button class="primary" type="submit">Guardar</button></footer>`
+      : '')
+  $('dialog').showModal()
+  $('dialog').scrollTop = 0
+}
+function editGame(g) {
+  const i = g?.info || {}
+  modal(
+    g ? 'Editar juego' : 'Añadir juego',
+    input('titulo', 'Nombre del juego', g?.titulo, 'required autofocus') +
+      (!g
+        ? input('nombre', 'Primera aventura', 'Mi primera partida', 'required')
+        : '') +
+      (g && !data.prefs.offline
+        ? btn('artwork', 'Buscar portada y fondo', 'search', g.id)
+        : '') +
+      file('Portada personalizada') +
+      `<div class="columns">` +
+      select('estado', 'Estado', statuses, i.estado) +
+      input('tienda', 'Tienda', i.tienda) +
+      input('genero', 'Género', i.genero) +
+      input('coleccion', 'Colección', i.coleccion) +
+      input('compra', 'Fecha de compra', i.compra, 'type="date"') +
+      input(
+        'precio',
+        'Precio (€)',
+        i.precio,
+        'type="number" step=".01" min="0"',
+      ) +
+      input(
+        'nota',
+        'Valoración sobre 10',
+        i.nota,
+        'type="number" min="0" max="10" step=".1"',
+      ) +
+      select('tier', 'Tier list', [['', 'Sin clasificar'], ...tiers], i.tier) +
+      input(
+        'horas',
+        'Horas anteriores al registro',
+        i.horas,
+        'type="number" min="0" step=".01" max="1000000"',
+      ) +
+      `</div>` +
+      select(
+        'capturas',
+        'Capturas de la ventana vinculada durante la sesión',
+        [
+          ['', 'Desactivadas'],
+          ['azar', 'Aleatorias · cada 10 a 40 minutos'],
+          ['15', 'Cada 15 minutos'],
+          ['30', 'Cada 30 minutos'],
+          ['60', 'Cada hora'],
+        ],
+        i.capturas,
+      ) +
+      '<p>Solo con el juego en primer plano. Al activar las capturas puedes usar Ctrl + Mayús + F8. Algunos juegos no permiten capturas.</p>' +
+      check('fav', 'Juego favorito', i.fav) +
+      (data.prefs.quiet
+        ? ''
+        : check('cien', '100 % conseguido · manual', i.cien)) +
+      area(
+        'favoritos',
+        'Mis favoritos · personajes, música, misiones…',
+        i.favoritos,
+      ) +
+      area('comentario', 'Lo que significa para mí', i.comentario),
+    async ({ titulo, nombre, foto, ...info }) => {
+      const id = await call('game', {
+        id: g?.id,
+        titulo,
+        nombre,
+        foto,
+        info: { ...i, ...info },
+      })
+      if (!g) {
+        data = await call('state')
+        visit(id)
+      }
+    },
+  )
+}
+function editPath(a) {
+  const i = a?.info || {}
+  modal(
+    a ? 'Editar aventura' : 'Nueva aventura',
+    input('nombre', 'Nombre', a?.nombre, 'required') +
+      `<div class="columns">` +
+      input('personaje', 'Personaje o mundo', i.personaje) +
+      input('clase', 'Clase u origen', i.clase) +
+      input('dificultad', 'Dificultad', i.dificultad) +
+      select(
+        'estado',
+        'Estado',
+        ['En curso', 'En pausa', 'Terminada'],
+        i.estado,
+      ) +
+      `</div>` +
+      input('build', 'Build y equipo', i.build) +
+      area('volver', 'Para la próxima sesión', i.volver) +
+      area('detalles', 'Decisiones, compañeros, mods y final', i.detalles),
+    async ({ nombre, ...info }) => {
+      pathId = await call('adventure', {
+        id: a?.id,
+        juego: gameId,
+        nombre,
+        info,
+      })
+      tab = 'diary'
+    },
+  )
+}
+function removeButton(kind, id) {
+  return id ? btn('remove-' + kind, 'Eliminar', 'trash-2', id, 'danger') : ''
+}
+function note(id, m, title = 'Guardar recuerdo') {
+  modal(
+    title,
+    input(
+      'fecha',
+      'Fecha y hora',
+      local(m?.fecha ?? Date.now()),
+      'type="datetime-local" step="1" required',
+    ) +
+      area('nota', '¿Qué quieres recordar?', m?.nota) +
+      (!m
+        ? select('animo', '¿Cómo te lo has pasado?', [
+            '',
+            'Genial',
+            'Bien',
+            'Normal',
+            'Regular',
+            'Mal',
+          ]) + input('actividad', 'Actividad o compañía')
+        : '') +
+      file(m?.imagen ? 'Cambiar imagen' : 'Foto opcional'),
+    ({ fecha, nota, foto, animo, actividad }) =>
+      call('memory', {
+        aventura: id,
+        id: m?.id,
+        fecha: +new Date(fecha),
+        nota: [nota, animo, actividad].filter(Boolean).join('\n'),
+        foto,
+      }),
+    removeButton('memory', m?.id),
+  )
+}
+let slides
+function film(id) {
+  const a = pathFor(id)
+  const photos = memories(id)
+    .filter((m) => m.imagen)
+    .reverse()
+  if (!photos.length)
+    return notify('Añade una foto a esta aventura para empezar.')
+  let index = 0
+  const frame = () => {
+    const m = photos[index++]
+    if (!m) {
+      clearInterval(slides)
+      $('#frame').innerHTML =
+        heading(a.nombre) +
+        `<p>${duration(total(sessions(id)))} · ${photos.length} fotos · ${sessions(id).length} sesiones</p>` +
+        btn('film', 'Volver a ver', 'play', id)
+      return
+    }
+    $('#frame').innerHTML =
+      photo('memory', m.id, 'full') + `<p>${when(m.fecha)} · ${esc(m.nota)}</p>`
+  }
+  modal(game(a.juego).titulo, '<div id="frame"></div>')
+  frame()
+  slides = setInterval(frame, 4500)
+}
+function session(s) {
+  const a = pathFor(s.aventura)
+  modal(
+    'Corregir sesión',
+    select(
+      'aventura',
+      'Aventura',
+      paths(a.juego).map((p) => [p.id, p.nombre]),
+      a.id,
+    ) +
+      input(
+        'inicio',
+        'Inicio',
+        local(s.inicio),
+        'type="datetime-local" step="1" required',
+      ) +
+      input(
+        'fin',
+        'Fin',
+        local(s.fin),
+        'type="datetime-local" step="1" required',
+      ),
+    (f) =>
+      call('session', {
+        id: s.id,
+        aventura: +f.aventura,
+        inicio: +new Date(f.inicio),
+        fin: +new Date(f.fin),
+      }),
+  )
+}
+function editCard(tipo, id, c) {
+  const d = c?.datos || {}
+  const games = data.games.map((g) => [g.id, g.titulo])
+  if (tipo === 'vinculo' && games.length < 2)
+    return notify('Añade un segundo juego para crear una influencia.')
+  const source = id
+    ? `<p>${esc(game(id).titulo)}</p>`
+    : select('juego', 'Juego', games)
+  if (tipo === 'cancion' && !c)
+    return modal(
+      'Vincular música',
+      source + '<p>Se abrirá el selector de archivos de audio.</p>',
+      (f) => call('music', { id: id || +f.juego }),
+    )
+  modal(
+    kinds[tipo],
+    source +
+      (tipo === 'vinculo'
+        ? select(
+            'destino',
+            'Me llevó a jugar a',
+            games.filter(([k]) => k !== id),
+            d.destino || games[1][0],
+          )
+        : '') +
+      input(
+        'nombre',
+        tipo === 'vinculo' ? 'Motivo' : 'Nombre',
+        d.nombre,
+        'required',
+      ) +
+      (tipo === 'personaje'
+        ? input('rol', 'Papel en la historia', d.rol)
+        : '') +
+      (tipo === 'cancion'
+        ? input('lista', 'Lista de reproducción', d.lista)
+        : '') +
+      (['logro', 'reto'].includes(tipo)
+        ? check('hecho', 'Conseguido', d.hecho) +
+          input('fecha', 'Fecha', d.fecha, 'type="date"') +
+          input('rareza', 'Rareza o dificultad personal', d.rareza)
+        : '') +
+      check('destacado', 'Destacar', d.destacado) +
+      area('comentario', 'Mi recuerdo', d.comentario) +
+      file('Imagen'),
+    ({ juego, foto, ...datos }) =>
+      call('card', { id: c?.id, tipo, juego: id || +juego, datos, foto }),
+    removeButton('card', c?.id),
+  )
+}
+const audio = $('audio')
+let playing
+function play(id) {
+  stopSample()
+  const track = by(data.cards, id)
+  playing = id
+  $('#player').hidden = false
+  $('#player strong').textContent = track.datos.nombre
+  audio.src = 'album://music/' + id
+  audio
+    .play()
+    .catch(() =>
+      notify('No se pudo reproducir. Comprueba el archivo original.'),
+    )
+}
+audio.onended = () => {
+  const list = cards('cancion').filter(
+    (c) => c.datos.lista === by(data.cards, playing)?.datos.lista,
+  )
+  const next = list[list.findIndex((c) => c.id === playing) + 1]
+  if (next) play(next.id)
+}
+async function action(key, id) {
+  if (key === 'awards') roomId = 0
+  if (key === 'gallery') {
+    roomId = id
+    go('awards')
+
+    return
+  }
+  if (key === 'roomEdit') return editRoom()
+
+  if (key === 'roomReturn') return visit(roomId)
+  if (key === 'roomClaim') return claimRoom()
+  if (key === 'roomSpin') return ceremony()
+  if (key === 'roomSkip') return finishReveal()
+
+  if (key === 'roomReset') return releaseModel?.reset?.()
+  if (key === 'roomExam') {
+    const stage = $('.stage')
+    const on = stage.classList.toggle('exam')
+    stage.classList.remove('details')
+
+    if (on) stage.querySelector('.world')?.focus({ preventScroll: true })
+    stage.querySelector('[data-act=roomExam]').textContent = on
+      ? 'Volver'
+      : 'Examinar'
+    stage.scrollIntoView({ block: 'center', behavior: 'instant' })
+    return
+  }
+  if (key === 'roomPost') return postcard()
+
+  if (key === 'music') return goMusic(id || (page === 'game' ? gameId : 0))
+  if (key === 'intro') return showIntro(true)
+  if (Object.hasOwn(pages, key) || key === 'settings') return go(key)
+  if (key.startsWith('tab-')) {
+    tab = key.slice(4)
+    draw()
+    return revealMenu('tab')
+  }
+  if (key.startsWith('new-')) return editCard(key.slice(4), id)
+  if (key.startsWith('remove-')) {
+    if (
+      !confirm('¿Eliminar esta entrada de la biblioteca? No podrás deshacerlo.')
+    )
+      return
+    const kind = key.slice(7)
+    await call('remove', { kind, id })
+    if (kind === 'card' && playing === id) {
+      audio.pause()
+      $('#player').hidden = true
+    }
+    $('dialog').close()
+    return refresh()
+  }
+  switch (key) {
+    case 'journeys':
+      return chooseJourney()
+    case 'chooseAdventure':
+      $('dialog').close()
+      return visit(gameId, id)
+    case 'pinJourney': {
+      const aventura = game(gameId).elegida === id ? null : id
+      await call('pin', { juego: gameId, aventura })
+      await refresh()
+      chooseJourney()
+      return
+    }
+    case 'letter':
+      return writeLetter(id)
+    case 'reveal':
+      return openLetter(id)
+    case 'focusMap':
+      focusGame = id
+      draw()
+      return revealMenu('map')
+    case 'cancel':
+      return $('dialog').close()
+    case 'open':
+      return visit(id)
+    case 'openPath':
+      return visit(pathFor(id).juego, id)
+    case 'add':
+      return searchModal()
+    case 'manual': {
+      const inSearch = !!$('#lookup')
+      const target = inSearch ? catalogTarget : null
+      editGame(target)
+      if (inSearch && !target) $('form').elements.titulo.value = previousQuery
+      return
+    }
+    case 'artwork':
+      return searchModal(game(id), game(id).titulo)
+    case 'result':
+      return chooseCatalog(catalogRows[id], catalogTarget)
+    case 'featured':
+      catalogTarget = null
+      previousQuery = ''
+      return chooseCatalog(featuredSet[id])
+    case 'backSearch':
+      return searchModal(catalogTarget, previousQuery)
+    case 'left':
+    case 'right':
+      $('.rail').scrollBy({
+        left: (key === 'right' ? 1 : -1) * $('.rail').clientWidth * 0.8,
+        behavior: animated() ? 'smooth' : 'instant',
+      })
+      return
+    case 'mute':
+      await call('prefs', { ...data.prefs, mute: !data.prefs.mute })
+      await refresh()
+      tone('open')
+      return
+    case 'editGame':
+      return editGame(game(id))
+    case 'addPath':
+      return editPath()
+    case 'editPath':
+      return editPath(pathFor(id))
+    case 'note':
+      return note(id)
+    case 'editNote': {
+      const m = by(data.memories, id)
+      return note(m.aventura, m, 'Editar recuerdo')
+    }
+    case 'duel':
+      return duel()
+    case 'vote': {
+      const g = game(id)
+      await call('game', {
+        id,
+        titulo: g.titulo,
+        info: { ...g.info, votos: (g.info.votos || 0) + 1 },
+      })
+      $('dialog').close()
+      await refresh()
+      return notify('Voto para ' + g.titulo)
+    }
+    case 'day':
+      return showDay(id)
+    case 'film':
+      return film(id)
+    case 'zoom': {
+      const m = by(data.memories, id)
+      return modal(
+        when(m.fecha),
+        photo('memory', id, 'full') + `<p>${esc(m.nota)}</p>`,
+      )
+    }
+    case 'session':
+      return session(by(data.sessions, id))
+    case 'card': {
+      const c = by(data.cards, id)
+      return editCard(c.tipo, c.juego, c)
+    }
+    case 'play':
+      return play(id)
+    case 'steam':
+      return connect(id)
+    case 'disconnect':
+      await call('disconnect', { id })
+      break
+    case 'start':
+      await call('start', { id })
+      break
+    case 'stop':
+      await call('end', { id })
+      await refresh()
+      return note(id, null, 'Sesión terminada · nota opcional')
+    case 'favorite':
+    case 'link':
+    case 'unlink':
+      await call(key, { id })
+      break
+    case 'location':
+      return call('location')
+    case 'backup':
+      if (await call('backup')) notify('Copia de seguridad guardada')
+      return
+    case 'favs':
+      onlyFav = !onlyFav
+      choice = null
+      return draw()
+    case 'roll': {
+      const pool = data.games.filter(
+        (g) =>
+          (!onlyFav || g.info.fav) &&
+          (!filter || filter === g.info.genero) &&
+          !['Abandonado', 'Pendiente de comprar'].includes(g.info.estado),
+      )
+      choice = pool[Math.floor(Math.random() * pool.length)]
+      if (!choice) notify('No hay juegos con esos filtros.')
+      return draw()
+    }
+  }
+  await refresh()
+}
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-act]')
+  if (button)
+    action(button.dataset.act, Number(button.dataset.id)).catch((err) =>
+      notify(err.message),
+    )
+})
+$('form').onsubmit = async (e) => {
+  e.preventDefault()
+  const form = e.target
+  if (!submitForm || form.inert) return
+  const values = Object.fromEntries(new FormData(form))
+  for (const box of form.querySelectorAll('[type=checkbox]'))
+    values[box.name] = box.checked
+  form.inert = true
+  try {
+    if (values.foto) values.foto = await convert(values.foto)
+    await submitForm(values)
+    $('dialog').close()
+    await refresh()
+  } catch (err) {
+    $('#error').textContent = err.message
+    $('#error').scrollIntoView()
+  } finally {
+    form.inert = false
+  }
+}
+$('dialog').oncancel = (e) => {
+  if ($('form').inert) e.preventDefault()
+}
+$('dialog').onclose = () => {
+  if ($('dialog').open) return
+  const password = $('input[type=password]')
+  if (password) password.value = ''
+  clearInterval(slides)
+  ++searchSerial
+  clearTimeout(debounceId)
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'search') {
+    query = e.target.value
+    $('#results').innerHTML = libraryList()
+  }
+})
+document.addEventListener('change', async (e) => {
+  const el = e.target
+  if (el.id === 'mapCenter') {
+    focusGame = +el.value
+    draw()
+    revealMenu('map')
+  }
+  if (el.id === 'filter') {
+    filter = el.value
+    choice = null
+    draw()
+  }
+  if (
+    page === 'settings' &&
+    el.closest('#content') &&
+    (el.type === 'checkbox' || el.name === 'limit' || el.name === 'motion')
+  ) {
+    await call('prefs', {
+      ...data.prefs,
+      [el.name]:
+        el.name === 'motion'
+          ? el.value
+          : el.name === 'limit'
+            ? +el.value
+            : el.checked,
+    })
+    await refresh()
+  }
+})
+document.ondragstart = (e) => {
+  const b = e.target.closest('[draggable=true]')
+  if (b) e.dataTransfer.setData('application/x-game', b.dataset.id)
+}
+document.ondragover = (e) => {
+  if (e.target.closest('.tier')) e.preventDefault()
+}
+document.ondrop = async (e) => {
+  e.preventDefault()
+  const target = e.target.closest('.tier'),
+    g = game(e.dataTransfer.getData('application/x-game'))
+  if (target && g) {
+    await call('game', {
+      id: g.id,
+      titulo: g.titulo,
+      info: { ...g.info, tier: target.dataset.tier },
+    })
+    await refresh()
+  }
+}
+bridge.onChange((msg) => {
+  if (msg) notify(msg)
+  refresh()
+})
+setInterval(tick, 1000)
+const ready = (async () => {
+  featuredSet = (await call('search', { query: '' })).items
+  await refresh()
+})()

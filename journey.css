@@ -1,0 +1,405 @@
+.petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+.petals i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: var(--glow);
+  border-radius: 50%;
+  box-shadow: 0 0 11px 2px var(--glow);
+}
+.petals i:nth-child(odd) {
+  background: var(--gold);
+  width: 3px;
+  height: 3px;
+}
+.adventureBar .pathAction {
+  border: 1px solid color-mix(in srgb, var(--glow) 35%, transparent);
+  background: color-mix(in srgb, var(--glow) 10%, #101926);
+  max-width: 45%;
+  text-align: left;
+}
+.pathAction:after {
+  content: '';
+  border: solid var(--glow);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 4px 11px;
+}
+.journeyChoices {
+  display: grid;
+  gap: 15px;
+  margin-top: 18px;
+}
+.journeyCard {
+  background: #091527;
+  padding: 5px 5px 12px;
+}
+.journeyCard.here {
+  border-color: var(--glow);
+}
+.journeyCard > button:last-child {
+  margin-left: 10px;
+  font-size: 12px;
+}
+.journeyOpen {
+  width: 100%;
+  text-align: left;
+  background: none;
+  display: grid;
+  grid-template-columns: 30% 1fr 22px;
+  gap: 16px;
+  border: none;
+  padding: 10px;
+  margin-bottom: 6px;
+}
+.journeyImage {
+  width: 100%;
+  height: 100px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.journeyOpen strong,
+.journeyOpen span span {
+  display: block;
+}
+.journeyOpen strong {
+  font-size: 20px;
+  margin: 4px 0;
+}
+.journeyOpen small {
+  font-size: 9px;
+  color: var(--glow);
+}
+.journeyOpen span span {
+  font-size: 13px;
+  font-weight: 500;
+  color: #bdcadd;
+}
+.journeyOpen:hover {
+  background: #ffffff0b;
+}
+.journeyCard {
+  animation: rise 0.37s ease both;
+}
+.journeyCard:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.journeyCard:nth-child(3) {
+  animation-delay: 0.12s;
+}
+body[data-page='history'] #bar + .heading {
+  margin-top: 0;
+}
+.atlas {
+  border-radius: 24px;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  padding: 22px;
+  border: 1px solid #ffffff1f;
+  background: #071223;
+}
+.atlas:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 45%, #376c8530, #050c1cca 67%),
+    linear-gradient(180deg, #061126d4, #061126aa),
+    url(assets/odyssey.png) center 36% / cover;
+}
+.atlas:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.38;
+  background:
+    radial-gradient(circle, #fff 0 0.7px, transparent 1.3px) 5px 4px/93px 81px,
+    radial-gradient(circle, #91edff 0 0.8px, transparent 1.3px) 22px 10px/61px
+      113px;
+  animation: sail 35s linear infinite;
+}
+@keyframes sail {
+  to {
+    transform: translateY(-42px);
+  }
+}
+.directions {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6%;
+}
+.mapField {
+  display: grid;
+  grid-template-columns: 28% 44% 28%;
+  align-items: center;
+  position: relative;
+}
+.mapField > svg {
+  grid-column: 1/4;
+  grid-row: 1;
+  width: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.mapField path {
+  stroke: #99ffe6;
+  stroke-width: 1.55;
+  fill: none;
+  stroke-dasharray: 1;
+  animation: drawLine 1s ease-out both;
+  filter: drop-shadow(0 0 6px #67fee7);
+}
+@keyframes drawLine {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.branches {
+  grid-row: 1;
+  display: grid;
+  gap: 16px;
+}
+.branches:first-of-type {
+  grid-column: 1;
+}
+.branches:last-child {
+  grid-column: 3;
+}
+.branch {
+  height: 102px;
+  display: grid;
+  align-content: center;
+  border-radius: 17px;
+  border: 1px solid #87ceea4d;
+  background: #0e2035ee;
+  overflow: hidden;
+  box-shadow: 0 12px 26px #050c164d;
+}
+.branch button {
+  justify-content: flex-start;
+  background: none;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 15px;
+  overflow: hidden;
+}
+.branch .jump {
+  font-size: 16px;
+  line-height: 1.25;
+  max-height: 53px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.branch .reason {
+  color: var(--mint);
+  font-size: 12px;
+  white-space: nowrap;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  display: block;
+}
+.reason img {
+  width: 13px;
+  height: 13px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.branch:focus-within,
+.branch:hover {
+  border-color: var(--mint);
+}
+.branch button:hover {
+  background: #ffffff0c;
+}
+.vacant {
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+.nucleus {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  position: relative;
+  width: clamp(94px, 10vw, 153px);
+  aspect-ratio: 2/3;
+  padding: 0;
+  border: 1px solid #fff8;
+  border-radius: 13px;
+  background: #0c1a31;
+  box-shadow:
+    0 0 45px #73f5e139,
+    0 16px 27px #020917aa;
+}
+.nucleus:before,
+.nucleus:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 168%;
+  aspect-ratio: 1;
+  border: 1px solid #9deedf36;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.nucleus:after {
+  width: 198%;
+  border-color: #9deedf1c;
+}
+.nucleus > img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.nucleus strong {
+  position: absolute;
+  top: calc(100% + 13px);
+  width: 200%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 5px #000;
+  background: #071225cd;
+  border-radius: 22px;
+  padding: 8px;
+}
+.nucleus:hover {
+  box-shadow: 0 0 40px #73f5e17a;
+}
+.atlas > p {
+  text-align: center;
+  font-size: 12px;
+  margin: 24px 0 0;
+}
+#mapCenter {
+  max-width: 55%;
+}
+.capsuleItem {
+  padding: 21px;
+  position: relative;
+  background: linear-gradient(135deg, #102338, #0e1726);
+  isolation: isolate;
+}
+.capsuleItem.ripe {
+  border-color: #ffdc9b7a;
+  background: radial-gradient(circle at 92% 10%, #80512f, #261d20 66%);
+}
+.capsuleItem > .icon {
+  position: absolute;
+  right: 9px;
+  top: 8px;
+  height: 85px;
+  width: 85px;
+  opacity: 0.12;
+  transform: rotate(-18deg);
+  z-index: -1;
+}
+.ripe > .primary {
+  background: #ffdfa9;
+  color: #3a261c;
+}
+.ripe small {
+  color: var(--gold);
+}
+.letter {
+  isolation: isolate;
+  position: relative;
+  padding: 26px;
+  background: linear-gradient(145deg, #fff1d2, #efdbb4);
+  color: #322412;
+  animation: unfold 0.75s ease-out both;
+  transform-origin: top;
+}
+.letter small {
+  color: #81573d;
+}
+.letter h2 {
+  margin: 8px 0 16px;
+}
+.letter p {
+  font:
+    20px/1.6 Georgia,
+    serif;
+  color: #382614;
+}
+.letter .mark {
+  display: block;
+  margin: auto;
+  color: #a47350;
+  filter: none;
+}
+#letterPhoto img {
+  border-radius: 13px;
+  max-height: 220px;
+}
+@keyframes unfold {
+  from {
+    transform: perspective(900px) rotateX(-68deg);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.orbitCaption {
+  position: absolute;
+  top: 21%;
+  right: var(--gutter);
+  z-index: 2;
+  max-width: 35%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid #fff4;
+  background: #09101ebf;
+  color: var(--glow);
+  font-size: 12px;
+  letter-spacing: 1px;
+  font-weight: 700;
+  backdrop-filter: blur(16px);
+  border-radius: 24px;
+  padding: 10px 20px;
+  pointer-events: none;
+}
+.orbitCaption:after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  bottom: 0;
+  height: 2px;
+  background: var(--glow);
+  width: 84%;
+  transform-origin: left;
+  animation: drawBeam 1.4s both;
+}
+@keyframes drawBeam {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@media (max-height: 700px) {
+  .orbitCaption {
+    top: 26%;
+  }
+}

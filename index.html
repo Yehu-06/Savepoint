@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' album: data: https://cdn-images.dzcdn.net; media-src album:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Savepoint</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="console.css" />
+    <link rel="stylesheet" href="resonance.css" />
+    <link rel="stylesheet" href="journey.css" />
+    <link rel="stylesheet" href="museum.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand"><img src="assets/logo.png" alt="" />Savepoint</div>
+      <nav></nav>
+      <div class="bottom">
+        <div id="player" hidden><strong></strong><audio controls></audio></div>
+        <button data-act="settings">
+          <img class="icon" src="assets/icons/settings.svg" alt="" />Ajustes
+        </button>
+      </div>
+    </aside>
+    <main>
+      <div id="bar"></div>
+      <div id="content"></div>
+    </main>
+    <dialog><form></form></dialog>
+    <div role="status" hidden id="toast"></div>
+    <div id="deck" hidden></div>
+    <div id="intro" hidden></div>
+    <script src="resonance.js"></script>
+    <script src="soundtrack.js"></script>
+    <script src="console.js"></script>
+    <script src="journey.js"></script>
+    <script src="assets/exhibit.js"></script>
+    <script src="trophy.js"></script>
+    <script src="signature.js"></script>
+    <script src="encore.js"></script>
+    <script src="museum.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

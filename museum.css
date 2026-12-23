@@ -1,0 +1,716 @@
+.goldTab {
+  color: var(--gold);
+  margin-left: auto;
+}
+.museumTop,
+.hallTools,
+.stageBase,
+.exhibits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.museumTop {
+  padding: 10px 0 25px;
+  color: var(--gold);
+}
+.museumTop .mark {
+  width: 26px;
+  vertical-align: middle;
+  margin-right: 10px;
+  color: var(--gold);
+}
+.museumTop small {
+  color: var(--gold);
+}
+.museumTop h1 {
+  font:
+    normal clamp(38px, 4.6vw, 74px) Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  color: white;
+  margin: 8px 0;
+}
+.museumTop strong {
+  font: 32px Georgia;
+  vertical-align: middle;
+}
+.hallList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr));
+  gap: 18px;
+}
+.hallTile,
+.stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 22px;
+  border: 1px solid #ffffff20;
+  background: #081121;
+}
+.hallTile {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  justify-content: flex-end;
+  aspect-ratio: 1.75;
+  padding: 22px;
+  color: #d6e1f4;
+}
+.hallTile strong {
+  font-size: clamp(20px, 1.9vw, 35px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  color: white;
+}
+.hallTile:before,
+.stage:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 8%, #03071425 28%, #020510ed 100%);
+  z-index: -1;
+}
+.hallBadge {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  border-radius: 25px;
+  background: #050915bb;
+  padding: 7px 12px;
+  color: #ffe1a8;
+  backdrop-filter: blur(14px);
+}
+.hallBg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 0.7s ease;
+}
+.hallTile:hover .hallBg {
+  transform: scale(1.09);
+}
+.hallTile:hover {
+  border-color: #ffdc94ad;
+}
+.hallTools {
+  margin-bottom: 16px;
+}
+.stage {
+  display: grid;
+  grid-template-columns: 29% 42% 29%;
+  min-height: clamp(436px, 61vh, 810px);
+  padding: 0 3% 60px;
+  align-items: center;
+}
+.hallTitle,
+.honor {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+}
+.showcase small {
+  color: var(--beam);
+}
+.hallTitle small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+}
+.hallTitle small:before {
+  content: '';
+  width: 23px;
+  height: 2px;
+  background: var(--beam);
+  box-shadow: 0 0 8px var(--beam);
+}
+.hallTitle h1 {
+  font-size: clamp(28px, 3.55vw, 72px);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  margin: 19px 0;
+  text-wrap: balance;
+  text-shadow: 0 4px 24px #000;
+}
+
+.hallTitle p,
+.honor p {
+  color: #d8e2ed;
+  line-height: 1.6;
+  overflow: auto;
+  max-height: 120px;
+}
+.hallTitle span,
+.steamCount {
+  font-size: 13px;
+  font-weight: 700;
+}
+.steamCount {
+  margin-top: 20px;
+}
+.steamCount progress {
+  display: block;
+  width: 90%;
+  margin-top: 8px;
+  height: 7px;
+  accent-color: var(--beam);
+}
+.plinth {
+  position: absolute;
+  bottom: 1%;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+  display: grid;
+  gap: 5px;
+  text-shadow: 0 2px 10px #000;
+}
+.plinth small {
+  font-weight: 800;
+  letter-spacing: 0.38em;
+  font-size: 16px;
+}
+.won .plinth small {
+  color: #ffdc94;
+}
+.plinth span {
+  font-size: 12px;
+  color: #e5e9f4;
+}
+.honor {
+  border: 1px solid #ffffff24;
+  background: linear-gradient(140deg, #162035a1, #090c17b5);
+  border-radius: 16px;
+  padding: clamp(13px, 1.5vw, 26px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 40px #0003;
+}
+.honor > .icon,
+.prizeImg {
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 17px;
+}
+.prizeImg {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.honor h2 {
+  margin-top: 8px;
+  line-height: 1.2;
+  font-size: clamp(17px, 1.5vw, 26px);
+}
+.honor .link {
+  color: var(--beam);
+}
+.stageBase {
+  position: absolute;
+  bottom: 12px;
+  left: 3%;
+  right: 3%;
+}
+.stageBase button {
+  font-size: 13px;
+  padding: 10px 15px;
+  border-color: #fff2;
+}
+.exhibits {
+  margin: 18px 0;
+}
+.exhibits button {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 15px;
+  padding: 15px 18px;
+  min-height: 100px;
+  border-radius: 16px;
+}
+.exhibits img:not(.icon) {
+  width: 74px;
+  height: 68px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.exhibits .icon {
+  width: 27px;
+  height: 27px;
+}
+.exhibits span {
+  min-width: 0;
+  color: #a6b3c6;
+  font-size: 12px;
+}
+.exhibits strong {
+  color: white;
+  display: block;
+  font-size: 16px;
+  margin: 4px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1050px) {
+  .hallTools button:not(.mini),
+  .stageBase button {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+  .stage {
+    grid-template-columns: 28% 42% 30%;
+    padding-inline: 2%;
+  }
+  .honor p {
+    font-size: 12px;
+  }
+  .hallTitle h1 {
+    font-size: 26px;
+  }
+  .exhibits button {
+    padding: 12px;
+    gap: 9px;
+  }
+  .exhibits small {
+    letter-spacing: 0.8px;
+  }
+  .exhibits img:not(.icon) {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.shelf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-x: auto;
+  margin-bottom: 14px;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.shelf > * {
+  flex: none;
+  white-space: nowrap;
+}
+.shelf button {
+  padding: 5px 16px 5px 6px;
+  border-radius: 10px;
+  background: #0b0f18a6;
+  border: 1px solid #fff3;
+}
+.shelf button[aria-pressed='true'] {
+  color: var(--beam);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px;
+}
+.shelf img:not(.icon) {
+  width: 65px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.record {
+  border-left: 2px solid var(--rim);
+  padding-left: 12px;
+  font-size: 13px;
+  color: #ffe5af;
+  line-height: 1.7;
+  margin-top: 18px;
+}
+.pin {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #ffffff26;
+  padding: 16px 0;
+}
+.pin div {
+  min-width: 0;
+}
+.pin b,
+.pin span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.pin span {
+  color: #d2dbe4;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.pin img {
+  width: 38px;
+  height: 38px;
+  padding: 7px;
+  background: #fff1;
+  border-radius: 8px;
+  margin: 0;
+}
+.honor button {
+  margin-top: 12px;
+}
+.stage .stageBase {
+  z-index: 4;
+}
+.exam .hallTitle,
+.exam .honor,
+.printing .stageBase {
+  visibility: hidden;
+}
+.exam .relic {
+  position: absolute;
+  inset: 0 12% 65px;
+  height: auto;
+  z-index: 3;
+}
+.unseal .hallTitle,
+.unseal .honor,
+.unseal .hallBg {
+  animation: dimRoom 1s forwards;
+}
+.unseal .vault {
+  animation: openVault 2.7s forwards;
+}
+.disclosed .relic {
+  animation: arrival 1.2s ease-out;
+}
+@keyframes dimRoom {
+  to {
+    opacity: 0.17;
+  }
+}
+@keyframes openVault {
+  45% {
+    filter: drop-shadow(0 0 12px var(--rim));
+  }
+  80% {
+    filter: drop-shadow(0 0 45px var(--spark)) brightness(4);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(20px);
+  }
+}
+@keyframes arrival {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.93);
+    filter: brightness(3);
+  }
+}
+@media (max-width: 1050px) {
+  .pin {
+    padding: 10px 0;
+    gap: 8px;
+  }
+  .pin img {
+    width: 29px;
+    height: 29px;
+  }
+  .stageBase .actions {
+    gap: 4px;
+  }
+  .honor {
+    padding: 12px;
+  }
+  .pin b {
+    font-size: 14px;
+  }
+  .hallTools {
+    flex-wrap: wrap;
+  }
+}
+
+.postcardPreview {
+  width: 100%;
+  border-radius: 14px;
+}
+.stage.printing,
+.stage.printing * {
+  animation: none !important;
+  transition: none !important;
+}
+.stage.printing .relic {
+  animation: none !important;
+}
+.stage {
+  --rim: var(--beam);
+  background:
+    radial-gradient(
+      ellipse at 50% 84%,
+      color-mix(in srgb, var(--beam) 20%, transparent),
+      transparent 30%
+    ),
+    radial-gradient(
+      ellipse at 50% 39%,
+      color-mix(in srgb, var(--beam) 16%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      125deg,
+      #090f1a 4%,
+      color-mix(in srgb, var(--spark) 10%, #060b15) 74%,
+      #060912
+    );
+  border-color: color-mix(in srgb, var(--beam) 19%, transparent);
+}
+.stage:before {
+  background: linear-gradient(to bottom, transparent 71%, #0002 72%, #0005);
+}
+.relic {
+  position: relative;
+  height: 100%;
+  min-height: 363px;
+  isolation: isolate;
+}
+.relic:before {
+  content: '';
+  position: absolute;
+  inset: 78% 12% 9%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--beam) 46%, transparent),
+    transparent 69%
+  );
+  filter: blur(8px);
+}
+.world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 90%;
+  cursor: grab;
+  touch-action: pan-y;
+  outline-offset: -3px;
+}
+.world:active {
+  cursor: grabbing;
+}
+.hallTitle h1 {
+  overflow-wrap: anywhere;
+}
+.honor {
+  background: #050a1277;
+  border-color: #fff1;
+}
+.stageBase {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.stageBase > button:first-child {
+  justify-self: start;
+}
+.stageBase .actions {
+  grid-column: 3;
+  justify-self: end;
+}
+.stageBase [data-act='roomReset'] {
+  border: none;
+  background: none;
+  color: #b5c3d6;
+}
+.stageBase [data-act='roomSpin'] {
+  border-color: color-mix(in srgb, var(--beam) 40%, transparent);
+  color: var(--beam);
+}
+.plinth small {
+  color: var(--beam);
+  text-transform: uppercase;
+  letter-spacing: 0.33em;
+}
+.stage .plinth span {
+  color: #c6d1de;
+}
+.vault,
+.flatRelic {
+  position: absolute;
+  inset: 0 0 12%;
+  display: grid;
+  place-items: center;
+}
+.vault:before,
+.vault:after {
+  content: '';
+  position: absolute;
+  width: min(78%, 265px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--beam) 34%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 38px #0005,
+    inset 0 0 50px #0007;
+}
+.vault:after {
+  width: min(61%, 212px);
+  border-style: dashed;
+  opacity: 0.53;
+}
+.vault div {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(125deg, #212939, #070b10);
+  border: 1px solid var(--beam);
+  width: 76px;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border-radius: 16px;
+  box-shadow: 0 0 55px color-mix(in srgb, var(--beam) 26%, transparent);
+}
+.vault img {
+  transform: rotate(-45deg);
+  width: 31px;
+  height: 31px;
+}
+.vault.black:before,
+.vault.black:after {
+  display: none;
+}
+.flatRelic,
+.flat .world,
+.flat [data-act='roomReset'] {
+  display: none;
+}
+.flat .flatRelic {
+  display: grid;
+  color: var(--beam);
+}
+.flatRelic .mark {
+  width: 63%;
+  filter: drop-shadow(0 0 24px var(--beam));
+}
+.record {
+  border-color: var(--beam);
+  color: #e4edf9;
+}
+@media (max-width: 1050px) {
+  .stageBase button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .stageBase .icon {
+    display: none;
+  }
+  .stageBase .actions {
+    gap: 4px;
+  }
+  .stageBase {
+    grid-template-columns: auto auto auto;
+  }
+}
+
+.premiere {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in srgb, var(--beam) 10%, #030711),
+    #010208 74%
+  );
+  display: grid;
+  place-items: center;
+}
+.premiere .fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.premiere .awardModel {
+  position: absolute;
+  top: 7%;
+  height: 72%;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(
+    0 0 24px color-mix(in srgb, var(--beam) 40%, transparent)
+  );
+}
+.premiere .awardModel.fallback {
+  display: grid;
+  place-items: center;
+  color: var(--beam);
+}
+.premiere .awardModel .mark {
+  width: 28vw;
+}
+.premiere .awardName {
+  position: absolute;
+  top: 80%;
+  text-align: center;
+  opacity: 0;
+  max-width: 90%;
+  text-shadow: 0 2px 12px #000;
+}
+.premiere .awardName small {
+  color: var(--beam);
+  font-weight: 800;
+  letter-spacing: 0.46em;
+  font-size: clamp(16px, 2.1vw, 39px);
+}
+.premiere .awardName strong {
+  display: block;
+  color: white;
+  font-size: clamp(16px, 1.45vw, 32px);
+  margin-top: 12px;
+}
+.premiere.lit .awardModel {
+  animation: landEclipse 0.94s cubic-bezier(0.16, 0.76, 0.32, 1) both;
+}
+.premiere.lit .awardName {
+  animation: landEclipse 0.81s 0.38s both;
+}
+.premiere .skip {
+  position: absolute;
+  bottom: 4%;
+  right: 3%;
+}
+.premiere .skip button {
+  background: #050916a8;
+  border: 1px solid #fff3;
+}
+@keyframes landEclipse {
+  from {
+    transform: translateY(25px) scale(0.8);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.tile.cardPlaying .thumb:after {
+  content: '♫';
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 11px;
+  background: #05121ddd;
+  color: #99ffe9;
+  border-radius: 20px;
+  font-size: 18px;
+}
+body:has(.premiere) {
+  overflow: hidden;
+}
