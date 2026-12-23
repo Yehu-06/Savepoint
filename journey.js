@@ -77,61 +77,164 @@ function cancelFlight() {
   for (const effect of transient) effect.cancel()
   transient = []
   $('#travel')?.remove()
+  $('#leavingRail')?.remove()
 }
-function fly(el, frames, duration, delay = 0) {
+function fly(
+  el,
+  frames,
+  duration,
+  delay = 0,
+  easing = 'cubic-bezier(.18,.8,.24,1)',
+) {
   if (!el) return
   const animation = el.animate(frames, {
     duration,
     delay,
     fill: 'backwards',
-    easing: 'cubic-bezier(.18,.8,.24,1)',
+    easing,
   })
+  animation.finished
+    .catch(() => {})
+    .finally(() => {
+      const index = transient.indexOf(animation)
+      if (index >= 0) transient.splice(index, 1)
+    })
   transient.push(animation)
   return animation
+}
+function coverSource(item) {
+  if (!animated() || !item) return null
+  const hit = item.querySelector('.thumb')
+  const image = hit?.querySelector('img.back')
+  if (!image?.naturalWidth || image.hidden) return null
+  const box = hit.getBoundingClientRect()
+  if (
+    !box.width ||
+    box.right <= 0 ||
+    box.left >= innerWidth ||
+    box.bottom <= 0 ||
+    box.top >= innerHeight
+  )
+    return null
+  return { ...box.toJSON(), content: image.outerHTML }
 }
 function travel(source, dest, reverse) {
   if (!source?.width || !dest?.width) return
   const layer = document.createElement('div')
   layer.id = 'travel'
-  layer.innerHTML = source.content + sign('memory')
-  document.body.append(layer)
-  // Keep the sleeve's aspect ratio in both directions.
+  layer.setAttribute('aria-hidden', 'true')
   const cover = reverse ? dest : source
   const hero = reverse ? source : dest
-  const scale = Math.min(hero.width / cover.width, hero.height / cover.height)
-  const dx = hero.left + (hero.width - cover.width * scale) / 2 - cover.left
-  const dy = hero.top + (hero.height - cover.height * scale) / 2 - cover.top
+  const size = Math.min(
+    (hero.width * 0.87) / cover.width,
+    (hero.height * 0.69) / cover.height,
+  )
+  const dx = hero.left + hero.width * 0.5 - cover.left - cover.width * 0.5
+  const dy = hero.top + hero.height * 0.56 - cover.top - cover.height * 0.5
+  const dir = dx < 0 ? -1 : 1
   Object.assign(layer.style, {
     top: cover.top + 'px',
     left: cover.left + 'px',
     width: cover.width + 'px',
     height: cover.height + 'px',
   })
-  const atShelf = { opacity: 1, transform: 'none' }
-  const atScene = {
-    opacity: 0,
-    transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')',
+  // Both arcs share the same ellipse. The far half passes behind the cover.
+  const orbit = (side, path) =>
+    '<svg class="flightArc ' +
+    side +
+    '" viewBox="0 0 200 300"><path pathLength="1" d="' +
+    path +
+    '"/></svg>'
+  layer.innerHTML =
+    orbit('far', 'M-44 226 C-94 146 196 -4 244 74') +
+    '<div class="flightCover">' +
+    source.content +
+    '<i></i></div>' +
+    orbit('near', 'M244 74 C294 154 4 304 -44 226') +
+    sign('memory')
+  if (reverse) layer.querySelector('b')?.remove()
+  const image = layer.querySelector('img')
+  if (image) image.loading = 'eager'
+  document.body.append(layer)
+  const pose = (x, y, s, tilt, roll) =>
+    'perspective(1100px) translate3d(' +
+    x +
+    'px,' +
+    y +
+    'px,0) rotateY(' +
+    tilt * dir +
+    'deg) rotateZ(' +
+    roll * dir +
+    'deg) scale(' +
+    s +
+    ')'
+  const start = {
+    opacity: 1,
+    transform: pose(0, 0, 1, 0, 0),
+    easing: 'ease-in',
   }
-  const mid = {
-    opacity: 0.9,
-    transform:
-      'translate(' +
-      dx * 0.49 +
-      'px,' +
-      (dy * 0.49 - 19) +
-      'px) scale(' +
-      (1 + scale) / 2 +
-      ') rotate(-2deg)',
+  const finish = { opacity: 0, transform: pose(dx, dy, size * 1.09, 0, 0) }
+  const middle = {
+    opacity: 1,
+    transform: pose(dx * 0.56, dy * 0.56 - 28, (1 + size) * 0.51, -17, -4),
   }
+  const frames = reverse
+    ? [finish, middle, start]
+    : [
+        start,
+        {
+          offset: 0.14,
+          opacity: 1,
+          transform: pose(dx * 0.055, dy * 0.055 - 12, 1.075, -7, -2),
+        },
+        { ...middle, offset: 0.36, easing: 'cubic-bezier(.27,.58,.47,1)' },
+        { offset: 0.68, opacity: 1, transform: pose(dx, dy, size, 0, 0) },
+        finish,
+      ]
   const flight = fly(
     layer,
-    reverse ? [atScene, mid, atShelf] : [atShelf, mid, atScene],
-    reverse ? 295 : 405,
+    frames,
+    reverse ? 295 : 650,
+    0,
+    reverse ? 'ease-out' : 'linear',
   )
-  flight.finished.then(
-    () => layer.remove(),
-    () => layer.remove(),
-  )
+  if (!reverse) {
+    fly(
+      layer.querySelector('i'),
+      [{ translate: '-110% 0' }, { translate: '110% 0' }],
+      440,
+      80,
+      'ease-in-out',
+    )
+    for (const [index, path] of [
+      ...layer.querySelectorAll('path[pathLength]'),
+    ].entries()) {
+      fly(
+        path,
+        [
+          { strokeDashoffset: '1', opacity: 0 },
+          { opacity: 1, offset: 0.23 },
+          { strokeDashoffset: '0', opacity: 1, offset: 0.72 },
+          { strokeDashoffset: '-.16', opacity: 0 },
+        ],
+        360,
+        95 + index * 138,
+        'ease-in-out',
+      )
+    }
+    fly(
+      layer.querySelector('.sign'),
+      [
+        { scale: '.1', opacity: 0 },
+        { scale: '1', opacity: 1, offset: 0.45 },
+        { scale: '.2', opacity: 0 },
+      ],
+      300,
+      310,
+      'ease-out',
+    )
+  }
+  flight.onfinish = flight.oncancel = () => layer.remove()
 }
 function revealMenu(kind, prior) {
   cancelFlight()
@@ -148,40 +251,50 @@ function revealMenu(kind, prior) {
     { opacity: 0, transform: 'translateY(10px)' },
     { opacity: 1, transform: 'none' },
   ]
-  if (kind === 'homeDetail') {
-    fly($('.tabs'), [{ opacity: 0 }, { opacity: 1 }], 160)
-    fly($('.tabBody'), [{ opacity: 0 }, { opacity: 1 }], 160)
-    return
-  }
-  if (kind === 'game') {
+  if (kind === 'game' || kind === 'homeDetail') {
+    const home = kind === 'homeDetail'
     const hero = $('.scene')
     const dest = hero.getBoundingClientRect()
-    const origin =
-      source && performance.now() - source.time < 600 ? source : null
-    if (origin)
+    if (source) {
       travel(
-        origin,
+        source,
         {
           ...dest.toJSON(),
-          width: dest.width * 0.31,
-          left: dest.right - dest.width * 0.31,
+          width: dest.width * 0.36,
+          left: dest.left + dest.width * 0.56,
         },
         false,
       )
-    fly(
-      hero,
-      [
-        {
-          clipPath: origin
-            ? 'polygon(65% 0,100% 0,100% 100%,36% 100%)'
-            : 'polygon(0 0,97% 0,94% 100%,0 100%)',
-        },
-        { clipPath: 'polygon(0 0,100% 0,100% 100%,0 100%)' },
-      ],
-      origin ? 320 : 185,
-    )
-    fly(hero.querySelector('section'), rise, 225, origin ? 170 : 0)
-    fly($('.lastEntry'), rise, 180, origin ? 290 : 65)
+      const panorama = [
+        ...hero.querySelectorAll('.sky .back,.homeArt .back'),
+      ].pop()
+      fly(
+        panorama,
+        [{ scale: '1.01' }, { scale: '1.085', offset: 0.55 }, { scale: '1' }],
+        800,
+        0,
+        'ease-in-out',
+      )
+    }
+    if (!home) {
+      fly(
+        hero,
+        [
+          {
+            clipPath: source
+              ? 'polygon(65% 0,100% 0,100% 100%,36% 100%)'
+              : 'polygon(0 0,97% 0,94% 100%,0 100%)',
+          },
+          { clipPath: 'polygon(0 0,100% 0,100% 100%,0 100%)' },
+        ],
+        source ? 440 : 185,
+      )
+      fly(hero.querySelector('section'), rise, 240, source ? 170 : 0)
+    } else {
+      fly(hero.querySelector('.pathName'), rise, 205, 40)
+    }
+    fly($('.tabs'), rise, 210, home ? 55 : 85)
+    fly($('.tabBody'), rise, 275, home ? 105 : 180)
   } else if (kind === 'tab') {
     return
   } else if (kind === 'return') {
@@ -232,26 +345,6 @@ function burst(parent, x, y) {
   }
   setTimeout(() => petals.remove(), 1100)
 }
-document.addEventListener(
-  'click',
-  (e) => {
-    const hit = e.target
-      .closest('.tile[data-act=open] .thumb, .tile[data-act=open]')
-      ?.closest('.tile')
-      ?.querySelector('.thumb')
-    transitionSource = hit
-      ? {
-          ...hit.getBoundingClientRect().toJSON(),
-          time: performance.now(),
-          content:
-            hit.querySelector('img.back')?.outerHTML ||
-            hit.querySelector('.chart')?.outerHTML ||
-            '',
-        }
-      : null
-  },
-  true,
-)
 function chooseJourney() {
   const g = game(gameId)
   const list = paths(gameId)

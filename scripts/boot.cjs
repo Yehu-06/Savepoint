@@ -9,7 +9,12 @@ app.commandLine.appendSwitch('force-device-scale-factor', '1.25')
 app.setPath('userData', profile)
 app.setAppPath(root)
 const tour = process.argv.includes('--menu')
-const out = path.join(root, '.prueba', tour ? 'menu' : 'arranque')
+const flight = process.argv.includes('--flight')
+const out = path.join(
+  root,
+  '.prueba',
+  flight ? 'vuelo' : tour ? 'menu' : 'arranque',
+)
 fs.mkdirSync(out, { recursive: true })
 const db = require('../store.cjs')(path.join(profile, 'biblioteca.sqlite'))
 db.actions.prefs({ mute: true, offline: true, motion: 'full', tray: true })
@@ -82,7 +87,7 @@ app.once('browser-window-created', (_, win) => {
       check(await run("return !!$('#intro canvas')"), 'Arranque en frío')
       check(win.isMaximized(), 'Maximizada')
       console.log(await run('return [innerWidth,innerHeight,devicePixelRatio]'))
-      const start = Date.now(),
+      let start = Date.now(),
         frames = []
       const capture = async () => {
         const { data } = await cdp('Page.captureScreenshot', {
@@ -219,6 +224,56 @@ app.once('browser-window-created', (_, win) => {
         'Bandeja sin intro',
       )
       save('restaurada')
+      if (flight) {
+        frames.length = 0
+        start = Date.now()
+        await until(510)
+        for (const [scene, selector] of [
+          ['inicio', '.rail [data-home][data-id="1"]'],
+          ['biblioteca', '.bookcase .tile[data-id="9"]'],
+        ]) {
+          if (scene === 'biblioteca') await run("go('library')")
+          const point = await run(
+            `const el=$('${selector}');el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});await el.querySelector('img.back').decode();const b=el.querySelector('.thumb').getBoundingClientRect();return {x:Math.round(b.left+b.width*.56),y:Math.round(b.top+b.height*.44)}`,
+          )
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            ...point,
+          })
+          await until(Date.now() - start + 780)
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mousePressed',
+            ...point,
+            button: 'left',
+            clickCount: 1,
+          })
+          await until(Date.now() - start + 85)
+          await cdp('Input.dispatchMouseEvent', {
+            type: 'mouseReleased',
+            ...point,
+            button: 'left',
+            clickCount: 1,
+          })
+          const click = Date.now() - start
+          check(
+            await run(
+              "return !!$('#travel .flightCover img') && page==='game'",
+            ),
+            'Vuelo ' + scene,
+          )
+          await until(click + 421)
+          save('vuelo-' + scene)
+          await until(click + 1210)
+          check(
+            await run("return !$('#travel')&&!$('#leavingRail')"),
+            'Fin ' + scene,
+          )
+          await run("$('#bar h2 button').click()")
+          await until(Date.now() - start + 640)
+        }
+        await run("go('home');highlight($('.rail [data-id=\\\"1\\\"]'))")
+        await wait(450)
+      }
       check(
         await run(`const original=HTMLImageElement.prototype.decode
  const select=id=>highlight(document.querySelector('.rail [data-home][data-id="'+id+'"]'))

@@ -63,3 +63,7 @@ En Inicio, highlight conserva la cabecera y cambia título, datos de las accione
 El módulo de movimiento comparte followCover entre Biblioteca e Inicio. El proceso de compilación extrae los trazos de ocho SVG de Lucide locales para poder animar sus partes. Los otros tres destinos conservan sus propios SVG. Ajustes y el control de tamaño del menú animan el icono completo. animateRail usa el registro de animaciones cancelables existente para responder al ratón, foco de teclado y navegación.
 
 visit transfiere la muestra con carryPreview antes de cambiar de pantalla. Se conserva la solicitud si está en curso. Si no había empezado, se cancela la espera del hover y se solicita al entrar. La salida hacia el botón principal da 520 ms antes del fundido. La siguiente portada cancela la solicitud anterior. Ocultar la aplicación o reproducir audio manualmente interrumpe la muestra. La ficha admite reintentar si falla la consulta o reproducción. Las preferencias de silencio, modo sin conexión y muestras automáticas mantienen prioridad.
+
+## 0.20.0 · Vuelo de portada
+
+visit registra el rectángulo de la portada visible antes de cambiar de vista. revealMenu comparte travel entre Inicio y Biblioteca. La capa temporal conserva la proporción de la portada, separa los dos arcos de la órbita en SVG y deja pasar los clics. La navegación interrumpida elimina la portada y la fila saliente. Si la imagen no está lista o queda fuera de pantalla, se omite el vuelo. Se mantiene la preferencia de movimiento y la limitación durante una partida.

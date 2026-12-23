@@ -69,3 +69,7 @@ La secuencia dura 1720 ms y la salida 240 ms cuando la biblioteca está lista. L
 ## 0.19.0 · Inicio, música y gestos laterales
 
 La respuesta al puntero reutiliza una sola portada activa y limita los cambios de orientación a un frame por ciclo de pantalla. Los gestos laterales son breves, se cancelan al desactivar movimiento y no se repiten en bucle. scripts/boot.cjs --menu capturó 342 imágenes del recorrido en un perfil temporal con escala del 125 %. La prueba decodificó el WebM a 1366 × 768. No mide los FPS de un juego.
+
+## 0.20.0 · Vuelo de portada
+
+La portada tarda 650 ms y la panorámica completa su acercamiento en 800 ms. Son tiempos de diseño. Se animan una sola portada y dos arcos con Web Animations. Se retiran las referencias a las animaciones al terminar o cancelar. La grabación de 158 capturas realizada con scripts/boot.cjs --flight se decodificó a 1366 × 768. No mide la frecuencia de renderizado de la aplicación.

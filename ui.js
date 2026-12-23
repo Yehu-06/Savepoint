@@ -202,6 +202,10 @@ function go(next) {
       .replaceWith(scene.querySelector('section'))
     oldHeader.classList.add('homeDetail')
     scene.replaceWith(oldHeader)
+    if (strip && transitionSource)
+      strip
+        .querySelector('[data-id="' + opening.id + '"] .thumb')
+        ?.style.setProperty('visibility', 'hidden')
     revealMenu('homeDetail', prior)
     if (strip) {
       Object.assign(strip.style, {
@@ -230,14 +234,17 @@ function go(next) {
 }
 function visit(id, a) {
   carryPreview(id)
+  transitionSource = null
   if (page === 'home') {
     const item = $('.rail [data-home][data-id="' + id + '"]')
+    transitionSource = coverSource(item)
     if (item) highlight(item)
     homeReturn = item
       ? { id, x: item.closest('.rail').scrollLeft, y: scrollY }
       : null
   }
   if (page === 'library') {
+    transitionSource = coverSource($('.bookcase .tile[data-id="' + id + '"]'))
     shelfId = id
     shelfReturn = { id, y: scrollY, query, filter, onlyFav }
   }

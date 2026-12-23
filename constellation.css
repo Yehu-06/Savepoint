@@ -614,22 +614,62 @@ body[data-page='game'] .tabs button.selected::after {
   position: fixed;
   pointer-events: none;
   z-index: var(--above);
-  transform-origin: top left;
+  color: color-mix(in srgb, var(--glow, var(--mint)) 24%, #baffef);
+}
+#travel .flightCover {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 6%;
+  box-shadow:
+    0 0 0 1.5px currentColor,
+    0 16px 36px #01081799,
+    0 0 35px color-mix(in srgb, currentColor 34%, transparent);
   background: var(--surface);
 }
 #travel .back {
   z-index: 0;
 }
+#travel .flightCover i {
+  position: absolute;
+  inset: -25% -40%;
+  background: linear-gradient(
+    112deg,
+    transparent 37%,
+    #ffffff18 46%,
+    #fff8 50%,
+    transparent 59%
+  );
+  translate: 110% 0;
+}
+#travel .flightArc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+#travel .flightArc path {
+  opacity: 0;
+}
+#travel .far {
+  opacity: 0.65;
+}
 #travel .sign {
   position: absolute;
-  top: 40%;
-  left: 40%;
-  width: 20%;
+  width: 22%;
   height: auto;
-  color: white;
-  filter: drop-shadow(0 0 12px #fff);
+  right: -11%;
+  top: 49%;
+  color: #edfffb;
+  opacity: 0;
+  filter: drop-shadow(0 0 7px currentColor);
 }
 .resting :is(.glints i, .sigil i, .vinyl, .meter),
 .resting .cardPlaying strong:before {

@@ -71,3 +71,7 @@ Las portadas de Biblioteca se inclinan y reflejan luz al pasar el cursor. La por
 - Vuelven la elevación y el brillo de las portadas de Inicio con inclinación según el cursor.
 - La ficha conserva la muestra al entrar por la portada o por Abrir aventura. Quitar el silencio en la ficha vuelve a solicitar el tema. Si la muestra falla, se puede reintentar.
 - Cada destino del menú lateral tiene un gesto propio. También se animan Ajustes y la flecha para plegar el menú.
+
+## 0.20.0 · Vuelo de portada
+
+La portada se eleva al abrir una aventura desde Inicio o Biblioteca. Una estrella sigue la órbita de Savepoint antes de que la portada se funda con la cabecera. Los controles funcionan durante la transición.

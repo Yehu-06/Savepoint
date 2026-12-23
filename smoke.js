@@ -379,6 +379,20 @@
       assert(first !== second, 'Sin movimiento: ' + property + ' = ' + first)
       console.log(property + ' en movimiento')
     }
+    await until(() => homeCover.querySelector('img.back')?.naturalWidth)
+    homeCover.closest('button').click()
+    await moves($('#travel'), 'transform')
+    assert(
+      $('#travel .flightArc path') && $('#leavingRail')?.inert,
+      'Órbita desde Inicio',
+    )
+    go('home')
+    assert(
+      !$('#travel') &&
+        !$('#leavingRail') &&
+        document.activeElement.dataset.id === '1',
+      'Interrumpir vuelo desde Inicio',
+    )
     go('library')
     await moves($('#content'), 'transform')
     assert($('.bookcase .tile').getAnimations().length, 'Aparición de tarjeta')
@@ -408,7 +422,12 @@
     $('.tiles [data-act=open]').click()
     await moves($('.scene'), 'clipPath')
     await moves($('#travel'), 'transform')
+    assert(
+      $('#travel .near path').getAnimations().length,
+      'Órbita desde Biblioteca',
+    )
     await action('tab-profile')
+    assert(!$('#travel'), 'Interrupción por pestaña')
     await moves($('.tabBody'), 'translate')
     modal('Prueba', '<div class="busy">Preparando biblioteca…</div>')
     await until(() => $('.busy .shiny-text'))
