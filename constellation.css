@@ -376,7 +376,7 @@ aside hr,
   );
   gap: 24px 18px;
 }
-.bookcase:has(> .tile:nth-child(7):last-child) {
+.bookcase:has(> .gameSlot:nth-child(7):last-child) {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .bookcase.dense {
@@ -385,6 +385,32 @@ aside hr,
 .bookcase.list {
   grid-template-columns: 1fr !important;
   gap: 4px;
+}
+.gameSlot {
+  position: relative;
+  min-width: 0;
+}
+.gameSlot .tile {
+  width: 100%;
+}
+.gameSlot .launchTile {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  border-radius: 50%;
+  background: #0a1622ed;
+  border: 1px solid #9af4e980;
+  z-index: 2;
+}
+.gameSlot .launchTile:hover,
+.gameSlot .launchTile:focus-visible {
+  background: #18675f;
+}
+.bookcase.list .launchTile {
+  top: 18px;
+}
+.bookcase.list .gameSlot:has(.launchTile) .tile {
+  padding-right: 62px;
 }
 .bookcase .tile {
   min-width: 0;
@@ -486,7 +512,7 @@ aside hr,
   border-radius: 5px;
 }
 @media (max-width: 1150px) {
-  .bookcase:has(> .tile:nth-child(7):last-child) {
+  .bookcase:has(> .gameSlot:nth-child(7):last-child) {
     grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
   }
 }

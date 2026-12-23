@@ -102,7 +102,7 @@ class WindowClip {
      while(!stop&&!invalid&&wait.ElapsedMilliseconds<1800){
       if(window!=GetForegroundWindow()){
        if(!IsWindowVisible(window)){stop=true;return;}
-       invalid=true;return;
+       stop=true;return;
       }
       if(clock.ElapsedMilliseconds>=ms)return;
       if(clock.IsRunning&&clock.Elapsed.TotalMilliseconds<frames*1000.0/30){Thread.Sleep(2);continue;}
@@ -120,7 +120,7 @@ class WindowClip {
    };
    if(invalid||stop||!Allowed(false))throw new InvalidOperationException("focus");
    capture.StartCapture();
-   using(var guard=new Timer(o=>{if(!stop&&!Allowed(false)){if(!IsWindowVisible(window))stop=true;else invalid=true;}},null,0,80)){
+   using(var guard=new Timer(o=>{if(!stop&&!Allowed(false)){stop=true;}},null,0,80)){
     var action=job.TranscodeAsync();
     while(action.Status==AsyncStatus.Started)Thread.Sleep(20);
     action.GetResults();
@@ -138,11 +138,31 @@ class WindowClip {
    reader.ReadBytes(b);return new MemoryStream(b);
   }
  }
- static void Probe(string path,string thumb){
+ static void Merge(string[] args){
+  var movie=new MediaComposition();
+  double remaining=int.Parse(args[3]);
+  for(int n=args.Length-1;n>=4&&remaining>0;n--){
+   var segment=Wait(MediaClip.CreateFromFileAsync(Wait(StorageFile.GetFileFromPathAsync(args[n]))));
+   double duration=segment.OriginalDuration.TotalMilliseconds;
+   if(duration>remaining)segment.TrimTimeFromStart=TimeSpan.FromMilliseconds(duration-remaining);
+   movie.Clips.Insert(0,segment);
+   remaining-=duration;
+  }
+  if(movie.Duration.TotalMilliseconds<1200)throw new InvalidDataException("short");
+  using(File.Open(args[1],FileMode.CreateNew,FileAccess.Write)){}
+  var target=Wait(StorageFile.GetFileFromPathAsync(args[1]));
+  var profile=movie.CreateDefaultEncodingProfile();
+  profile.Audio=null;
+  var task=movie.RenderToFileAsync(target,MediaTrimmingPreference.Precise,profile);
+  while(task.Status==AsyncStatus.Started)Thread.Sleep(30);
+  if(task.GetResults()!=TranscodeFailureReason.None)throw new InvalidDataException("render");
+  Probe(args[1],args[2],true);
+ }
+ static void Probe(string path,string thumb,bool replay=false){
   var file=Wait(StorageFile.GetFileFromPathAsync(path));
   var clip=Wait(MediaClip.CreateFromFileAsync(file));
   var time=clip.OriginalDuration.TotalMilliseconds;
-  if(time<15000||time>30000)throw new InvalidDataException("duration "+time);
+  if(replay?(time<1000||time>121000):(time<15000||time>30000))throw new InvalidDataException("duration "+time);
   var movie=new MediaComposition();movie.Clips.Add(clip);
   foreach(double point in new double[]{.48,.13,.86}){
    using(var image=Wait(movie.GetThumbnailAsync(TimeSpan.FromMilliseconds(time*point),320,0,VideoFramePrecision.NearestFrame)))
@@ -160,6 +180,7 @@ class WindowClip {
  }
  static int Main(string[] args){
   try{
+   if(args[0]=="merge"){Merge(args);return 0;}
    if(args[0]=="probe"){Probe(args[1],args[2]);return 0;}
    exe=args[1];
    if(args[0]=="watch"){

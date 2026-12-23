@@ -3,7 +3,7 @@ const path = require('node:path')
 const { promisify } = require('node:util')
 const run = promisify(execFile)
 const minute = 60000
-function captures(db, helper, update, onSaved = () => {}) {
+function captures(db, helper, update, onSaved = () => {}, space = () => true) {
   let next = 0,
     previous = '',
     busy = false
@@ -26,6 +26,7 @@ function captures(db, helper, update, onSaved = () => {}) {
     if (!manual) next = Date.now() + delay()
     busy = true
     try {
+      if (!space()) return update('No queda espacio para guardar la captura.')
       const limit = () => (Number(db.preferences().limit) || 512) * 1024 * 1024
       if (db.photoSize() >= limit())
         return update('Límite de fotos alcanzado. Revisa los ajustes.')
@@ -48,7 +49,7 @@ function captures(db, helper, update, onSaved = () => {}) {
           'La captura superaría el límite de fotos. Revisa los ajustes.',
         )
       if (db.lastPhoto(session.aventura) === foto) return
-      db.actions.memory({
+      db.savePhoto(session.id, {
         aventura: session.aventura,
         fecha: Date.now(),
         nota: '',

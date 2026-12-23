@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.23.0
+# Savepoint · Vista previa 0.24.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\retos\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\retos\Savepoint-0.23.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\automatico\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\automatico\Savepoint-0.24.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Jugar hoy
 
@@ -14,7 +14,15 @@ En el menú lateral, pulsa el icono de flechas cruzadas. «Mi biblioteca» utili
 
 La brújula debajo de Biblioteca abre recomendaciones, deseados, filtros y precios de Steam para España. [Configuración de fuentes, pruebas y límites](DESCUBRIR.md).
 
-## Clips sorpresa
+## Juego en segundo plano
+
+Pulsa ▶ en Biblioteca o **Jugar** en la aventura. Savepoint usa el ID de Steam cuando lo conoce. En **Ficha → Configurar inicio** puedes indicar otro ID de Steam, el AppName de Epic, el número de juego de GOG Galaxy o un ejecutable local. Si el seguimiento falla, elige la carpeta exclusiva del juego o vincula el .exe real. El primer arranque local sirve para configurar el ejecutable. Pulsa Jugar de nuevo para abrirlo.
+
+En **Ajustes → Juego en segundo plano** puedes iniciar con Windows, arrancar en la bandeja, minimizar al jugar, gestionar detección, registro, cierre, notificaciones y cambiar los atajos. El arranque con Windows es opcional. Al suspender el equipo se guarda la sesión. Al volver, el monitor puede iniciar otra si el juego sigue abierto.
+
+## Clips y repeticiones
+
+En Configurar clips elige entre clips sorpresa y los últimos 15, 30, 60 o 120 segundos. En modo repetición usa **Ctrl + Mayús + F9** o **Guardar repetición** en la bandeja. Se conserva solo el vídeo disponible del juego. Los cambios de foco, el tiempo de codificación entre fragmentos y el espacio disponible pueden acortarlo. Las repeticiones guardadas van al álbum directamente.
 
 En Ficha vincula el ejecutable del juego y abre Configurar clips. Marca «Permitir clips de este juego» y «Activar captura para los juegos autorizados». Ambos permisos vienen desactivados. Si cambias el ejecutable, vuelve a autorizarlo. Puedes pausar la captura desde la bandeja. Los clips son locales y sin sonido. Mantén el juego en primer plano. Si la captura falla, prueba el modo ventana.
 
@@ -31,8 +39,8 @@ En la aventura, pulsa su nombre para cambiar de partida o crear otra. El menú j
 ## Primera aventura
 
 1. Pulsa **Añadir juego** o **Ctrl + K**. Escribe dos o más caracteres, selecciona el resultado con las flechas y pulsa Intro. Confirma la edición y la tienda en la vista previa. Para crear una ficha sin internet, pulsa **Añadir a mano**. En **Editar juego** puedes ajustar los detalles o buscar imágenes para un juego que ya tienes. En horas anteriores, indica solo las previas al registro local.
-2. En **Ficha**, vincula el .exe del juego. Savepoint consulta las rutas de los procesos cada cinco segundos y no ejecuta el juego. Dos lecturas consecutivas sin el proceso terminan la sesión. Se mide el tiempo abierto, incluidos menús, pausas e inactividad.
-3. Para jugar sin vinculación, usa **Registrar sesión** y **Terminar sesión**. Con una sesión en curso, la X deja Savepoint en la bandeja. Para cerrarlo, elige **Guardar y salir** junto al reloj.
+2. Savepoint consulta procesos cada tres segundos, también si abres el juego fuera de la biblioteca. Una asociación nueva por carpeta requiere dos lecturas coincidentes. Dos lecturas consecutivas sin el proceso terminan la sesión. Se mide el tiempo abierto, incluidos menús, pausas e inactividad.
+3. Para jugar sin vinculación, usa **Registrar sesión** y **Terminar sesión**. Por defecto, la X deja Savepoint en la bandeja. Para cerrarlo, elige **Guardar y salir** junto al reloj.
 4. Pulsa el nombre de la aventura para ver todas las partidas de ese juego. El alfiler fija la que recibirá las próximas sesiones automáticas. Si no has fijado ninguna, se retoma la última con sesiones o la más reciente si aún no has jugado. Abrir una distinta no reasigna las horas de una sesión activa. En **Sesiones** puedes corregir las horas o reasignar una sesión cerrada a otra aventura del mismo juego.
 5. Pulsa **Guardar recuerdo** para importar una foto o escribir una nota. En **Editar aventura** puedes dejar una pista para tu próxima sesión. **Revive tu aventura** muestra una presentación de las fotos en orden cronológico.
 6. En **Colecciones** añade personajes, relaciones entre juegos, logros, retos o música. La música se reproduce desde su ubicación original. Edita cada canción para asignar el nombre de una lista.

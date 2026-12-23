@@ -107,7 +107,7 @@ function library({ db, one, run, all, transaction, now }) {
     })
   const discard = (id) =>
     run(
-      "UPDATE momentos SET estado='discarded' WHERE id=? AND estado IN ('recording','pending')",
+      "UPDATE momentos SET estado='discarded' WHERE id=? AND estado IN ('recording','pending','buffer')",
       id,
     )
   function accept(id, ms, bytes, thumb, random) {
@@ -184,7 +184,7 @@ function library({ db, one, run, all, transaction, now }) {
     clips:
       all(`SELECT m.id,m.sesion,m.estado,m.fecha,m.ms,m.bytes,m.elegido,m.titulo,m.nota,m.recuerdo,coalesce(r.favorito,m.favorito) favorito,
     s.aventura,a.juego,s.inicio,c.closed FROM momentos m JOIN sesiones s ON s.id=m.sesion JOIN aventuras a ON a.id=s.aventura JOIN clip_runs c ON c.sesion=s.id
-    LEFT JOIN recuerdos r ON r.id=m.recuerdo WHERE c.closed IS NOT NULL AND m.estado IN ('pending','saving','saved') ORDER BY m.fecha,m.id`),
+    LEFT JOIN recuerdos r ON r.id=m.recuerdo WHERE (c.closed IS NOT NULL OR m.estado='saved') AND m.estado IN ('pending','saving','saved') ORDER BY m.fecha,m.id`),
     issues: all('SELECT sesion,issue FROM clip_runs WHERE issue IS NOT NULL'),
     usage: one(
       "SELECT coalesce(sum(CASE WHEN estado='saved' THEN bytes ELSE 0 END),0) saved,coalesce(sum(CASE WHEN estado!='saved' THEN bytes ELSE 0 END),0) temp,coalesce(sum(thumb),0) thumbs FROM momentos",
@@ -253,6 +253,7 @@ function service(
     notify,
     update,
     random = Math.random,
+    onClip = () => {},
     probeOverride,
     planFactory = planner,
   },
@@ -452,6 +453,11 @@ function service(
     }
   }
   async function recover() {
+    for (const row of m.all("SELECT * FROM momentos WHERE estado='render'"))
+      attempt(() => fs.unlinkSync(file(row, 'album')))
+    m.run(
+      "UPDATE momentos SET estado='discarded' WHERE estado IN ('buffer','render')",
+    )
     m.transaction(() => {
       m.run(
         "UPDATE clip_runs SET closed=? WHERE sesion IN (SELECT sesion FROM momentos WHERE estado='saving')",
@@ -507,9 +513,108 @@ function service(
       }
     })
   }
+  let rendering
+  function release(state) {
+    if (!state) return
+    for (const row of state.ring.splice(0)) if (!row.held) m.discard(row.id)
+    clean()
+  }
+  async function replay() {
+    const state = current
+    if (!state?.duration || locked || closed)
+      throw Error(
+        'Activa la repetición en los ajustes de clips y autoriza el juego.',
+      )
+    if (rendering) throw Error('Ya se está guardando un clip.')
+    const prefs = cfg()
+    if (free(prefs.base) < (160 + state.duration) * MB)
+      throw Error('Espacio insuficiente para el clip.')
+    const token = { id: state.id }
+    rendering = token
+    const sources = state.ring.slice()
+    for (const r of sources) r.held = true
+    const activeRecord = busy?.state === state ? busy : null
+    let row
+    try {
+      if (!sources.length && !activeRecord)
+        throw Error('El búfer todavía está vacío.')
+      row = m.start(state.id, prefs.base)
+      m.run("UPDATE momentos SET estado='render' WHERE id=?", row.id)
+      if (activeRecord) {
+        activeRecord.keep = true
+        if (activeRecord.proc.stdin.writable)
+          activeRecord.proc.stdin.end('finish\n')
+        const r = await activeRecord.ready
+        if (r) sources.push(r)
+      }
+      if (closed) return
+      if (!sources.length || locked || token.cancel)
+        throw Error('No hay suficiente vídeo de la ventana autorizada.')
+      const dest = file(row, 'album'),
+        thumb = file(row, 'miniaturas')
+      const task = runChild(
+        helper,
+        [
+          'merge',
+          dest,
+          thumb,
+          String(state.duration * 1000),
+          ...sources.map((r) => file(r, 'temporales')),
+        ],
+        90000,
+      )
+      token.proc = task.proc
+      const out = await task.result
+      if (closed) return
+      const ms = Number(/VALID (\d+)/.exec(out)?.[1])
+      if (!ms || token.cancel)
+        throw Error(
+          'No se pudo guardar la repetición. Comprueba el foco y la duración.',
+        )
+      const bytes = fs.statSync(dest).size,
+        thumbSize = fs.statSync(thumb).size
+      const session = m.session(state.id)
+      const date = Math.max(session.inicio, row.fecha - ms)
+      m.transaction(() => {
+        const memory = m.run(
+          "INSERT INTO recuerdos(aventura,fecha,nota,favorito) VALUES(?,?,'',0)",
+          session.aventura,
+          date,
+        ).lastInsertRowid
+        m.run(
+          "UPDATE momentos SET estado='saved',fecha=?,titulo=?,ms=?,bytes=?,thumb=?,recuerdo=? WHERE id=?",
+          date,
+          session.titulo + ' · Repetición',
+          ms,
+          bytes,
+          thumbSize,
+          memory,
+          row.id,
+        )
+        m.run('UPDATE clip_runs SET issue=NULL WHERE sesion=?', state.id)
+      })
+      row = null
+      onClip(session.aventura)
+      update()
+      return ms
+    } finally {
+      rendering = null
+      if (!closed) {
+        if (row) {
+          attempt(() => fs.unlinkSync(file(row, 'album')))
+          m.run("UPDATE momentos SET estado='discarded' WHERE id=?", row.id)
+        }
+        for (const source of sources) {
+          source.held = false
+          if (!state.ring.includes(source)) m.discard(source.id)
+        }
+        clean()
+      }
+    }
+  }
   async function record(state, duration) {
     const { id, exe } = state
-    let row
+    let row, resolveReady, captured
     try {
       const prefs = cfg()
       if (!fs.existsSync(path.dirname(prefs.base)))
@@ -524,6 +629,8 @@ function service(
           'Grabación en pausa por falta de espacio. Revisa los clips pendientes.',
         )
       row = m.start(id, prefs.base)
+      if (state.duration)
+        m.run("UPDATE momentos SET estado='buffer' WHERE id=?", row.id)
       const f = file(row, 'temporales')
       const task = runChild(
         helper,
@@ -535,10 +642,60 @@ function service(
             m.run('UPDATE momentos SET fecha=? WHERE id=?', stamp, row.id)
         },
       )
-      busy = { ...task, id, row }
+      busy = {
+        ...task,
+        id,
+        row,
+        state,
+        ready: new Promise((resolve) => {
+          resolveReady = resolve
+        }),
+      }
       const out = await task.result
       if (closed) return
-      if (!out || busy.cancel) {
+      if (state.duration) {
+        if (!out || busy.cancel || (!busy.keep && state !== current)) {
+          m.discard(row.id)
+          if (
+            !out &&
+            !busy.cancel &&
+            state === current &&
+            state.window &&
+            !busy.keep
+          )
+            fail(
+              id,
+              'No se pudo grabar la ventana. Se reintentará automáticamente.',
+            )
+        } else {
+          row.bytes = fs.statSync(f).size
+          row.ms =
+            (Math.max(1, Number(/FRAMES (\d+)/.exec(out)?.[1]) || 0) * 1000) /
+            30
+          row.held = busy.keep
+          m.run(
+            'UPDATE momentos SET bytes=?,ms=? WHERE id=?',
+            row.bytes,
+            Math.round(row.ms),
+            row.id,
+          )
+          captured = row
+          if (current === state) {
+            state.ring.push(row)
+            let span = state.ring.reduce((n, r) => n + r.ms, 0)
+            while (
+              state.ring.length > 24 ||
+              span - state.ring[0].ms >= state.duration * 1000
+            ) {
+              const oldest = state.ring.shift()
+              span -= oldest.ms
+              if (!oldest.held) m.discard(oldest.id)
+            }
+          }
+          failed = 0
+          problem = ''
+        }
+      } else if (!out || busy.cancel) {
         m.discard(row.id)
         fail(
           id,
@@ -557,10 +714,21 @@ function service(
         e.code ? 'No se puede escribir en la carpeta de clips.' : e.message,
       )
     } finally {
+      resolveReady?.(captured)
       busy = null
       if (!closed) {
         clean()
         finish(id)
+        if (
+          state.duration &&
+          current === state &&
+          state.window &&
+          Date.now() >= backoff
+        )
+          setImmediate(() => {
+            if (!closed && !busy && state === current && state.window)
+              record(state, 10000)
+          })
       }
     }
   }
@@ -582,10 +750,15 @@ function service(
       m.approved(target.id) === target.exe
     if (
       current &&
-      (!permitted || s?.id !== current.id || target.exe !== current.exe)
+      (!permitted ||
+        s?.id !== current.id ||
+        target.exe !== current.exe ||
+        current.duration !== (cfg().replay || 0) ||
+        current.base !== cfg().base)
     ) {
       const old = current
       current = null
+      release(old)
       worker?.kill()
       worker = null
       if (busy?.id === old.id) {
@@ -601,8 +774,20 @@ function service(
         finish(row.sesion)
     }
     if (permitted && !current) {
-      current = { id: s.id, exe: target.exe, plan: planFactory(random) }
-      m.issue(s.id, 'No hubo suficiente tiempo en una ventana compatible.')
+      current = {
+        id: s.id,
+        exe: target.exe,
+        plan: planFactory(random),
+        ring: [],
+        duration: cfg().replay || 0,
+        base: cfg().base,
+      }
+      m.issue(
+        s.id,
+        current.duration
+          ? null
+          : 'No hubo suficiente tiempo en una ventana compatible.',
+      )
       backoff = 0
       failed = 0
       problem = ''
@@ -619,7 +804,11 @@ function service(
       watch(current)
       return
     }
-    const duration = current.plan.tick(delta, !!current.window)
+    const duration = current.duration
+      ? current.window
+        ? 10000
+        : 0
+      : current.plan.tick(delta, !!current.window)
     if (duration) record(current, duration)
   }
   const interval = setInterval(tick, 1000),
@@ -634,6 +823,7 @@ function service(
   }
   return {
     sync,
+    replay,
     snapshot,
     media,
     recover,
@@ -642,7 +832,13 @@ function service(
     ingest,
     lock(value) {
       locked = value
-      if (value) cancel()
+      if (value) {
+        cancel()
+        if (rendering) {
+          rendering.cancel = true
+          rendering.proc?.kill()
+        }
+      }
       sync()
     },
     settings(patch) {
@@ -695,6 +891,8 @@ function service(
       clearInterval(sweep)
       worker?.kill()
       busy?.proc.kill()
+      rendering?.proc?.kill()
+      release(current)
     },
   }
 }

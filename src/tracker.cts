@@ -16,7 +16,11 @@ export interface SessionStore {
   start(id: number, auto: boolean): void
   end(id: number): void
 }
-export function tracker(db: SessionStore, changed: () => void) {
+export function tracker(
+  db: SessionStore,
+  changed: () => void,
+  enabled = () => true,
+) {
   const ignored = new Set<number>()
   let misses = 0
   function sample(paths: string[]) {
@@ -38,6 +42,7 @@ export function tracker(db: SessionStore, changed: () => void) {
       }
       return
     }
+    if (!enabled()) return
     const game = running.find((g) => !ignored.has(g.id))
     if (game) {
       db.start(game.elegida ?? db.lastAdventure(game.id) ?? game.aventura, true)
@@ -58,8 +63,9 @@ export function monitor(
   links: Pick<Link, 'exe'>[],
   receive: (paths: string[]) => void,
   failed: () => void,
+  roots: string[] = [],
 ) {
-  if (!links.length) return undefined
+  if (!links.length && !roots.length) return undefined
   const base = path
     .dirname(__dirname)
     .replace(/app\.asar$/i, 'app.asar.unpacked')
@@ -103,8 +109,11 @@ export function monitor(
       }
   })
   proc.stdin.end(
-    links
-      .map((g) => Buffer.from(path.parse(g.exe).name).toString('base64'))
+    [
+      ...new Set(links.map((g) => path.parse(g.exe).name)),
+      ...roots.map((root) => '@' + root),
+    ]
+      .map((name) => Buffer.from(name).toString('base64'))
       .join('\n') + '\n',
   )
   return stop

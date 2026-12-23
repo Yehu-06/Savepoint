@@ -27,14 +27,23 @@ function open(file, now = Date.now) {
   if (
     version === 1 &&
     file !== ':memory:' &&
-    !one("SELECT 1 FROM sqlite_master WHERE name='discovery'")
+    (!one("SELECT 1 FROM sqlite_master WHERE name='discovery'") ||
+      !one("SELECT 1 FROM sqlite_master WHERE name='fotos_sesion'"))
   ) {
-    const dest = file + '.antes-descubrir-' + now() + '.sqlite'
+    const dest =
+      file +
+      (one("SELECT 1 FROM sqlite_master WHERE name='discovery'")
+        ? '.antes-automatico-'
+        : '.antes-descubrir-') +
+      now() +
+      '.sqlite'
     backup(dest)
     const copy = new DatabaseSync(dest, { readOnly: true })
     try {
       if (copy.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
-        throw Error('No se pudo verificar la copia previa a Descubrir.')
+        throw Error(
+          'No se pudo verificar la copia previa a actualizar la biblioteca.',
+        )
     } finally {
       copy.close()
     }
@@ -82,6 +91,7 @@ function open(file, now = Date.now) {
     'CREATE TABLE IF NOT EXISTS ecos(recuerdo INTEGER PRIMARY KEY REFERENCES recuerdos ON DELETE CASCADE, juego INTEGER REFERENCES juegos, datos TEXT)',
   )
   db.exec(`
+    CREATE TABLE IF NOT EXISTS fotos_sesion(recuerdo INTEGER PRIMARY KEY REFERENCES recuerdos ON DELETE CASCADE,sesion INTEGER NOT NULL REFERENCES sesiones ON DELETE CASCADE);
     CREATE INDEX IF NOT EXISTS aventuras_por_juego ON aventuras(juego,id);
     CREATE TABLE IF NOT EXISTS elegidas(juego INTEGER PRIMARY KEY REFERENCES juegos, aventura INTEGER NOT NULL REFERENCES aventuras);
     CREATE TABLE IF NOT EXISTS capsulas(id INTEGER PRIMARY KEY, aventura INTEGER NOT NULL REFERENCES aventuras,
@@ -240,7 +250,7 @@ function open(file, now = Date.now) {
       paths: unpack(all('SELECT * FROM aventuras ORDER BY id DESC')),
       sessions: all('SELECT * FROM sesiones ORDER BY inicio DESC'),
       memories: all(
-        'SELECT id,aventura,fecha,nota,favorito,foto IS NOT NULL AS imagen FROM recuerdos ORDER BY fecha DESC,id DESC',
+        'SELECT id,aventura,fecha,nota,favorito,foto IS NOT NULL AS imagen,sesion FROM recuerdos LEFT JOIN fotos_sesion ON recuerdo=id ORDER BY fecha DESC,id DESC',
       ),
       cards: unpack(
         all(
@@ -256,6 +266,8 @@ function open(file, now = Date.now) {
       ),
       prefs: preferences(),
     }
+    const launchers = ledger.meta('launchers') || {}
+    for (const g of state.games) g.launch = launchers[g.id]
     const hidden = removedIds()
     state.removedGames = state.games
       .filter((g) => hidden.has(g.id))
@@ -538,8 +550,9 @@ function open(file, now = Date.now) {
           id,
         )
         run(
-          'UPDATE recuerdos SET aventura=? WHERE id IN (SELECT recuerdo FROM momentos WHERE sesion=?)',
+          'UPDATE recuerdos SET aventura=? WHERE id IN (SELECT recuerdo FROM momentos WHERE sesion=? UNION SELECT recuerdo FROM fotos_sesion WHERE sesion=?)',
           aventura,
+          id,
           id,
         )
       })
@@ -724,6 +737,24 @@ function open(file, now = Date.now) {
     },
     pulse() {
       run('UPDATE sesiones SET pulso=? WHERE fin IS NULL', now())
+    },
+    savePhoto(session, entry) {
+      transaction(() => {
+        if (active()?.id !== session) throw Error('Sesión finalizada.')
+        actions.memory(entry)
+        run('INSERT INTO fotos_sesion VALUES(last_insert_rowid(),?)', session)
+      })
+    },
+    registrations() {
+      const hidden = removedIds(),
+        configs = ledger.meta('launchers') || {}
+      return unpack(all('SELECT id,titulo,info,exe FROM juegos'))
+        .filter((g) => !hidden.has(g.id))
+        .map((g) => ({ ...g, launch: configs[g.id] }))
+    },
+    configure(id, launch) {
+      ledger.game(id)
+      ledger.set('launchers', { ...ledger.meta('launchers'), [id]: launch })
     },
     link(id, exe) {
       run('UPDATE juegos SET exe=? WHERE id=?', exe, id)

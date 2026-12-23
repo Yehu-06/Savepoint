@@ -134,7 +134,8 @@ function front(g, a, home, fromHome = false) {
               playing.aventura,
               'primary',
             )
-        : btn('start', 'Registrar sesión', 'play', a.id, 'primary')
+        : btn('playGame', 'Jugar', 'play', g.id, 'primary') +
+          btn('start', 'Registrar sesión', 'clock-3', a.id, 'ghost')
   if (g && !home) {
     const elapsed = total(sessions(a.id))
     return `<header class="scene gameScene ${fromHome ? 'homeScene homeDetail' : 'expedition'}${g.titulo.length > 44 ? ' longName' : ''}"><div class="${fromHome ? 'homeArt' : 'sky'}">${backdrop(g, a)}${fromHome ? '' : arcArt()}</div>${fromHome ? glints() : ''}

@@ -1264,3 +1264,101 @@ test('El borrador no escribe hasta confirmar y rechaza códigos ajenos', async (
   assert.equal(db.ledger.list().length, 9)
   assert.throws(() => p.accept(1, token, codes, false))
 })
+
+test('Configuración y protocolos de lanzamiento sin aceptar argumentos arbitrarios', async (t) => {
+  const { db } = example(t)
+  const {
+    validGame,
+    validFolder,
+    config,
+    play,
+  } = require('./generated/launchers.cjs')
+  const uris = []
+  for (const mode of ['steam', 'epic'])
+    await play(
+      config(mode, mode === 'steam' ? '1234' : 'a:b:c'),
+      null,
+      async (url) => uris.push(url),
+    )
+  assert.deepEqual(uris, [
+    'steam://rungameid/1234',
+    'com.epicgames.launcher://apps/a%3Ab%3Ac?action=launch&silent=true',
+  ])
+  for (const mode of ['steam', 'gog', 'epic', 'other'])
+    assert.throws(() => config(mode, 'id&action=install'))
+  db.configure(1, config('gog', '231'))
+  assert.deepEqual(
+    db.snapshot().games.find((g) => g.id === 1).launch,
+    db.registrations().find((g) => g.id === 1).launch,
+  )
+  assert.equal(validFolder('D:\\'), false)
+  assert.equal(validFolder('D:\\Steam\\steamapps\\common'), false)
+  assert.ok(validGame('D:\\Juego\\game-Win64-Shipping.exe'))
+  for (const name of [
+    'Steam',
+    'GameLauncher',
+    'CrashReportClient',
+    'unins000',
+    'EasyAntiCheat',
+    'updater',
+    'GalaxyClient',
+  ])
+    assert.equal(validGame('D:\\Juego\\' + name + '.exe'), false)
+})
+test('Detección opcional, sesión única y asociación de fotos', (t) => {
+  const { db, advance } = example(t)
+  let enabled = false
+  const path = 'D:\\Juego\\game.exe'
+  db.link(1, path)
+  const w = tracker(
+    db,
+    () => {},
+    () => enabled,
+  )
+  w.sample([path])
+  assert.equal(db.active(), undefined)
+  enabled = true
+  w.sample([path, path])
+  const s = db.active()
+  advance(15000)
+  db.pulse()
+  db.savePhoto(s.id, {
+    aventura: s.aventura,
+    fecha: s.inicio,
+    nota: '',
+    foto: 'data:image/jpeg;base64,/9j/2Q==',
+  })
+  assert.equal(db.snapshot().memories[0].sesion, s.id)
+  w.sample([path])
+  assert.equal(db.active().id, s.id)
+  w.sample([])
+  w.sample([])
+  assert.equal(db.active(), undefined)
+  assert.equal(db.snapshot().sessions.length, 1)
+})
+
+test('Actualización de seguimiento con copia legible y preferencias persistentes', () => {
+  const file = path.join(folder(), 'anterior.sqlite')
+  const old = open(file)
+  old.actions.game({ titulo: 'Prueba', nombre: 'Ruta', info: {} })
+  old.actions.prefs({ detect: true, clipKey: 'Control+Shift+F11' })
+  old.close()
+  const previous = new DatabaseSync(file)
+  previous.exec('DROP TABLE fotos_sesion')
+  previous.close()
+  const next = open(file, () => 2500)
+  assert.equal(next.preferences().clipKey, 'Control+Shift+F11')
+  next.close()
+  const backup = new DatabaseSync(file + '.antes-automatico-2500.sqlite', {
+    readOnly: true,
+  })
+  assert.equal(
+    backup.prepare('PRAGMA integrity_check').get().integrity_check,
+    'ok',
+  )
+  assert.equal(
+    backup.prepare('SELECT titulo FROM juegos').get().titulo,
+    'Prueba',
+  )
+  backup.close()
+})

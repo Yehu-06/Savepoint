@@ -332,7 +332,7 @@ function detail() {
    ${i.nota ? esc(i.nota) + '/10' : ''} ${i.precio ? esc(i.precio) + ' €' : ''} · ${duration(gameTime(g))}</div><p>${esc([i.studio, i.year].filter(Boolean).join(' · '))}</p><p>${esc(i.description)}</p><p>${esc(i.comentario)}</p><p>${esc(i.favoritos)}</p></article>` +
       heading('Seguimiento automático') +
       `<article class="pad"><p>${esc(g.exe || 'Elige el ejecutable del juego. Mientras Savepoint esté abierto, registrará el tiempo desde la detección hasta el cierre.')}</p>
-   <div class="actions">${btn('link', 'Vincular .exe', 'link', g.id)}${g.exe ? btn('unlink', 'Desvincular', 'x', g.id) : ''}</div></article>` +
+   <p>${esc(g.launch?.folder || '')} · ${esc(g.launch?.mode || (i.appid ? 'steam' : 'local'))}</p><div class="actions">${btn('launchSetup', 'Configurar inicio', 'settings', g.id)}${btn('chooseFolder', 'Carpeta del juego', 'folder-open', g.id)}${btn('link', 'Vincular .exe', 'link', g.id)}${g.exe ? btn('unlink', 'Desvincular', 'x', g.id) : ''}</div></article>` +
       gameClips(g) +
       (kept().some((c) => c.juego === g.id)
         ? heading('Clips de todas las aventuras') +
@@ -683,7 +683,56 @@ function choose() {
   )
 }
 function settings() {
+  const keys = Array.from({ length: 12 }, (_, i) => [
+    'Control+Shift+F' + (i + 1),
+    'Ctrl + Mayús + F' + (i + 1),
+  ])
+  const p = data.prefs
   return (
+    heading('Juego en segundo plano') +
+    '<article class="pad">' +
+    check(
+      'detect',
+      'Detectar juegos abiertos desde cualquier plataforma',
+      p.detect !== false,
+    ) +
+    check(
+      'sessionsAuto',
+      'Registrar sesiones al detectar el juego',
+      p.sessionsAuto !== false,
+    ) +
+    check(
+      'minimizePlay',
+      'Minimizar Savepoint al pulsar Jugar',
+      p.minimizePlay !== false,
+    ) +
+    check(
+      'tray',
+      'Seguir en la bandeja al cerrar la ventana',
+      p.tray !== false,
+    ) +
+    check('loginWindows', 'Iniciar con Windows', p.loginWindows) +
+    check('startHidden', 'Arrancar en la bandeja', p.startHidden) +
+    '<p>Usa «Guardar y salir» en la bandeja para finalizar Savepoint. Desactivar la detección o el registro termina la sesión automática en curso.</p>' +
+    check(
+      'notifyMedia',
+      'Notificar al guardar fotos y repeticiones',
+      p.notifyMedia !== false,
+    ) +
+    '<div class="columns">' +
+    select(
+      'photoKey',
+      'Capturar foto',
+      keys,
+      p.photoKey || 'Control+Shift+F8',
+    ) +
+    select(
+      'clipKey',
+      'Guardar repetición',
+      keys,
+      p.clipKey || 'Control+Shift+F9',
+    ) +
+    '</div><p>Los atajos se activan durante la sesión con los permisos de cada juego.</p></article>' +
     clipOptions() +
     heading('Cuenta de Steam') +
     steamAccountPanel() +
@@ -730,7 +779,6 @@ function settings() {
  ${check('quiet', 'Modo disfrutar · ocultar trofeos y retos', data.prefs.quiet)}
  ${check('autoGoals', 'Crear retos automáticamente si hay una guía de Savepoint · sin eventos opcionales', data.prefs.autoGoals)}
  ${check('spoilers', 'Ocultar detalles de todos los logros pendientes', data.prefs.spoilers)}
- ${check('tray', 'Seguir en la bandeja al cerrar la ventana', data.prefs.tray)}
  ${select('limit', 'Pausar capturas automáticas si el álbum alcanza (MB)', [128, 256, 512, 1024, 2048], data.prefs.limit || 512)}
  <p>Con una sesión activa siempre se minimiza a la bandeja. Para salir del todo, usa el icono junto al reloj.</p></article>` +
     heading('Datos y privacidad') +
@@ -745,7 +793,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.23.0</p>`
+    `<p>Savepoint · 0.24.0</p>`
   )
 }
 function tick() {
@@ -928,7 +976,9 @@ function editGame(g) {
         ],
         i.capturas,
       ) +
-      '<p>Solo con el juego en primer plano. Al activar las capturas puedes usar Ctrl + Mayús + F8. Algunos juegos no permiten capturas.</p>' +
+      '<p>Solo con el juego en primer plano. Al activar las capturas puedes usar ' +
+      esc(data.prefs.photoKey || 'Control+Shift+F8') +
+      '. Algunos juegos no permiten capturas.</p>' +
       check('fav', 'Juego favorito', i.fav) +
       area(
         'favoritos',
@@ -1428,6 +1478,48 @@ async function action(key, id) {
     }
     case 'play':
       return play(id)
+    case 'playGame':
+    case 'launchSetup': {
+      const g = game(id)
+      const mode = g.launch?.mode || (g.info.appid ? 'steam' : 'local')
+      if (key === 'playGame' && (mode !== 'local' || g.exe))
+        return call('playGame', { id })
+      return modal(
+        'Iniciar · ' + esc(g.titulo),
+        select(
+          'mode',
+          'Plataforma',
+          [
+            ['local', 'Ejecutable local'],
+            ['steam', 'Steam'],
+            ['epic', 'Epic Games'],
+            ['gog', 'GOG Galaxy'],
+          ],
+          mode,
+        ) +
+          input(
+            'code',
+            'Identificador del juego',
+            g.launch?.code || g.info.appid || '',
+          ).replace('maxlength="100"', 'maxlength="370"') +
+          '<p>Steam y GOG usan un número de juego. En Epic indica el AppName del manifiesto. Para el inicio local elige el .exe del juego al guardar.</p><p>Si la detección falla, vincula el ejecutable real o la carpeta exclusiva del juego en Seguimiento automático. Cambiar la carpeta borra el vínculo y el permiso de vídeo.</p>',
+        async (v) => {
+          if (v.mode === 'local' && !g.exe) {
+            await call('link', { id })
+            const state = await call('state')
+            if (!state.games.find((g) => g.id === id)?.exe) return
+          }
+          await call('configureLaunch', {
+            id,
+            mode: v.mode,
+            code: v.code.trim(),
+          })
+        },
+      )
+    }
+    case 'chooseFolder':
+      await call(key, { id })
+      break
     case 'start':
       await call('start', { id })
       break
@@ -1568,16 +1660,26 @@ document.addEventListener('change', async (e) => {
   if (
     page === 'settings' &&
     el.closest('#content') &&
-    (el.type === 'checkbox' || el.name === 'limit' || el.name === 'motion')
+    (el.type === 'checkbox' ||
+      el.name === 'limit' ||
+      ['motion', 'photoKey', 'clipKey'].includes(el.name))
   ) {
+    if (
+      (el.name === 'photoKey' &&
+        el.value === (data.prefs.clipKey || 'Control+Shift+F9')) ||
+      (el.name === 'clipKey' &&
+        el.value === (data.prefs.photoKey || 'Control+Shift+F8'))
+    ) {
+      notify('Elige dos atajos distintos.')
+      return refresh()
+    }
     await call('prefs', {
       ...data.prefs,
-      [el.name]:
-        el.name === 'motion'
-          ? el.value
-          : el.name === 'limit'
-            ? +el.value
-            : el.checked,
+      [el.name]: ['motion', 'photoKey', 'clipKey'].includes(el.name)
+        ? el.value
+        : el.name === 'limit'
+          ? +el.value
+          : el.checked,
     })
     await refresh()
   }

@@ -9,11 +9,17 @@ class Target:Form{
  int frames;long last,worst;
  [System.Runtime.InteropServices.DllImport("user32.dll")]
  static extern bool SetForegroundWindow(IntPtr window);
+ [System.Runtime.InteropServices.DllImport("user32.dll")]
+ static extern IntPtr GetForegroundWindow();
+ bool live=Environment.GetEnvironmentVariable("TEST_AUTOMATIC")=="1";
  public Target(){
+
  Text="Savepoint · Prueba local de vídeo";Size=new Size(880,500);
  Shown+=(o,e)=>{Activate();Focus();Console.WriteLine("focus "+SetForegroundWindow(Handle));};
  DoubleBuffered=true;timer.Interval=16;
  timer.Tick+=(o,e)=>{
+
+ if(live&&frames%100==0)System.IO.File.AppendAllText("focus.log",sw.ElapsedMilliseconds+" foreground="+(GetForegroundWindow()==Handle)+" active="+(ActiveForm==this)+" visible="+Visible+Environment.NewLine);
  if(sw.Elapsed.TotalSeconds>28)Close();
  if(!second&&sw.Elapsed.TotalSeconds>2&&Environment.GetEnvironmentVariable("TEST_SWITCH")=="1"){
  second=true;new Form{Text="Cambio de ventana",BackColor=Color.Red}.Show();

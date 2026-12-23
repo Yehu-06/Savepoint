@@ -40,6 +40,10 @@ const commands = {
   noticePrefs: [],
   music: ['id'],
   link: ['id'],
+  playGame: ['id'],
+  configureLaunch: ['id'],
+  chooseFolder: ['id'],
+  saveReplay: [],
   unlink: ['id'],
   songs: ['id'],
   deezer: ['id'],
@@ -99,6 +103,12 @@ export function accepts(
   if (p.id !== undefined && !id(p.id)) return false
   if (['search', 'albums', 'cardTheme'].includes(action))
     return typeof p.query === 'string' && p.query.length <= 512
+  if (action === 'configureLaunch')
+    return (
+      typeof p.mode === 'string' &&
+      typeof p.code === 'string' &&
+      p.code.length <= 370
+    )
   if (action === 'discoverSignal')
     return (
       typeof p.signal === 'string' &&
@@ -121,6 +131,9 @@ export function accepts(
     typeof row.favorite === 'boolean'
   if (action === 'momentSettings')
     return (
+      (p.replay === undefined ||
+        (typeof p.replay === 'number' &&
+          [0, 15, 30, 60, 120].includes(p.replay))) &&
       typeof p.enabled === 'boolean' &&
       typeof p.expire === 'boolean' &&
       typeof p.limit === 'number' &&
@@ -184,6 +197,25 @@ export function accepts(
     return typeof p.edition === 'string' && p.edition.length <= 100
   if (action === 'pin') return p.aventura === null || id(p.aventura)
   if (action === 'adventure' && !p.id && !id(p.juego)) return false
+  if (action === 'prefs') {
+    for (const key of [
+      'detect',
+      'sessionsAuto',
+      'minimizePlay',
+      'startHidden',
+      'loginWindows',
+      'notifyMedia',
+      'tray',
+    ])
+      if (p[key] !== undefined && typeof p[key] !== 'boolean') return false
+    for (const key of ['photoKey', 'clipKey'])
+      if (
+        p[key] !== undefined &&
+        (typeof p[key] !== 'string' ||
+          !/^Control\+Shift\+F(?:[1-9]|1[0-2])$/.test(p[key]))
+      )
+        return false
+  }
   if (action === 'game' && (!record(p.info) || typeof p.titulo !== 'string'))
     return false
   if (

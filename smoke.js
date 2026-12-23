@@ -994,6 +994,13 @@
   }
   await send()
   assert(gameId === 1, 'creación')
+  assert(document.querySelector('[data-act=playGame]'), 'Jugar disponible')
+  await action('playGame', 1)
+  set('mode', 'steam')
+  set('code', '1234')
+  await send()
+  assert(game(1).launch.code === '1234', 'Identificador guardado')
+  await call('configureLaunch', { id: 1, mode: 'local', code: '' })
   await action('start', pathId)
   await action('stop', pathId)
   set('nota', 'Mi primer recuerdo')

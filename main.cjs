@@ -28,6 +28,7 @@ for (const k of [
   delete process.env[k]
 let discover
 app.setName('savepoint')
+if (!test) app.setAppUserModelId('local.savepoint.desktop')
 if (test)
   app.setPath(
     'userData',
@@ -54,12 +55,14 @@ let win,
   quitting = false,
   monitorError = false,
   exporting,
+  savingReplay,
   services,
   steam,
   alerts,
   moments
 function show() {
   if (win) {
+    if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
   }
@@ -111,14 +114,41 @@ async function launch() {
       'WindowClip.exe',
     ),
     notify: readyReview,
+    onClip: (id) => services.memory(id),
     update,
   })
   await moments.recover()
   const { powerMonitor } = require('electron')
-  for (const name of ['lock-screen', 'suspend'])
-    powerMonitor.on(name, () => moments.lock(true))
-  for (const name of ['unlock-screen', 'resume'])
-    powerMonitor.on(name, () => moments.lock(false))
+  if (!test) {
+    powerMonitor.on('lock-screen', () => {
+      screenLocked = true
+      moments.lock(true)
+    })
+    powerMonitor.on('unlock-screen', () => {
+      screenLocked = false
+      moments.lock(suspended)
+    })
+    powerMonitor.on('suspend', () => {
+      suspended = true
+      restart()
+      moments.lock(true)
+      const session = db.active()
+      if (session) {
+        db.end(session.aventura)
+        syncShortcut()
+        update('Sesión guardada antes de la suspensión.')
+      }
+    })
+    powerMonitor.on('resume', () => {
+      suspended = false
+      moments.lock(screenLocked)
+      restart()
+    })
+    app.once('will-quit', () => {
+      scan++
+      clearTimeout(retry)
+    })
+  }
   const catalog = require('./catalog.cjs').catalog()
   const provider = require('./discover.cjs')
   const artDir = path.join(app.getPath('userData'), 'discover-art')
@@ -147,7 +177,21 @@ async function launch() {
         require('electron').safeStorage,
         app.getPath('userData'),
       )
-  steam = require('./steam.cjs')(db, update, fetch, announce, { vault })
+  let lastOwned
+  steam = require('./steam.cjs')(
+    db,
+    (msg) => {
+      const stamp = db.ledger.meta('profile')?.date
+      if (stamp !== lastOwned) {
+        lastOwned = stamp
+        restart()
+      }
+      update(msg)
+    },
+    fetch,
+    announce,
+    { vault },
+  )
   services = require('./providers.cjs').providers(db, update, announce, catalog)
   let lastPoll = 0,
     previousGame
@@ -161,19 +205,140 @@ async function launch() {
     }
     previousGame = id
   }
-  const watcher = tracker(db, () => {
-    syncShortcut()
-    update(
-      db.active() ? 'Juego detectado · sesión iniciada' : 'Sesión guardada',
-    )
-  })
+  const launchers = require('./generated/launchers.cjs')
+  let suspended = false,
+    screenLocked = false,
+    scan = 0,
+    retry,
+    detected = null
+  function platform(g) {
+    if (g.launch?.mode) return g.launch
+    if (g.info.appid) return { mode: 'steam', code: String(g.info.appid) }
+    return { mode: 'local', code: '' }
+  }
+  function announceMedia(message) {
+    if (!test && db.preferences().notifyMedia !== false) {
+      const { Notification } = require('electron')
+      if (Notification.isSupported())
+        new Notification({
+          title: 'Savepoint',
+          body: message,
+          silent: true,
+        }).show()
+    }
+    update(message)
+  }
+  function saveReplay() {
+    if (!savingReplay)
+      savingReplay = writeReplay().finally(() => {
+        savingReplay = null
+      })
+    return savingReplay
+  }
+  async function writeReplay() {
+    try {
+      const ms = await moments.replay()
+      if (ms && !quitting)
+        announceMedia('Clip guardado · ' + Math.round(ms / 1000) + ' s')
+    } catch (error) {
+      if (!quitting) announceMedia(error.message)
+    }
+  }
+  const watcher = tracker(
+    db,
+    () => {
+      syncShortcut()
+      update(
+        db.active() ? 'Juego detectado · sesión iniciada' : 'Sesión guardada',
+      )
+    },
+    () => db.preferences().sessionsAuto !== false,
+  )
   function restart() {
     stop?.()
+    clearTimeout(retry)
+    const token = ++scan
     monitorError = false
-    stop = monitor(db.links(), watcher.sample, () => {
+    detected = null
+    if (test || suspended || quitting || db.preferences().detect === false)
+      return
+    const games = db.registrations()
+    const links = db.links().filter((g) => launchers.validGame(g.exe))
+    const roots = new Map()
+    const pending = new Map()
+    function failed() {
+      if (token !== scan || quitting) return
       monitorError = true
-      update('No se pudo consultar la lista de juegos abiertos')
-    })
+      update('Seguimiento interrumpido. Se reintentará en 15 segundos.')
+      clearTimeout(retry)
+      retry = setTimeout(restart, 15000)
+    }
+    function listen() {
+      stop?.()
+      stop = monitor(
+        links,
+        (paths) => {
+          if (token !== scan || suspended || quitting) return
+          const seen = new Set()
+          for (const [root, g] of roots) {
+            if (!g) continue
+            const matches = paths.filter(
+              (exe) =>
+                exe.toLowerCase().startsWith(root) && launchers.validGame(exe),
+            )
+            if (matches.length !== 1) continue
+            const file = matches[0]
+            seen.add(g.id)
+            if (pending.get(g.id) !== file) {
+              pending.set(g.id, file)
+              continue
+            }
+            if (
+              db.links().some((x) => x.exe.toLowerCase() === file.toLowerCase())
+            )
+              continue
+            db.link(g.id, file)
+            roots.delete(root)
+            setImmediate(() => {
+              if (token === scan && !quitting) {
+                restart()
+                update()
+              }
+            })
+          }
+          for (const id of pending.keys()) if (!seen.has(id)) pending.delete(id)
+          const found = links.find(
+            (g) =>
+              paths.some((p) => p.toLowerCase() === g.exe.toLowerCase()) &&
+              launchers.validGame(g.exe),
+          )
+          if (detected !== found?.id) {
+            detected = found?.id
+            trayMenu()
+          }
+          watcher.sample(paths.filter(launchers.validGame))
+        },
+        failed,
+        [...roots.keys()],
+      )
+    }
+    listen()
+    if (!games.some((g) => !g.exe && !g.launch?.ignore)) return
+    ;(async () => {
+      const dirs = await launchers.installations()
+      for (const game of games) {
+        if (token !== scan || quitting) return
+        if (game.exe || game.launch?.ignore) continue
+        const spec = platform(game)
+        let dir = game.launch?.folder || dirs.get(spec.mode + ':' + spec.code)
+        if (!dir && spec.mode === 'gog')
+          dir = await launchers.gogFolder(spec.code)
+        if (!dir || !launchers.validFolder(dir)) continue
+        const root = path.resolve(dir).toLowerCase() + path.sep
+        roots.set(root, roots.has(root) ? null : game)
+      }
+      if (token === scan && !quitting && roots.size) listen()
+    })().catch(failed)
   }
   restart()
   const capture = require('./capture.cjs')(
@@ -185,16 +350,23 @@ async function launch() {
       'WindowPhoto.exe',
     ),
     update,
-    (id) => services.memory(id),
+    (id) => {
+      services.memory(id)
+      announceMedia('Captura guardada')
+    },
+    () =>
+      test ||
+      fs.statfsSync(path.dirname(file)).bavail *
+        fs.statfsSync(path.dirname(file)).bsize >
+        16 * 1024 * 1024,
   )
-  const shortcut = 'Control+Shift+F8'
+  const shortcuts = new Set()
   function syncShortcut() {
-    moments.sync()
-    services.watch()
     const current = db.active()
     if (current && !beat)
       beat = setInterval(() => {
         db.pulse()
+        trayMenu()
         capture()
         poll()
       }, 15000)
@@ -203,15 +375,36 @@ async function launch() {
       beat = undefined
     }
     poll()
+    for (const key of shortcuts) globalShortcut.unregister(key)
+    shortcuts.clear()
+    const prefs = db.preferences()
     const target = current && db.target(current.aventura)
-    if (!test && target?.exe && target.info.capturas) {
+    function bind(key, fn) {
+      try {
+        if (globalShortcut.register(key, fn)) {
+          shortcuts.add(key)
+          return
+        }
+      } catch {}
+      announceMedia('Atajo ocupado · ' + key)
+    }
+    if (!test && target?.exe) {
+      if (target.info.capturas)
+        bind(prefs.photoKey || 'Control+Shift+F8', () => capture(true))
       if (
-        !globalShortcut.isRegistered(shortcut) &&
-        !globalShortcut.register(shortcut, () => capture(true))
+        db.moments.config().enabled &&
+        db.moments.config().replay &&
+        db.moments.approved(target.id) === target.exe
       )
-        update('Atajo de captura ocupado')
-    } else if (globalShortcut.isRegistered(shortcut))
-      globalShortcut.unregister(shortcut)
+        bind(prefs.clipKey || 'Control+Shift+F9', saveReplay)
+    }
+    trayMenu()
+    services.watch()
+    try {
+      moments.sync()
+    } catch {
+      update('No se pudo iniciar el grabador. La sesión continúa.')
+    }
   }
   alerts = require('./alerts.cjs')(db, () => win, test, capture)
   syncShortcut()
@@ -384,7 +577,7 @@ async function launch() {
   }
   const prefs = db.preferences()
   const intro =
-    test || prefs.skipIntro || db.active()
+    test || prefs.startHidden || prefs.skipIntro || db.active()
       ? ''
       : prefs.motion || (prefs.still ? 'reduced' : 'system')
   win = new BrowserWindow({
@@ -425,20 +618,52 @@ async function launch() {
   win.webContents.session.setPermissionRequestHandler((_, __, cb) => cb(false))
   function trayMenu() {
     if (!tray) return
-    const enabled = db.moments.config().enabled
+    const { enabled, replay } = db.moments.config()
+    const session = db.active()
+    const target = session && db.target(session.aventura)
+    const gameId = target?.id || detected
+    const elapsed = session
+      ? Math.floor((Date.now() - session.inicio) / 1000)
+      : 0
+    const status = gameId
+      ? db.ledger.game(gameId).title.replaceAll('&', '&&') +
+        (session
+          ? ' · ' + Math.floor(elapsed / 60) + ' min ' + (elapsed % 60) + ' s'
+          : ' · detectado')
+      : 'Sin juego activo'
+    const detect = db.preferences().detect !== false
     tray.setToolTip(
       'Savepoint · Clips ' + (enabled ? 'habilitados' : 'en pausa'),
     )
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: 'Abrir Savepoint', click: show },
+        { label: status, enabled: false },
+        { type: 'separator' },
         {
-          label: enabled
-            ? 'Pausar clips sorpresa'
-            : 'Reanudar clips autorizados',
+          label: 'Guardar repetición',
+          enabled: !!(
+            target?.exe &&
+            enabled &&
+            replay &&
+            db.moments.approved(target.id) === target.exe
+          ),
+          click: saveReplay,
+        },
+        {
+          label: 'Detección de juegos',
+          type: 'checkbox',
+          checked: detect,
+          click: () => {
+            applyPrefs({ ...db.preferences(), detect: !detect })
+            update()
+          },
+        },
+        {
+          label: enabled ? 'Pausar grabación' : 'Reanudar clips autorizados',
           click: () => {
             moments.settings({ enabled: !enabled })
-            trayMenu()
+            syncShortcut()
             update()
           },
         },
@@ -463,7 +688,7 @@ async function launch() {
           JSON.stringify({ width, height, maximized: win.isMaximized() }),
         )
       } catch {}
-    if (!quitting && (db.active() || db.preferences().tray)) {
+    if (!quitting && !test && db.preferences().tray !== false) {
       e.preventDefault()
       win.hide()
       tray?.displayBalloon({
@@ -539,8 +764,49 @@ async function launch() {
       return require('electron').shell.openExternal(url)
     }
     switch (action) {
+      case 'saveReplay':
+        return saveReplay()
+      case 'playGame':
+      case 'chooseFolder':
+      case 'configureLaunch': {
+        const g = db.registrations().find((g) => g.id === p.id)
+        if (!g) throw Error('Juego no disponible.')
+        const spec = platform(g)
+        if (action === 'playGame') {
+          if (test || db.active())
+            throw Error('Termina primero la sesión activa.')
+          await launchers.play(spec, g.exe, (url) =>
+            require('electron').shell.openExternal(url),
+          )
+          if (db.preferences().minimizePlay !== false) win.minimize()
+          return
+        }
+        if (db.active()) throw Error('Termina primero la sesión activa.')
+        if (action === 'chooseFolder') {
+          const r = await dialog.showOpenDialog(win, {
+            properties: ['openDirectory'],
+            title: 'Carpeta exclusiva del juego',
+          })
+          if (r.canceled) return
+          const folder = path.resolve(r.filePaths[0])
+          if (db.active() || !launchers.validFolder(folder))
+            throw Error(
+              'Elige solo la carpeta de instalación del juego y sin sesión activa.',
+            )
+          db.moments.permit(g.id, false)
+          db.link(g.id, null)
+          db.configure(g.id, { ...spec, folder, ignore: false })
+        } else {
+          const next = launchers.config(p.mode, p.code)
+          db.configure(g.id, { ...next, folder: spec.folder })
+        }
+        restart()
+        return
+      }
       case 'momentPermit':
-        return moments.permit(p.id, p.value)
+        moments.permit(p.id, p.value)
+        syncShortcut()
+        return
       case 'momentReview':
         return moments.review(p.id, p.value)
       case 'momentDraft':
@@ -556,8 +822,9 @@ async function launch() {
           enabled: p.enabled,
           limit: p.limit,
           expire: p.expire,
+          replay: p.replay ?? 0,
         })
-        trayMenu()
+        syncShortcut()
         return
       case 'momentFolder': {
         const r = await dialog.showOpenDialog(win, {
@@ -922,7 +1189,8 @@ async function launch() {
         if (result.canceled) return
         exe = result.filePaths[0]
         if (
-          !/^[a-z]:\\.+\.exe$/i.test(exe) ||
+          !launchers.validGame(exe) ||
+          db.active() ||
           db
             .links()
             .some(
@@ -932,7 +1200,10 @@ async function launch() {
           throw Error('Elige un ejecutable que no esté vinculado a otro juego.')
       }
       db.moments.permit(p.id, false)
+      const game = db.registrations().find((g) => g.id === p.id)
+      if (!game) throw Error('Juego no disponible.')
       db.link(p.id, exe)
+      db.configure(p.id, { ...platform(game), ignore: !exe })
       restart()
       return
     }
@@ -943,12 +1214,32 @@ async function launch() {
       db.preferences().offline &&
       !p.offline &&
       steam.online()
-    const result = db.actions[action](p)
+    const result = action === 'prefs' ? applyPrefs(p) : db.actions[action](p)
+    if (action === 'game') restart()
     if (resumeSteam)
       steam.refresh().catch(() => update('No se pudo actualizar Steam.'))
     if (action === 'memory') services.memory(p.aventura)
     if (['start', 'end', 'game'].includes(action)) syncShortcut()
     return result
+  }
+  function applyPrefs(p) {
+    const old = db.preferences()
+    if (
+      (p.photoKey || 'Control+Shift+F8') === (p.clipKey || 'Control+Shift+F9')
+    )
+      throw Error('Elige dos atajos distintos.')
+    if (!test && !!old.loginWindows !== !!p.loginWindows)
+      app.setLoginItemSettings({
+        openAtLogin: !!p.loginWindows,
+        path: process.execPath,
+        args: app.isPackaged ? [] : [app.getAppPath()],
+      })
+    db.actions.prefs(p)
+    const s = db.active()
+    if (s?.auto && (p.detect === false || p.sessionsAuto === false))
+      db.end(s.aventura)
+    if (old.detect !== p.detect) restart()
+    syncShortcut()
   }
   ipcMain.handle('savepoint', async (event, action, p) => {
     if (
@@ -983,8 +1274,10 @@ async function launch() {
     console.log('Interfaz verificada')
     app.quit()
   } else {
-    if (maximized) win.maximize()
-    show()
+    if (!prefs.startHidden) {
+      if (maximized) win.maximize()
+      show()
+    }
     steam.restore().catch(() => update('Comprueba tu sesión de Steam.'))
   }
 }
@@ -1001,6 +1294,14 @@ else {
     })
 }
 app.on('before-quit', (event) => {
+  if (savingReplay) {
+    event.preventDefault()
+    savingReplay.then(
+      () => app.quit(),
+      () => app.quit(),
+    )
+    return
+  }
   if (exporting) {
     event.preventDefault()
     exporting.then(

@@ -22,9 +22,9 @@ const clipTitle = (c) => c.titulo || game(c.juego).titulo + ' · ' + clipTime(c)
 function clipOptions() {
   const m = data.moments
   return (
-    heading('Clips sorpresa') +
+    heading('Clips y repeticiones') +
     `<article class="pad clipSetup"><div class="row"><strong>${m.enabled ? 'Activados para ' + m.approved.length + ' juegos' : 'En pausa'}</strong>${btn('mc-options', 'Configurar', 'sliders-horizontal')}</div>
- <p>Vídeos locales de 15–30 s sin sonido. Autoriza cada ejecutable en la pestaña Ficha de su juego.</p>
+ <p>${m.replay ? 'Repetición de hasta ' + m.replay + ' s' : 'Clips sorpresa de 15–30 s'} · Vídeo local sin sonido. Autoriza cada ejecutable en la pestaña Ficha de su juego.</p>
  <p>${esc(m.base)}</p><p>Temporales · ${sizeText(m.usage.temp)} de ${m.limit} MB　/　Guardados · ${sizeText(m.usage.saved)}　/　Miniaturas · ${sizeText(m.usage.thumbs)}　/　Libres · ${sizeText(m.free)}</p>
  <p>${esc(m.problem || (m.recording ? 'Grabando una ventana autorizada.' : 'Sin grabación en curso.'))}</p>
  ${btn('mc-folder', 'Carpeta para los próximos clips', 'folder-open')}
@@ -36,8 +36,8 @@ function configureClips(g) {
     allowed = g && m.approved.includes(g.id)
   modal(
     g ? 'Clips · ' + g.titulo : 'Clips sorpresa',
-    '<p>Solo se graba la ventana del ejecutable autorizado en primer plano, en fragmentos aleatorios de 15 a 30 segundos. Sin micrófono, sonido del sistema ni escritorio. Windows puede señalar la ventana capturada.</p>' +
-      '<p>Deja Savepoint abierto. Puedes pausar los clips desde la bandeja. Al terminar elige hasta tres por sesión.</p><p class="clipPath">' +
+    '<p>Solo se graba la ventana del ejecutable autorizado en primer plano. Sin micrófono, sonido del sistema ni escritorio. Windows puede señalar la ventana capturada.</p>' +
+      '<p>Deja Savepoint abierto. Puedes pausar los clips desde la bandeja. Con clips sorpresa podrás elegir hasta tres al terminar.</p><p class="clipPath">' +
       esc(m.base) +
       '</p>' +
       (g
@@ -57,6 +57,21 @@ function configureClips(g) {
         m.expire,
       ) +
       select(
+        'replay',
+        'Modo de grabación',
+        [
+          [0, 'Clips sorpresa'],
+          [15, 'Últimos 15 segundos'],
+          [30, 'Últimos 30 segundos'],
+          [60, 'Último minuto'],
+          [120, 'Últimos 2 minutos'],
+        ],
+        m.replay || 0,
+      ) +
+      '<p>En modo repetición, pulsa ' +
+      esc(data.prefs.clipKey || 'Control+Shift+F9') +
+      ' para guardar el vídeo disponible en el álbum. Solo se graba la ventana autorizada en primer plano, sin audio. El espacio temporal limita la duración.</p>' +
+      select(
         'limit',
         'Espacio temporal máximo (MB)',
         [256, 512, 1024, 2048, 4096],
@@ -67,6 +82,7 @@ function configureClips(g) {
       if (g) await call('momentPermit', { id: g.id, value: v.allowed })
       await call('momentSettings', {
         enabled: v.enabled,
+        replay: +v.replay,
         expire: v.expire,
         limit: +v.limit,
       })
