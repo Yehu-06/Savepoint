@@ -48,3 +48,7 @@ Ensayo local en memoria con 1.000 fichas sintéticas. La incorporación de juego
 Prueba local de una apertura de Cyberpunk 2077 en una biblioteca de siete títulos con los mismos datos, resolución y equipo. El intervalo síncrono del clic hasta devolver el control al navegador fue de 5,7 a 3,5 ms a 1366 × 768 y de 5,0 a 5,0 ms a 1920 × 1080. Durante los siguientes 550 ms se contaron 88 frente a 99 y 98 frente a 98 callbacks requestAnimationFrame respectivamente. Son observaciones puntuales con una ventana de prueba sin foco, sensibles a caché, carga y orden de ejecución. No son fotogramas presentados ni una medición aislada de GPU. La transición de ficha termina en 470 ms frente a los 960 ms del escalado anterior.
 
 node scripts/bench.cjs --cycle --linked registró ventana oculta, seguimiento activo, cero animaciones activas, motor 3D sin cargar y reanudación verificada. Tiempo de arranque en esa ejecución de 262 ms.
+
+## 0.13.0 · Clips sorpresa
+
+En espera, WindowClip consumió 0,03125 s de CPU en 53 s y alcanzó 18,82 MB residentes en la última muestra. El benchmark general con la ventana oculta registró 151,46 MiB privados sin juego y 151,49 MiB con juego vinculado. El benchmark general no mide la grabación. Ver CLIPS.md para los límites y pruebas pendientes.

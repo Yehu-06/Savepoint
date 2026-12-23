@@ -1,0 +1,287 @@
+.clipSetup,
+.clipPath,
+.clipCard {
+  overflow-wrap: anywhere;
+}
+.clipInbox {
+  margin: 0 0 32px;
+}
+.clipInbox > button {
+  width: 100%;
+  margin-bottom: 10px;
+  text-align: left;
+  justify-content: flex-start;
+  background: linear-gradient(110deg, #133338, #122134);
+  gap: 18px;
+}
+.clipInbox img:first-child {
+  width: 62px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.clipInbox span {
+  flex: 1;
+}
+.clipInbox small,
+.reelBar small {
+  display: block;
+  color: var(--quiet);
+  margin-top: 5px;
+  font-size: 13px;
+}
+.clipInvitation {
+  position: relative;
+  margin: 20px 0;
+}
+.clipInvitation button {
+  border: 1px solid #99ffdf55;
+  color: var(--mint);
+}
+.albumMode {
+  margin: 20px 0;
+}
+dialog:has(.reel) {
+  width: min(1210px, 96vw);
+  max-height: 96vh;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 86% 20%, #19394a, transparent 58%), var(--ink);
+  border: 1px solid #81dcc547;
+}
+dialog:has(.reel) form {
+  padding: 20px 26px 0;
+}
+dialog:has(.reel) .heading {
+  margin: 0;
+}
+dialog:has(.reel) h2 {
+  font-size: clamp(22px, 2.4vw, 36px);
+  letter-spacing: -0.04em;
+}
+.reelHeading {
+  font-size: 14px;
+  color: var(--quiet);
+  margin: 8px 0 18px;
+}
+.projection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(248px, 23vw, 324px);
+  align-items: center;
+  gap: 26px;
+}
+dialog:has(#filmPlayer):not(:has(.reel)) {
+  width: min(920px, 94vw);
+}
+#filmPlayer {
+  display: block;
+  aspect-ratio: 16/9;
+  width: 100%;
+  max-height: 48vh;
+  object-fit: contain;
+  background: #02050a;
+  border-radius: 12px;
+}
+#filmPlayer:fullscreen {
+  max-height: none;
+  height: 100%;
+  border-radius: 0;
+}
+.program h3 {
+  margin: 14px 0 6px;
+  font: italic 32px var(--editorial);
+}
+.program p {
+  font-size: 14px;
+  margin: 6px 0;
+}
+#clipCaption {
+  font-size: 13px;
+  color: var(--mint);
+}
+#clipDetails label {
+  margin: 9px 0;
+  font-size: 13px;
+}
+#clipDetails textarea,
+#clipDetails input[type='text'],
+#filmTitle {
+  margin-top: 4px;
+  padding: 8px;
+  font-size: 14px;
+  min-height: 0;
+}
+#clipDetails textarea {
+  height: 56px;
+  resize: vertical;
+}
+.filmstrip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 16px 3px;
+  scroll-snap-type: x proximity;
+}
+.filmstrip > div {
+  flex: 0 0 max(145px, calc((100% - 60px) / 6));
+  position: relative;
+  scroll-snap-align: start;
+}
+.filmThumb {
+  padding: 0;
+  width: 100%;
+  display: block;
+  border-radius: 9px;
+  background: #0d192b;
+  text-align: left;
+  overflow: hidden;
+}
+.filmThumb[aria-current='true'] {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 1px var(--mint);
+}
+.filmThumb img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.filmThumb span {
+  display: block;
+  font-size: 12px;
+  padding: 6px 9px;
+  color: #ddedf8;
+}
+.clipStar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 5px;
+  border-radius: 50%;
+  background: #081528e6;
+  color: #fff;
+  border: 1px solid #fff6;
+}
+.clipStar[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--mint);
+  box-shadow: 0 0 18px #76e8d986;
+}
+.reelBar {
+  position: sticky;
+  bottom: 0;
+  background: #081324;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+  z-index: 2;
+}
+.reelBar > div {
+  margin-right: auto;
+}
+.reelBar b {
+  color: var(--mint);
+}
+.reelBar button {
+  font-size: 14px;
+}
+.reelBar button:disabled {
+  opacity: 0.5;
+}
+dialog:has(.reel) #error:not(:empty) {
+  position: sticky;
+  bottom: 74px;
+  padding: 10px;
+  background: #462532;
+  color: #ffdcde;
+  z-index: 4;
+}
+.clipCard {
+  overflow: hidden;
+  padding: 0;
+}
+.clipCard > button {
+  width: 100%;
+  padding: 0;
+  display: block;
+  position: relative;
+  border: none;
+  overflow: hidden;
+}
+.clipCard > button img:first-child {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.clipCard > button .icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 46px;
+  height: 46px;
+  background: #fff9;
+  padding: 12px;
+  border-radius: 50%;
+}
+.clipCard > button time {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  color: white;
+  background: #060d19cc;
+  padding: 5px;
+  border-radius: 6px;
+}
+.latestClip {
+  max-width: 560px;
+}
+.clipCard .pad {
+  padding: 14px 18px;
+}
+@media (max-height: 800px) {
+  dialog:has(.reel) form {
+    padding: 13px 20px 0;
+  }
+  .reelHeading {
+    margin: 4px 0 8px;
+  }
+  .program h3 {
+    font-size: 25px;
+    margin: 5px 0;
+  }
+  .filmstrip {
+    padding: 10px 3px;
+  }
+  .reelBar {
+    padding: 10px 0;
+  }
+  .reelBar button {
+    padding: 10px 12px;
+  }
+  #filmPlayer {
+    max-height: 43vh;
+  }
+}
+@media (max-width: 850px) {
+  .projection {
+    grid-template-columns: 1fr;
+  }
+  .reelBar {
+    gap: 6px;
+  }
+}
+#toast button.link {
+  margin-left: 12px;
+  color: inherit;
+  text-decoration: underline;
+}
+@media (max-height: 680px) {
+  .program p {
+    display: none;
+  }
+}

@@ -1,6 +1,14 @@
 // The main process owns the allowlist. Domain-specific checks stay in the services.
 const commands = {
   state: [],
+  momentSettings: [],
+  momentFolder: [],
+  momentPermit: ['id'],
+  momentDraft: ['id'],
+  momentReview: ['id'],
+  momentSave: ['id'],
+  momentDiscard: ['id'],
+  momentEdit: ['id'],
   backup: [],
   location: [],
   trophyModel: [],
@@ -45,6 +53,7 @@ const commands = {
 } as const
 export type Command = keyof typeof commands
 const diagnostics = new Set([
+  'momentTest',
   'museumTest',
   'motionTest',
   'journeyTest',
@@ -80,6 +89,36 @@ export function accepts(
   if (p.id !== undefined && !id(p.id)) return false
   if (['search', 'albums', 'cardTheme'].includes(action))
     return typeof p.query === 'string' && p.query.length <= 512
+  const draft = (row: unknown) =>
+    record(row) &&
+    typeof row.title === 'string' &&
+    row.title.length <= 160 &&
+    typeof row.note === 'string' &&
+    row.note.length <= 4000 &&
+    typeof row.favorite === 'boolean'
+  if (action === 'momentSettings')
+    return (
+      typeof p.enabled === 'boolean' &&
+      typeof p.expire === 'boolean' &&
+      typeof p.limit === 'number' &&
+      [256, 512, 1024, 2048, 4096].includes(p.limit)
+    )
+  if (action === 'momentPermit' || action === 'momentReview')
+    return typeof p.value === 'boolean'
+  if (action === 'momentDraft')
+    return (
+      Array.isArray(p.rows) &&
+      p.rows.length >= 1 &&
+      p.rows.length <= 6 &&
+      p.rows.every(
+        (row: unknown) =>
+          record(row) &&
+          id(row.id) &&
+          typeof row.selected === 'boolean' &&
+          draft(row),
+      )
+    )
+  if (action === 'momentEdit') return draft(p)
   if (action === 'details')
     return typeof p.ref === 'string' && p.ref.length <= 256
   if (action === 'medal') {

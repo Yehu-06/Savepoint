@@ -1,13 +1,13 @@
 {
   "name": "savepoint",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Biblioteca y diario personal de videojuegos",
   "author": "Savepoint",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "Savepoint.cmd",
-    "test": "node --test test.cjs && Savepoint.cmd --prueba",
+    "test": "node --test test.cjs test-moments.cjs && Savepoint.cmd --prueba",
     "test:catalog": "Savepoint.cmd --prueba --catalogo",
     "test:motion": "Savepoint.cmd --prueba --movimiento",
     "test:journey": "Savepoint.cmd --prueba --viajes",
@@ -37,6 +37,7 @@
     "asar": true,
     "asarUnpack": [
       "WindowPhoto.exe",
+      "WindowClip.exe",
       "ProcessWatch.exe"
     ],
     "files": [
@@ -44,6 +45,9 @@
       "!assets/samurai.*",
       "!assets/soulstone.glb",
       "main.cjs",
+      "moments.cjs",
+      "moments.js",
+      "moments.css",
       "preload.cjs",
       "store.cjs",
       "capture.cjs",
@@ -64,6 +68,7 @@
       "music.cjs",
       "soundtrack.js",
       "WindowPhoto.exe",
+      "WindowClip.exe",
       "index.html",
       "style.css",
       "ui.js",

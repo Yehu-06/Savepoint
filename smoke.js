@@ -30,6 +30,64 @@
     )
     return bridge.call('snapshot', name)
   }
+  if (await call('momentTest')) {
+    await refresh()
+    go('album')
+    assert(pendingClips().length === 6, 'Seis candidatos')
+    await snap('clipInbox')
+    await momentAction('review', 1)
+    for (const id of [1, 3, 5]) await momentAction('star', id)
+    await momentAction('star', 4)
+    assert($('#error').textContent.includes('tres'), 'Cuarto bloqueado')
+    await momentAction('star', 3)
+    await momentAction('watch', 1)
+    $('#filmTitle').value = 'Mi primer clip'
+    $('#filmTitle').dispatchEvent(new Event('input', { bubbles: true }))
+    const v = $('#filmPlayer')
+    await v.play()
+    v.currentTime = 9
+    await new Promise((resolve) => setTimeout(resolve, 550))
+    console.log(
+      'media',
+      v.duration,
+      v.currentTime,
+      v.readyState,
+      v.seekable.length,
+      v.error?.message,
+    )
+    assert(v.currentTime >= 9 && v.duration >= 15, 'Lectura y búsqueda')
+    v.pause()
+    await snap('clipReview')
+    await call('small')
+    await snap('clipSmall')
+    $('dialog').close()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await refresh()
+    await momentAction('review', 1)
+    assert(reviewState.list.filter((c) => c.elegido).length === 2, 'Borrador')
+    await momentAction('save')
+    assert(
+      kept().length === 2 && data.memories.length === 2,
+      'Confirmación ' + $('#error')?.textContent,
+    )
+    await momentAction('album')
+    assert(
+      kept().some((c) => c.titulo === 'Mi primer clip'),
+      'Título guardado',
+    )
+    await snap('clipAlbum')
+    await momentAction('play', 1)
+    await $('#filmPlayer').play()
+    await snap('clipPlayer')
+    $('dialog').close()
+    visit(1)
+    await action('tab-profile')
+    assert(
+      document.querySelectorAll('.filmGrid .clipCard').length === 2,
+      'Ficha',
+    )
+    return
+  }
   if (await call('museumTest')) {
     assert(typeof Exhibit === 'undefined', 'Carga diferida')
     await action('pr-account')

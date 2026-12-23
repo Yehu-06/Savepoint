@@ -225,6 +225,16 @@ document.addEventListener('focusin', (e) =>
 function lastEntry(a) {
   const m = memories(a.id)[0],
     note = m?.nota || a.info.volver
+  if (m && linkedClip(m.id))
+    return (
+      heading(
+        'La última vez…',
+        btn('editPath', 'Editar aventura', 'pencil', a.id, 'link'),
+      ) +
+      '<div class="latestClip">' +
+      clipCard(linkedClip(m.id)) +
+      '</div>'
+    )
   return `<section class="lastEntry">${m?.imagen ? '<button class="photo" data-act="zoom" data-id="' + m.id + '">' + photo('memory', m.id) + '</button>' : ''}
  <div><div class="eyebrow">${sign('memory')}${m ? when(m.fecha) : 'DIARIO DE AVENTURA'}</div><h2>${m || note ? 'La última vez…' : 'Tu historia empieza aquí'}</h2>
  ${note ? '<blockquote>“' + esc(note) + '”</blockquote>' : m?.imagen ? '' : '<p>Guarda una foto o una pista para cuando vuelvas.</p>'}

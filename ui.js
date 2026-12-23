@@ -117,6 +117,7 @@ async function call(action, payload) {
 let queuedEclipse
 function presentEarned() {
   if (
+    queuedReview ||
     !queuedEclipse ||
     document.hidden ||
     active() ||
@@ -197,6 +198,8 @@ function visit(id, a) {
 const hero = front,
   tile = poster
 function memory(m) {
+  const clip = linkedClip(m.id)
+  if (clip) return clipCard(clip)
   const a = pathFor(m.aventura)
   return `<article class="memory">${m.imagen ? `<button class="photo" data-act="zoom" data-id="${m.id}">${photo('memory', m.id)}</button>` : ''}
  <div class="pad"><div class="row"><button class="link" data-act="openPath" data-id="${a.id}">${esc(game(a.juego).titulo)} · ${esc(a.nombre)}</button>
@@ -281,6 +284,11 @@ function detail() {
       heading('Seguimiento automático') +
       `<article class="pad"><p>${esc(g.exe || 'Elige el ejecutable del juego. Mientras Savepoint esté abierto, registrará el tiempo desde la detección hasta el cierre.')}</p>
    <div class="actions">${btn('link', 'Vincular .exe', 'link', g.id)}${g.exe ? btn('unlink', 'Desvincular', 'x', g.id) : ''}</div></article>` +
+      gameClips(g) +
+      (kept().some((c) => c.juego === g.id)
+        ? heading('Clips de todas las aventuras') +
+          clipGrid(kept().filter((c) => c.juego === g.id))
+        : '') +
       heading('Comparar aventuras') +
       grid(
         paths(g.id),
@@ -315,7 +323,7 @@ function sessionRows(list) {
           (
             s,
           ) => `<article class="row line"><div><strong>${esc(game(pathFor(s.aventura).juego).titulo)} · ${esc(pathFor(s.aventura).nombre)}</strong><p>${when(s.inicio)} · ${local(s.inicio).slice(11, 16)} · ${s.auto ? 'Automática' : 'Manual'} ${s.revisar ? ' · Revisar cierre inesperado' : ''}</p></div>
- ${s.fin == null ? 'En curso' : clock(s.fin - s.inicio) + btn('session', 'Corregir', 'pencil', s.id)}</article>`,
+ ${sessionClips(s)}${s.fin == null ? 'En curso' : clock(s.fin - s.inicio) + btn('session', 'Corregir', 'pencil', s.id)}</article>`,
         )
         .join('')
     : empty('Todavía no hay sesiones')
@@ -486,9 +494,10 @@ function showDay(id) {
       )
       .join('') +
       notes
-        .map(
-          (m) =>
-            `<p>${esc(m.nota)}</p>${m.imagen ? photo('memory', m.id, 'full') : ''}`,
+        .map((m) =>
+          linkedClip(m.id)
+            ? clipCard(linkedClip(m.id))
+            : `<p>${esc(m.nota)}</p>${m.imagen ? photo('memory', m.id, 'full') : ''}`,
         )
         .join('') || empty('Un día sin registros'),
   )
@@ -610,6 +619,7 @@ function choose() {
 }
 function settings() {
   return (
+    clipOptions() +
     heading('Cuenta de Steam') +
     steamAccountPanel() +
     heading('Inicio') +
@@ -655,7 +665,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.12.0</p>`
+    `<p>Savepoint · 0.13.0</p>`
   )
 }
 function tick() {
@@ -690,13 +700,23 @@ function draw() {
     settings,
     choose,
     album: () =>
-      capsuleShelf() +
-      trophyTimeline() +
-      heading(
-        'Álbum y diario',
-        btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : ''),
-      ) +
-      journal(),
+      inbox() +
+      '<div class="actions albumMode">' +
+      btn('mc-journal', 'Diario', 'images', '', !clipMode ? 'on' : '') +
+      btn('mc-album', 'Clips', 'video', '', clipMode ? 'on' : '') +
+      '</div>' +
+      (clipMode
+        ? heading(
+            'Clips guardados',
+            btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : ''),
+          ) + clipGrid(kept().filter((c) => !onlyFav || c.favorito))
+        : capsuleShelf() +
+          trophyTimeline() +
+          heading(
+            'Álbum y diario',
+            btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : ''),
+          ) +
+          journal()),
   }
   $('#content').innerHTML =
     (data.monitorError
@@ -941,12 +961,13 @@ function session(s) {
   const a = pathFor(s.aventura)
   modal(
     'Corregir sesión',
-    select(
-      'aventura',
-      'Aventura',
-      paths(a.juego).map((p) => [p.id, p.nombre]),
-      a.id,
-    ) +
+    '<p>Cambiar la partida reasigna toda la sesión y sus clips. No se duplican las horas.</p>' +
+      select(
+        'aventura',
+        'Aventura',
+        paths(a.juego).map((p) => [p.id, p.nombre]),
+        a.id,
+      ) +
       input(
         'inicio',
         'Inicio',
@@ -1041,6 +1062,7 @@ audio.onended = () => {
   if (next) play(next.id)
 }
 async function action(key, id) {
+  if (key.startsWith('mc-')) return momentAction(key.slice(3), id)
   if (key === 'railToggle') {
     localStorage.setItem(
       'wide',
@@ -1209,6 +1231,7 @@ async function action(key, id) {
     case 'note':
       return note(id)
     case 'editNote': {
+      if (linkedClip(id)) return momentAction('edit', linkedClip(id).id)
       const m = by(data.memories, id)
       return note(m.aventura, m, 'Editar recuerdo')
     }
@@ -1248,8 +1271,14 @@ async function action(key, id) {
       await call('start', { id })
       break
     case 'stop':
+      const was = active()
       await call('end', { id })
       await refresh()
+      if (
+        was &&
+        (pendingClips(was.id).length || data.moments.recording || reviewState)
+      )
+        return
       return note(id, null, 'Sesión terminada · nota opcional')
     case 'favorite':
     case 'link':

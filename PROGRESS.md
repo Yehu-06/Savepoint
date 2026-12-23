@@ -58,3 +58,7 @@ El instalador x64 sin firma está en dist/constelacion. SHA-256 65F96A06D9101C0A
 La revisión local está en dist/Revision-0.12.0/index.html. scripts/visual.cjs usa un perfil temporal y datos ficticios. Con SP_RECORD=1 usa scripts/record.cjs para grabar solo la aplicación. La primera ejecución consulta ilustraciones del catálogo y guarda la selección en .prueba. Se comprobaron las dos resoluciones, la escala emulada de Chromium al 125 % y 150 %, el retorno al elemento 401 con 500 juegos y búsqueda activa, Escape, cinco cambios rápidos, nombre largo, modo local, 0 y 7 juegos, modo reducido, sesión simulada y la suma 67 + 3 con 57 logros sin clasificar. Las tres grabaciones WebM se decodificaron y se revisó el menú. El capturador registró 79–80 imágenes en unos 4,65 s por recorrido. No mide suavidad a frecuencia de monitor.
 
 Pendiente de otra entrega. Afinar los estados vacíos de Personajes y Estadísticas, agrupación por aventura dentro del mes, opciones secundarias de la vitrina, control del tamaño de lectura y la coreografía de Eclipse. Falta contraste en monitores físicos a distintas escalas.
+
+## 0.13.0 · Clips sorpresa
+
+Vista previa en dist/momentos, ejecutable probado en perfil aislado. Pasaron 43 pruebas. Pendiente completar la captura automática en primer plano y medir el impacto en juegos reales. Ver CLIPS.md.

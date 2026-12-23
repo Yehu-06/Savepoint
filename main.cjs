@@ -45,7 +45,8 @@ let win,
   exporting,
   services,
   steam,
-  alerts
+  alerts,
+  moments
 function show() {
   if (win) {
     win.show()
@@ -67,6 +68,46 @@ async function launch() {
         file,
     )
   db = require('./store.cjs')(test ? ':memory:' : file)
+  function readyReview(id) {
+    if (!win || win.isDestroyed()) return
+    const invite = () => {
+      if (!win.isDestroyed()) win.webContents.send('moments-ready', id)
+    }
+    if (win.isVisible() && !win.isMinimized()) invite()
+    else if (!test) {
+      const { Notification } = require('electron')
+      if (Notification.isSupported()) {
+        const notification = new Notification({
+          title: 'Savepoint · Momentos por elegir',
+          body: 'Tu partida tiene clips para revisar.',
+          silent: true,
+        })
+        notification.on('click', () => {
+          show()
+          invite()
+        })
+        notification.show()
+      }
+      update()
+    }
+  }
+  moments = require('./moments.cjs').service(db, {
+    base: path.join(path.dirname(file), 'Savepoint-Clips'),
+    helper: path.join(
+      app.isPackaged
+        ? path.join(process.resourcesPath, 'app.asar.unpacked')
+        : __dirname,
+      'WindowClip.exe',
+    ),
+    notify: readyReview,
+    update,
+  })
+  await moments.recover()
+  const { powerMonitor } = require('electron')
+  for (const name of ['lock-screen', 'suspend'])
+    powerMonitor.on(name, () => moments.lock(true))
+  for (const name of ['unlock-screen', 'resume'])
+    powerMonitor.on(name, () => moments.lock(false))
   const catalog = require('./catalog.cjs').catalog()
   const announce = (id, items) => alerts.announce(id, items)
   const vault = test
@@ -117,6 +158,7 @@ async function launch() {
   )
   const shortcut = 'Control+Shift+F8'
   function syncShortcut() {
+    moments.sync()
     services.watch()
     const current = db.active()
     if (current && !beat)
@@ -213,6 +255,39 @@ async function launch() {
         { headers: { 'Content-Type': 'image/png' } },
       )
     }
+    if (['moment', 'still'].includes(url.hostname)) {
+      const f =
+        Number.isSafeInteger(id) &&
+        id > 0 &&
+        moments.media(id, url.hostname === 'still')
+      if (f && fs.existsSync(f)) {
+        if (url.hostname === 'still') return net.fetch(pathToFileURL(f).href)
+        const size = fs.statSync(f).size
+        const range = request.headers.get('range')
+        const match = /^bytes=(\d+)-(\d*)$/i.exec(range || '')
+        const start = match ? Number(match[1]) : 0
+        const end = match?.[2] ? Math.min(size - 1, Number(match[2])) : size - 1
+        if (start > end || (range && !match))
+          return new Response(null, {
+            status: 416,
+            headers: { 'Content-Range': 'bytes */' + size },
+          })
+        const headers = {
+          'Content-Type': 'video/mp4',
+          'Content-Length': String(end - start + 1),
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-store',
+        }
+        if (match)
+          headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size
+        const stream = fs.createReadStream(f, { start, end })
+        return new Response(require('node:stream').Readable.toWeb(stream), {
+          headers,
+          status: match ? 206 : 200,
+        })
+      }
+      return new Response(null, { status: 404 })
+    }
     if (url.hostname === 'clip') {
       const file = db.ledger.media(id)
       if (file && /\.(mp4|webm)$/i.test(file) && fs.existsSync(file))
@@ -254,7 +329,8 @@ async function launch() {
       backgroundThrottling: !test,
       offscreen:
         test &&
-        (process.argv.includes('--movimiento') ||
+        (process.argv.includes('--momentos') ||
+          process.argv.includes('--movimiento') ||
           process.argv.includes('--museo')),
       sandbox: true,
       contextIsolation: true,
@@ -262,22 +338,42 @@ async function launch() {
   })
   if (
     test &&
-    (process.argv.includes('--movimiento') || process.argv.includes('--museo'))
+    (process.argv.includes('--momentos') ||
+      process.argv.includes('--movimiento') ||
+      process.argv.includes('--museo'))
   )
     win.webContents.on('paint', () => {})
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.session.setPermissionRequestHandler((_, __, cb) => cb(false))
+  function trayMenu() {
+    if (!tray) return
+    const enabled = db.moments.config().enabled
+    tray.setToolTip(
+      'Savepoint · Clips ' + (enabled ? 'habilitados' : 'en pausa'),
+    )
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Abrir Savepoint', click: show },
+        {
+          label: enabled
+            ? 'Pausar clips sorpresa'
+            : 'Reanudar clips autorizados',
+          click: () => {
+            moments.settings({ enabled: !enabled })
+            trayMenu()
+            update()
+          },
+        },
+        { label: 'Guardar y salir', click: () => app.quit() },
+      ]),
+    )
+  }
   if (!test) {
     tray = new Tray(icon.resize({ width: 24 }))
     tray.setToolTip('Savepoint')
     tray.on('click', show)
-    tray.setContextMenu(
-      Menu.buildFromTemplate([
-        { label: 'Abrir Savepoint', click: show },
-        { label: 'Guardar y salir', click: () => app.quit() },
-      ]),
-    )
+    trayMenu()
   }
   win.on('closed', () => alerts.close())
   win.on('close', (e) => {
@@ -291,6 +387,39 @@ async function launch() {
     }
   })
   async function handle(action, p = {}) {
+    switch (action) {
+      case 'momentPermit':
+        return moments.permit(p.id, p.value)
+      case 'momentReview':
+        return moments.review(p.id, p.value)
+      case 'momentDraft':
+        return moments.draft(p.id, p.rows)
+      case 'momentSave':
+        return moments.save(p.id)
+      case 'momentDiscard':
+        return moments.discard(p.id)
+      case 'momentEdit':
+        return moments.edit(p.id, p)
+      case 'momentSettings':
+        moments.settings({
+          enabled: p.enabled,
+          limit: p.limit,
+          expire: p.expire,
+        })
+        trayMenu()
+        return
+      case 'momentFolder': {
+        const r = await dialog.showOpenDialog(win, {
+          properties: ['openDirectory', 'createDirectory'],
+        })
+        if (r.canceled) return
+        const folder = r.filePaths[0]
+        if (!/^[a-z]:\\/i.test(folder))
+          throw Error('Selecciona un disco local.')
+        moments.settings({ base: path.join(folder, 'Savepoint-Clips') })
+        return
+      }
+    }
     if (action === 'trophyModel')
       return fs.promises.readFile(path.join(__dirname, 'assets', 'eclipse.glb'))
     if (action === 'cardTheme') return music.theme(p.query)
@@ -363,6 +492,43 @@ async function launch() {
     }
     if (test && action === 'liveTest')
       return process.argv.includes('--catalogo')
+    if (test && action === 'momentTest') {
+      if (!process.argv.includes('--momentos')) return false
+      const fixture = path.join(app.getPath('userData'), 'clip-test.mp4')
+      const base = fs.mkdtempSync(
+        path.join(app.getPath('userData'), 'test-reel-'),
+      )
+      for (const dir of ['temporales', 'album', 'miniaturas'])
+        fs.mkdirSync(path.join(base, dir))
+      db.actions.game({
+        titulo: 'Savepoint · Prueba de captura',
+        nombre: 'Mi aventura',
+        info: {},
+      })
+      db.start(1)
+      const s = db.active()
+      db.moments.run(
+        'UPDATE sesiones SET inicio=? WHERE id=?',
+        Date.now() - 6000000,
+        s.id,
+      )
+      for (let i = 0; i < 6; i++) {
+        const row = db.moments.start(s.id, base)
+        db.moments.run(
+          'UPDATE momentos SET fecha=? WHERE id=?',
+          Date.now() - 5800000 + i * 940000,
+          row.id,
+        )
+        fs.copyFileSync(
+          fixture,
+          require('./moments.cjs').file(row, 'temporales'),
+        )
+        await moments.ingest(row)
+      }
+      db.end(1)
+      db.moments.finish(s.id)
+      return true
+    }
     if (test && action === 'small') {
       win.setSize(920, 660)
       return
@@ -374,6 +540,11 @@ async function launch() {
           app.getPath('userData'),
           [
             'home',
+            'clipInbox',
+            'clipReview',
+            'clipSmall',
+            'clipAlbum',
+            'clipPlayer',
             'account',
             'search',
             'preview',
@@ -477,6 +648,7 @@ async function launch() {
     if (action === 'state')
       return {
         ...db.snapshot(),
+        moments: moments.snapshot(),
         file,
         monitorError,
         connected: steam.ids(),
@@ -565,6 +737,7 @@ async function launch() {
         )
           throw Error('Elige un ejecutable que no esté vinculado a otro juego.')
       }
+      db.moments.permit(p.id, false)
       db.link(p.id, exe)
       restart()
       return
@@ -650,6 +823,7 @@ app.on('before-quit', (event) => {
 })
 app.on('window-all-closed', () => app.quit())
 app.on('will-quit', () => {
+  moments?.close()
   globalShortcut.unregisterAll()
   clearInterval(beat)
   stop?.()

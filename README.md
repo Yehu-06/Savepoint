@@ -1,10 +1,18 @@
-# Savepoint · Vista previa 0.12.0
+# Savepoint · Vista previa 0.13.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\constelacion\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\constelacion\Savepoint-0.12.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\momentos\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\momentos\Savepoint-0.13.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+
+## Clips sorpresa
+
+En Ficha vincula el ejecutable del juego y abre Configurar clips. Marca «Permitir clips de este juego» y «Activar captura para los juegos autorizados». Ambos permisos vienen desactivados. Si cambias el ejecutable, vuelve a autorizarlo. Puedes pausar la captura desde la bandeja. Los clips son locales y sin sonido. Mantén el juego en primer plano. Si la captura falla, prueba el modo ventana.
+
+Al terminar una sesión manual o automática, abre la revisión desde Recuerdos. Reproduce hasta seis propuestas, elige de una a tres con la estrella y añade títulos, notas y favoritos. Puedes aplazar la revisión. Los pendientes caducan por defecto a las 48 horas del cierre de sesión. En Ajustes puedes desactivar esa limpieza, cambiar el límite temporal de 1 GB y elegir otra carpeta para los próximos vídeos.
+
+Los archivos se guardan en Savepoint-Clips junto a la biblioteca o en la ubicación elegida. Conserva cada carpeta completa con album, miniaturas y temporales. La copia de SQLite guarda las referencias y los textos. Los vídeos y miniaturas se respaldan por separado y requieren mantener sus rutas. Consulta CLIPS.md para las pruebas y limitaciones.
 
 ## Constelación
 
@@ -88,8 +96,8 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/cuenta-steam. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/momentos. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 
-La aplicación usa Electron, JavaScript, TypeScript estricto, SQLite integrado y dos auxiliares C# para detección y capturas. Los recursos de Manrope y Lucide se incluyen en assets con sus licencias. La ilustración de inicio se creó para Savepoint con generación de imágenes. Las portadas pertenecen a sus titulares. npm.cmd run test:catalog prueba el catálogo en vivo con datos temporales.
+La aplicación usa Electron, JavaScript, TypeScript estricto, SQLite integrado y tres auxiliares C# para detección y capturas. Los recursos de Manrope y Lucide se incluyen en assets con sus licencias. La ilustración de inicio se creó para Savepoint con generación de imágenes. Las portadas pertenecen a sus titulares. npm.cmd run test:catalog prueba el catálogo en vivo con datos temporales.

@@ -32,3 +32,7 @@ El registro de trofeos se separa de la persistencia general en ledger.cjs. src/m
 ## Cuenta global · 0.11.1
 
 La vinculación manual por juego se ha retirado del puente y la interfaz. Steam OpenID y la clave de API se usan una vez por cuenta. El proceso principal conserva las credenciales y puede restaurarlas desde steam-session.bin cifrado con safeStorage. La copia de SQLite excluye este archivo. La correspondencia y conservación de títulos se definen en src/steam-library.cts y store.cjs. El proceso de sincronización está en steam.cjs. La descarga de portadas se aplaza hasta que se solicitan y se evita durante una partida.
+
+## 0.13.0 · Clips sorpresa
+
+El proceso principal controla moments.cjs y WindowClip.exe. El auxiliar comprueba ejecutable, proceso y ventana en primer plano, captura esa ventana con Windows Graphics Capture y codifica H.264 sin audio. El planificador consume tiempo elegible y conserva el primer y último candidato con cuatro intermedios por muestreo de reservorio. SQLite conserva los permisos, sesiones, estados, borradores y referencias a recuerdos. Los binarios permanecen en disco. El protocolo album sirve rangos por identificador. Se comprueba cada destino antes de confirmar la transacción y limpiar temporales.

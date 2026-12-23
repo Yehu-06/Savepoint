@@ -210,6 +210,7 @@ function landing() {
     `<button class="tile plusCard" data-act="add"><div class="thumb">${icon('plus')}Añadir juego</div></button>`
   return (
     front(g, a, true) +
+    inbox(true) +
     capsuleShelf(true) +
     (g
       ? rail('Mis juegos', tiles)

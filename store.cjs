@@ -24,6 +24,21 @@ function open(file, now = Date.now) {
   const version = one('PRAGMA user_version').user_version
   if (version > 1)
     throw Error('Esta biblioteca requiere una versión más reciente.')
+  if (
+    version === 1 &&
+    file !== ':memory:' &&
+    !one("SELECT 1 FROM sqlite_master WHERE name='momentos'")
+  ) {
+    const dest = file + '.antes-clips-' + now() + '.sqlite'
+    backup(dest)
+    const copy = new DatabaseSync(dest, { readOnly: true })
+    try {
+      if (copy.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
+        throw Error('No se pudo verificar la copia previa a Clips.')
+    } finally {
+      copy.close()
+    }
+  }
   if (version === 0) {
     if (
       file !== ':memory:' &&
@@ -170,6 +185,14 @@ function open(file, now = Date.now) {
     ).lastInsertRowid
   }
 
+  const moments = require('./moments.cjs').library({
+    db,
+    one,
+    run,
+    all,
+    transaction,
+    now,
+  })
   const active = () => one('SELECT * FROM sesiones WHERE fin IS NULL')
   function start(id, auto = false) {
     const t = now()
@@ -406,6 +429,8 @@ function open(file, now = Date.now) {
       return id
     },
     memory({ id, aventura, fecha, nota, foto }) {
+      if (id && one('SELECT id FROM momentos WHERE recuerdo=?', id))
+        throw Error('Edita el clip desde el álbum.')
       const old = id && one('SELECT foto FROM recuerdos WHERE id=?', id)
       const pic = foto === undefined ? old?.foto || null : photo(foto)
       const note = pic && !nota.trim() ? '' : text(nota, 4000)
@@ -461,13 +486,29 @@ function open(file, now = Date.now) {
         )
       )
         throw Error('El intervalo se solapa con otra sesión.')
-      run(
-        'UPDATE sesiones SET inicio=?,fin=?,aventura=?,revisar=0 WHERE id=?',
-        inicio,
-        fin,
-        aventura,
-        id,
+      if (
+        one(
+          "SELECT id FROM momentos WHERE sesion=? AND estado IN ('pending','saved','saving') AND (fecha<? OR fecha>?)",
+          id,
+          inicio,
+          fin,
+        )
       )
+        throw Error('La sesión debe incluir los momentos grabados.')
+      transaction(() => {
+        run(
+          'UPDATE sesiones SET inicio=?,fin=?,aventura=?,revisar=0 WHERE id=?',
+          inicio,
+          fin,
+          aventura,
+          id,
+        )
+        run(
+          'UPDATE recuerdos SET aventura=? WHERE id IN (SELECT recuerdo FROM momentos WHERE sesion=?)',
+          aventura,
+          id,
+        )
+      })
     },
     card({ id, tipo, juego, datos, foto }) {
       if (!['personaje', 'logro', 'reto', 'vinculo', 'cancion'].includes(tipo))
@@ -502,6 +543,11 @@ function open(file, now = Date.now) {
     remove({ id, kind }) {
       const table = { memory: 'recuerdos', card: 'fichas' }[kind]
       if (typeof table !== 'string') throw Error('Acción no permitida')
+      if (
+        kind === 'memory' &&
+        one('SELECT id FROM momentos WHERE recuerdo=?', id)
+      )
+        throw Error('Los clips guardados se conservan en el álbum.')
       run('DELETE FROM ' + table + ' WHERE id=?', id)
     },
     prefs(obj) {
@@ -510,6 +556,7 @@ function open(file, now = Date.now) {
   }
   return {
     actions,
+    moments,
     ledger,
     backup,
     exportCopy: (dest) =>
