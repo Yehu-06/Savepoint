@@ -11,6 +11,16 @@ const commands = {
   albums: [],
   cardTheme: [],
   steam: ['id'],
+  loginSteam: [],
+  accountSteam: [],
+  ownedSteam: [],
+  importSteam: ['id'],
+  logoutSteam: [],
+  generate: ['id'],
+  medal: ['id'],
+  plus: ['id'],
+  advances: ['id'],
+  noticePrefs: [],
   disconnect: ['id'],
   music: ['id'],
   link: ['id'],
@@ -73,6 +83,25 @@ export function accepts(
     return typeof p.query === 'string' && p.query.length <= 512
   if (action === 'details')
     return typeof p.ref === 'string' && p.ref.length <= 256
+  if (action === 'medal') {
+    if (
+      typeof p.op !== 'string' ||
+      !['star', 'confirm', 'edit', 'remove'].includes(p.op)
+    )
+      return false
+    if (p.adventure != null && !id(p.adventure)) return false
+    if (p.at !== undefined && !Number.isSafeInteger(p.at)) return false
+    if (p.clip !== undefined && typeof p.clip !== 'boolean') return false
+    if (
+      p.foto !== undefined &&
+      (typeof p.foto !== 'string' || p.foto.length > 5000000)
+    )
+      return false
+  }
+  if (action === 'accountSteam')
+    return typeof p.key === 'string' && /^[a-f0-9]{32}$/i.test(p.key)
+  if (action === 'generate' && p.edition !== undefined)
+    return typeof p.edition === 'string' && p.edition.length <= 100
   if (action === 'pin') return p.aventura === null || id(p.aventura)
   if (action === 'adventure' && !p.id && !id(p.juego)) return false
   if (action === 'game' && (!record(p.info) || typeof p.titulo !== 'string'))

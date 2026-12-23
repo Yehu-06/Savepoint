@@ -42,7 +42,9 @@ let win,
   beat,
   quitting = false,
   monitorError = false,
-  exporting
+  exporting,
+  services,
+  alerts
 function show() {
   if (win) {
     win.show()
@@ -64,7 +66,10 @@ async function launch() {
         file,
     )
   db = require('./store.cjs')(test ? ':memory:' : file)
-  const steam = require('./steam.cjs')(db, update)
+  const catalog = require('./catalog.cjs').catalog()
+  const announce = (id, items) => alerts.announce(id, items)
+  const steam = require('./steam.cjs')(db, update, fetch, announce)
+  services = require('./providers.cjs').providers(db, update, announce, catalog)
   let lastPoll = 0,
     previousGame
   function poll() {
@@ -101,9 +106,11 @@ async function launch() {
       'WindowPhoto.exe',
     ),
     update,
+    (id) => services.memory(id),
   )
   const shortcut = 'Control+Shift+F8'
   function syncShortcut() {
+    services.watch()
     const current = db.active()
     if (current && !beat)
       beat = setInterval(() => {
@@ -126,8 +133,8 @@ async function launch() {
     } else if (globalShortcut.isRegistered(shortcut))
       globalShortcut.unregister(shortcut)
   }
+  alerts = require('./alerts.cjs')(db, () => win, test, capture)
   syncShortcut()
-  const catalog = require('./catalog.cjs').catalog()
   function jpeg(buffer, width) {
     if (!buffer) return
     let image = nativeImage.createFromBuffer(buffer)
@@ -183,6 +190,32 @@ async function launch() {
         if (b)
           return new Response(b, { headers: { 'Content-Type': 'image/jpeg' } })
       } catch {}
+      return new Response(null, { status: 404 })
+    }
+    if (url.hostname === 'medalicon') {
+      try {
+        const pic = await require('./providers.cjs').medalIcon(
+          db,
+          id,
+          request.signal,
+        )
+        if (pic)
+          return new Response(pic.bytes, {
+            headers: {
+              'Content-Type': pic.mime,
+              'Cache-Control': 'private, max-age=3600',
+            },
+          })
+      } catch {}
+      return new Response(
+        await fs.promises.readFile(path.join(__dirname, 'assets/logo.png')),
+        { headers: { 'Content-Type': 'image/png' } },
+      )
+    }
+    if (url.hostname === 'clip') {
+      const file = db.ledger.media(id)
+      if (file && /\.(mp4|webm)$/i.test(file) && fs.existsSync(file))
+        return net.fetch(pathToFileURL(file).href, { headers: request.headers })
       return new Response(null, { status: 404 })
     }
     if (url.hostname === 'music') {
@@ -245,6 +278,7 @@ async function launch() {
       ]),
     )
   }
+  win.on('closed', () => alerts.close())
   win.on('close', (e) => {
     if (!quitting && (db.active() || db.preferences().tray)) {
       e.preventDefault()
@@ -393,10 +427,56 @@ async function launch() {
       if (shot.getSize().width > 1920) shot = shot.resize({ width: 1920 })
       return 'data:image/jpeg;base64,' + shot.toJPEG(92).toString('base64')
     }
+    if (action === 'loginSteam')
+      return steam.login((url) => require('electron').shell.openExternal(url))
+    if (action === 'accountSteam') return steam.connect(p.key)
+    if (action === 'ownedSteam') return db.ledger.meta('owned') || []
+    if (action === 'logoutSteam') return steam.logout()
+    if (action === 'importSteam') return steam.importGame(p.id)
+    if (action === 'noticePrefs') return alerts.configure(p)
+    if (action === 'generate') return services.generate(p.id, p.edition)
+    if (action === 'advances') {
+      if (p.unlink) return services.link(p.id, null)
+      const r = await dialog.showOpenDialog(win, {
+        title: 'Minecraft Java · saves / mundo / advancements / UUID.json',
+        properties: ['openFile'],
+        filters: [{ name: 'Avances de Minecraft Java', extensions: ['json'] }],
+      })
+      if (!r.canceled) return services.link(p.id, r.filePaths[0])
+      return
+    }
+    if (action === 'medal') {
+      const x = db.ledger.read(p.id)
+      if (!x) throw Error('Trofeo inexistente')
+      let clip
+      if (p.op === 'confirm' && p.clip) {
+        const r = await dialog.showOpenDialog(win, {
+          properties: ['openFile'],
+          filters: [{ name: 'Vídeo', extensions: ['mp4', 'webm'] }],
+        })
+        if (r.canceled) throw Error('No se seleccionó el clip.')
+        clip = r.filePaths[0]
+        if (!/^[a-z]:\\.+\.(mp4|webm)$/i.test(clip))
+          throw Error('Elige un vídeo local.')
+      }
+      services.changes(x.juego, () => db.ledger.edit(p, clip))
+      return
+    }
+    if (action === 'plus') {
+      services.changes(p.id, () => db.ledger.plus(p.id))
+      return
+    }
     if (action === 'steam') return steam.sync(p)
     if (action === 'disconnect') return steam.disconnect(p.id)
     if (action === 'state')
-      return { ...db.snapshot(), file, monitorError, connected: steam.ids() }
+      return {
+        ...db.snapshot(),
+        file,
+        monitorError,
+        connected: steam.ids(),
+        steamOnline: steam.online(),
+        notices: alerts.prefs(),
+      }
     if (action === 'location' && !test) {
       if (db.active())
         throw Error('Termina la sesión antes de cambiar de carpeta.')
@@ -485,6 +565,7 @@ async function launch() {
     if (action === 'end') watcher.ignore(p.id)
     if (!Object.hasOwn(db.actions, action)) throw Error('Acción desconocida')
     const result = db.actions[action](p)
+    if (action === 'memory') services.memory(p.aventura)
     if (['start', 'end', 'game'].includes(action)) syncShortcut()
     return result
   }
@@ -557,6 +638,8 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   clearInterval(beat)
   stop?.()
+  services?.stop()
+  alerts?.close()
   if (db) {
     const active = db.active()
     if (active) db.end(active.aventura)

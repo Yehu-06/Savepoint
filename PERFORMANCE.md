@@ -32,3 +32,9 @@ Base en memoria con 1.000 juegos, una partida y un vínculo por juego. Una ejecu
 |Estado completo|3,29|3,32|
 
 La mejora consiste en evitar lecturas completas. El coste del estado completo continúa pendiente. La carpeta Windows pasó de 381,13 a 372,98 MiB y el instalador de 126,72 a 117,70 MiB. Comparación de los artefactos locales, sin atribuir el cambio de tamaño a una sola dependencia.
+
+## 0.11.0 · Trofeos
+
+El 23 de diciembre de 2026 se repitió node scripts/bench.cjs --cycle --linked con el mismo perfil temporal de 30 juegos. 241 ms hasta datos listos. CPU de Electron 0,0149 % sin incluir el auxiliar. En la lectura CIM, memoria privada residente de Electron de 109,20 MiB y 9,11 MiB del detector, 118,31 MiB en conjunto. WS agregado medio de Electron de 358,46 MiB, memoria privada comprometida media de 330,53 MiB y muestra puntual de GPU de 0 %. Cero animaciones en ejecución y motor 3D sin cargar. Reanudación verificada.
+
+La prueba no representa un catálogo de miles de logros ni una partida real. Se pagina el DOM en grupos de 40 y los iconos se piden a demanda. La consulta de estado todavía materializa las filas del registro y el JSON de Steam. Medir su coste con colecciones extensas antes de habilitar una importación masiva. El proveedor de avances solo observa un archivo durante una sesión del juego vinculado.

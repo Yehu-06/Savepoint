@@ -149,6 +149,18 @@ function open(file, now = Date.now) {
       throw Error('Comprueba la fecha.')
     return n
   }
+  const ledger = require('./ledger.cjs')({
+    db,
+    one,
+    run,
+    all,
+    transaction,
+    now,
+    text,
+    photo,
+    date,
+    retain,
+  })
   function adventure(game, name, info = {}) {
     return run(
       'INSERT INTO aventuras(juego,nombre,info) VALUES(?,?,?)',
@@ -185,6 +197,9 @@ function open(file, now = Date.now) {
   }
   function snapshot() {
     return {
+      medals: ledger.list(),
+      collections: ledger.collections(),
+      steamProfile: ledger.meta('profile'),
       rooms: unpack(all('SELECT * FROM vitrinas'), 'datos'),
       eclipses: all(
         'SELECT juego,fecha,cantidad,horas_ms,ultimo FROM eclipses LEFT JOIN historia_eclipse USING(juego)',
@@ -221,6 +236,8 @@ function open(file, now = Date.now) {
   const actions = {
     state: snapshot,
     revealTrophy({ juego, origen }) {
+      if (['plus', 'eclipse'].includes(origen))
+        return ledger.reveal(juego, origen)
       const steam = one('SELECT juego FROM eclipses WHERE juego=?', juego)
       const manual = JSON.parse(
         one('SELECT info FROM juegos WHERE id=?', juego).info,
@@ -493,6 +510,7 @@ function open(file, now = Date.now) {
   }
   return {
     actions,
+    ledger,
     backup,
     exportCopy: (dest) =>
       require('./generated/export.cjs').exportCopy(db, dest),
@@ -513,8 +531,14 @@ function open(file, now = Date.now) {
       )
     },
     saveSteam(id, value) {
-      retain(id, value)
-      run('INSERT OR REPLACE INTO steam VALUES(?,?)', id, JSON.stringify(value))
+      transaction(() => {
+        ledger.importSteam(id, value)
+        run(
+          'INSERT OR REPLACE INTO steam VALUES(?,?)',
+          id,
+          JSON.stringify(value),
+        )
+      })
     },
     target(id) {
       const row = one(
@@ -525,7 +549,7 @@ function open(file, now = Date.now) {
     },
     photoSize() {
       return one(
-        'SELECT coalesce(sum(length(CAST(foto AS BLOB))),0) AS bytes FROM recuerdos',
+        'SELECT coalesce(sum(length(CAST(foto AS BLOB))),0)+(SELECT coalesce(sum(length(CAST(picture AS BLOB))),0) FROM medals WHERE picture IS NOT NULL) AS bytes FROM recuerdos',
       ).bytes
     },
     lastPhoto(id) {
@@ -560,6 +584,7 @@ function open(file, now = Date.now) {
     },
     image(kind, id) {
       const sql = {
+        medal: 'SELECT id,picture AS foto FROM medals',
         backdrop: 'SELECT juego AS id,foto FROM fondos',
         game: 'SELECT portada AS foto FROM juegos',
         memory: 'SELECT foto FROM recuerdos',

@@ -362,25 +362,21 @@ test('la cápsula conserva una copia, oculta la carta y respeta la fecha', (t) =
   assert.equal(db.snapshot().capsules[0].abierta, 110000)
 })
 
-test('Fases exactas, cero logros y porcentaje sin redondear a Eclipse', () => {
-  const phase = require('./trophy.js')
-  assert.equal(phase(0, 0).level, 0)
-  for (const [done, level] of [
-    [0, 0],
-    [14, 0],
-    [15, 1],
-    [28, 1],
-    [29, 2],
-    [42, 2],
-    [43, 3],
-    [56, 3],
-    [57, 4],
+test('Rareza centralizada con umbrales exactos y sin inventar porcentajes', () => {
+  const { rarity } = require('./generated/medals.cjs')
+  for (const [pct, tier] of [
+    [100, 'bronze'],
+    [30, 'bronze'],
+    [29.99, 'silver'],
+    [10, 'silver'],
+    [9.99, 'gold'],
+    [0, 'gold'],
+    [-1, null],
+    [null, null],
+    [undefined, null],
+    [101, null],
   ])
-    assert.equal(phase(done, 57).level, level)
-  assert.equal(phase(42, 57).next, 1)
-  assert.equal(phase(42, 57).percent, 73.7)
-  assert.equal(phase(9999, 10000).level, 3)
-  assert.equal(phase(3, 3).level, 4)
+    assert.equal(rarity(pct), tier)
 })
 test('Revelar requiere premio y repetir conserva una sola distinción', (t) => {
   const { db, api } = example(t)
@@ -557,3 +553,327 @@ test('El puente rechaza operaciones desconocidas, datos inválidos y pruebas fue
   assert.equal(accepts('state'), true)
   assert.equal(accepts('pin', { juego: 1, aventura: null }), true)
 })
+
+test('Sin catálogo solo es posible el Plus personal y nunca se duplica', (t) => {
+  const { db } = example(t)
+  db.ledger.plus(1)
+  db.ledger.plus(1)
+  assert.deepEqual(
+    db.ledger.list().map((x) => x.tier),
+    ['plus'],
+  )
+  assert.equal(db.snapshot().eclipses.length, 0)
+  assert.throws(() => db.ledger.reveal(1, 'eclipse'))
+})
+test('Steam conserva fecha y rareza al ganar, excluye edición manual y aguanta un DLC', (t) => {
+  const { db } = example(t)
+  const save = (percent, done = true, extra = []) =>
+    db.saveSteam(1, {
+      entries: [{ code: 'a', name: 'A', done, percent, at: 33 }, ...extra],
+    })
+  save(45, false)
+  const { id } = db.ledger.list()[0]
+  for (const op of ['edit', 'remove', 'confirm'])
+    assert.throws(() => db.ledger.edit({ id, op }))
+  assert.throws(() => db.ledger.plus(1))
+  save(6)
+  save(70, true, [{ code: 'b', name: 'B', done: false }])
+  const first = db.ledger.read(id)
+  assert.equal(first.tier, 'gold')
+  assert.equal(db.ledger.list().find((x) => x.id === id).pct, 6)
+  assert.equal(db.ledger.list().filter((x) => x.tier === 'eclipse').length, 1)
+  db.ledger.plus(1)
+  assert.equal(db.ledger.list().length, 4)
+})
+test('Catálogo permanente, recuerdos por partida y cierre de Savepoint', (t) => {
+  const { db, api } = example(t)
+  db.ledger.create(1, 'A', 'mundo abierto', 'Ficha')
+  const items = db.ledger.list()
+  assert.equal(items.length, 4)
+  assert.ok(items.every((m) => m.pct === null))
+  db.ledger.create(1, 'B', 'puzles', 'Otro')
+  assert.equal(db.ledger.list().length, 4)
+  api.game({ titulo: 'Segundo juego', info: {}, nombre: 'A' })
+  const manual = items.find((m) => m.code === 'map')
+  assert.throws(() =>
+    db.ledger.edit({ id: manual.id, op: 'confirm', adventure: 3 }),
+  )
+  db.ledger.edit({
+    id: manual.id,
+    op: 'edit',
+    name: 'Editado',
+    description: 'Metas',
+    tier: 'silver',
+  })
+  db.ledger.edit({
+    id: manual.id,
+    op: 'confirm',
+    adventure: 2,
+    at: 80000,
+    note: 'Recuerdo',
+    difficulty: 'Media',
+  })
+  assert.throws(() => db.ledger.edit({ id: manual.id, op: 'remove' }))
+  assert.throws(() => db.ledger.plus(1))
+  const memory = items.find((m) => m.code === 'journal')
+  assert.throws(() => db.ledger.edit({ id: memory.id, op: 'confirm' }))
+  api.memory({ aventura: 1, fecha: 100, nota: 'Día' })
+  db.ledger.detect(1)
+  assert.equal(db.ledger.read(memory.id).done, 1)
+  assert.equal(db.ledger.list().find((m) => m.code === 'intent').method, 'semi')
+  for (const m of db.ledger.list().filter((m) => !m.done))
+    db.ledger.edit({ id: m.id, op: 'confirm' })
+  db.ledger.plus(1)
+  db.ledger.detect(1)
+  assert.equal(db.ledger.list().length, 6)
+  assert.equal(
+    db.ledger.list().find((m) => m.id === manual.id).note,
+    'Recuerdo',
+  )
+})
+test('Avances Java se leen sin escribir y solo se desbloquean eventos observados', async (t) => {
+  const { db, api } = example(t)
+  api.game({ id: 1, titulo: 'Minecraft', info: {} })
+  db.ledger.create(1, 'Java', '', '')
+  const dir = path.join(folder(), 'advancements')
+  fs.mkdirSync(dir)
+  const file = path.join(dir, '12345678-1234-1234-1234-123456789012.json')
+  const raw = JSON.stringify({
+    'minecraft:story/mine_diamond': {
+      done: true,
+      criteria: { diamond: '2025' },
+    },
+    'minecraft:end/kill_dragon': { done: false, criteria: {} },
+  })
+  fs.writeFileSync(file, raw)
+  const { readEvents } = require('./providers.cjs')
+  const events = await readEvents(file)
+  db.ledger.attach(1, file)
+  db.ledger.detect(1, events, 1)
+  db.ledger.detect(1, events, 1)
+  assert.deepEqual(
+    db.ledger
+      .list()
+      .filter((m) => m.done)
+      .map((m) => m.code),
+    ['diamond'],
+  )
+  assert.equal(fs.readFileSync(file, 'utf8'), raw)
+  await assert.rejects(readEvents(path.join(dir, 'random.json')))
+})
+test('OpenID exige confirmación directa, nonce reciente, endpoint y retorno firmados', async () => {
+  const { verify } = require('./openid.cjs')
+  const id = '76561198000000000',
+    identity = 'https://steamcommunity.com/openid/id/' + id
+  const origin = 'http://127.0.0.1:1234/steam/nonce'
+  const p = new URLSearchParams()
+  const fields = {
+    op_endpoint: 'https://steamcommunity.com/openid/login',
+    return_to: origin,
+    claimed_id: identity,
+    identity,
+    response_nonce: new Date().toISOString().slice(0, 19) + 'Znonce',
+    assoc_handle: 'test',
+  }
+  for (const [k, v] of Object.entries({
+    ...fields,
+    ns: 'http://specs.openid.net/auth/2.0',
+    signed: Object.keys(fields).join(','),
+    mode: 'id_res',
+    sig: 'signature',
+  }))
+    p.set('openid.' + k, v)
+  const reply = async (url, { body }) => {
+    assert.equal(body.get('openid.mode'), 'check_authentication')
+    return { ok: true, text: async () => 'is_valid:true\n' }
+  }
+  assert.equal(await verify(p, origin, reply), id)
+  await assert.rejects(verify(p, origin + 'other', reply))
+  await assert.rejects(
+    verify(p, origin, async () => ({
+      ok: true,
+      text: async () => 'is_valid:false',
+    })),
+  )
+  p.set('openid.response_nonce', '2020-01-01T00:00:00Zabc')
+  await assert.rejects(verify(p, origin, reply))
+})
+test('Se puede retirar la última meta pendiente sin conceder un Eclipse vacío', (t) => {
+  const { db } = example(t)
+  db.ledger.create(1, '', '', '')
+  for (const m of db.ledger.list()) db.ledger.edit({ id: m.id, op: 'remove' })
+  assert.equal(db.ledger.list().length, 0)
+  db.ledger.create(1, '', '', '')
+  assert.equal(db.ledger.list().length, 0)
+})
+test('La migración conserva un Eclipse personal antiguo sin confundirlo con Steam', () => {
+  const file = path.join(folder(), 'old.sqlite')
+  let db = open(file)
+  db.actions.game({
+    titulo: 'Histórico',
+    info: { cien: true },
+    nombre: 'Origen',
+  })
+  db.close()
+  const legacy = new DatabaseSync(file)
+  legacy.exec("DELETE FROM trophy_meta WHERE k='version'")
+  legacy.close()
+  db = open(file)
+  assert.equal(db.ledger.list()[0].reference, 'Legado personal')
+  db.close()
+  db = open(file)
+  assert.equal(db.ledger.list().length, 1)
+  db.close()
+})
+
+test('Steam combina esquema español y porcentajes, conserva premios y rechaza duplicados entre fichas', async (t) => {
+  const { db, api } = example(t),
+    steamid = '76561198000000000'
+  let unlocked = false,
+    percent = 11,
+    requests = 0
+  const notices = []
+  const service = require('./steam.cjs')(
+    db,
+    () => {},
+    async (url) => {
+      let payload
+      if (url.pathname.includes('GetGlobalAchievement')) {
+        requests++
+        payload = {
+          achievementpercentages: {
+            achievements: [{ name: 'a', percent: String(percent) }],
+          },
+        }
+      } else if (url.pathname.includes('GetSchema')) {
+        assert.equal(url.searchParams.get('l'), 'spanish')
+        payload = {
+          game: {
+            availableGameStats: {
+              achievements: [
+                {
+                  name: 'a',
+                  displayName: 'Victoria',
+                  description: 'Descripción',
+                  icon: 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/a.jpg',
+                },
+              ],
+            },
+          },
+        }
+      } else
+        payload = {
+          playerstats: {
+            steamID: steamid,
+            success: true,
+            achievements: [
+              {
+                apiname: 'a',
+                achieved: +unlocked,
+                unlocktime: unlocked ? 123 : 0,
+              },
+            ],
+          },
+        }
+      return { ok: true, json: async () => payload }
+    },
+    (_, items) => notices.push(items),
+  )
+  const credentials = { id: 1, appid: '7', steamid, key: 'c'.repeat(32) }
+  await service.sync(credentials)
+  await service.sync({ id: 1 })
+  assert.equal(requests, 1)
+  assert.equal(db.ledger.list()[0].tier, 'silver')
+  unlocked = true
+  percent = 1
+  await service.sync({ id: 1 })
+  assert.equal(requests, 2)
+  const a = db.ledger.list().find((m) => m.code === 'a')
+  assert.equal(a.name, 'Victoria')
+  assert.equal(a.description, 'Descripción')
+  assert.equal(a.at, 123000)
+  assert.ok(a.icon)
+  assert.equal(a.tier, 'gold')
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].length, 2)
+  unlocked = false
+  await service.sync({ id: 1 })
+  assert.equal(db.steamData(1).entries[0].done, true)
+  api.game({ titulo: 'Otra edición', nombre: 'B', info: {} })
+  await assert.rejects(service.sync({ ...credentials, id: 2 }))
+})
+test('El modo local genera sin red y evita mezclar juegos con nombres parecidos', async (t) => {
+  const { db, api } = example(t)
+  api.prefs({ offline: true })
+  api.game({ id: 1, titulo: 'Minecraft Dungeons', info: {} })
+  const p = require('./providers.cjs').providers(
+    db,
+    () => {},
+    () => {},
+    {
+      search() {
+        assert.fail('Consulta inesperada')
+      },
+    },
+  )
+  await p.generate(1, 'Local')
+  assert.equal(
+    db.ledger.list().some((x) => x.code === 'dragon'),
+    false,
+  )
+  assert.ok(db.ledger.list().every((x) => x.pct === null))
+})
+
+test(
+  'El observador Java registra un cambio en sesión y se detiene al salir',
+  { timeout: 9000 },
+  async (t) => {
+    const { db, api } = example(t)
+    api.game({ id: 1, titulo: 'Minecraft', info: {} })
+    db.ledger.create(1, 'Java', '', '')
+    const dir = path.join(folder(), 'advancements')
+    fs.mkdirSync(dir)
+    const file = path.join(dir, '12345678-1234-1234-1234-123456789012.json')
+    const write = (d, n) =>
+      fs.writeFileSync(
+        file,
+        JSON.stringify({
+          'minecraft:story/mine_diamond': {
+            done: d,
+            criteria: { diamond: '2025' },
+          },
+          'minecraft:story/enter_the_nether': {
+            done: n,
+            criteria: { newWorld: '2025' },
+          },
+        }),
+      )
+    write(false, false)
+    const notices = []
+    const p = require('./providers.cjs').providers(
+      db,
+      () => {},
+      (_, items) => notices.push(items),
+      {},
+    )
+    t.after(() => p.stop())
+    await p.link(1, file)
+    db.start(2)
+    p.watch()
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    await wait(200)
+    write(true, false)
+    for (let i = 0; i < 30 && !notices.length; i++) await wait(100)
+    assert.equal(notices.length, 1)
+    assert.equal(
+      db.ledger.list().find((m) => m.code === 'diamond').adventure,
+      2,
+    )
+    db.end(2)
+    p.watch()
+    write(true, true)
+    await wait(1100)
+    assert.equal(notices.length, 1)
+    assert.equal(db.ledger.list().find((m) => m.code === 'nether').done, 0)
+  },
+)

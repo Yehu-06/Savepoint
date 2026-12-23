@@ -78,11 +78,12 @@ function roomFor(g) {
   const steam = data.steam.find((x) => x.juego === g.id)?.datos.entries || []
   const done = steam.filter((t) => t.done)
   const history = data.eclipses.find((x) => x.juego === g.id)
-  const earned = !!(history || (!steam.length && g.info.cien))
-  const source = history ? 'steam' : 'personal'
-  const seen =
-    earned && data.reveals.some((x) => x.juego === g.id && x.origen === source)
-  const rank = trophyProgress(done.length, steam.length)
+  const awards = data.medals.filter(
+    (x) => x.juego === g.id && x.source === 'award',
+  )
+  const earned = awards.length > 0
+  const seen = awards.every(isRevealed)
+  const source = awards.find((x) => !isRevealed(x))?.tier || awards[0]?.tier
   const manual = data.cards.filter(
     (c) => c.juego === g.id && ['reto', 'logro'].includes(c.tipo),
   )
@@ -121,7 +122,6 @@ function roomFor(g) {
     earned,
     source,
     seen,
-    rank,
     manual,
     history,
     highlights,
@@ -130,86 +130,6 @@ function roomFor(g) {
     pic,
     background: g.imagen ? photo('game', g.id, 'hallBg') : '',
   }
-}
-function museum() {
-  if (game(roomId)) return displayRoom(game(roomId))
-  const games = data.games
-  if (!games.length)
-    return empty(
-      'Tu primera vitrina',
-      'Añade un juego para crear su sala de trofeos.',
-    )
-  const list = games.map((g) => ({ g, r: roomFor(g) }))
-  const pending = list.filter((x) => x.r.earned && !x.r.seen)
-  return (
-    `<div class="museumTop"><div>${monogram()}<small>MUSEO PERSONAL</small><h1>Sala de trofeos</h1></div><div><strong>${list.filter((x) => x.r.history).length}</strong> Eclipse · ${games.length} vitrinas</div></div>` +
-    (pending.length
-      ? '<div class="shelf"><b>Por revelar</b>' +
-        pending
-          .map(({ g }) => btn('gallery', g.titulo, 'sparkles', g.id))
-          .join('') +
-        '</div>'
-      : '') +
-    grid(
-      list,
-      ({ g, r }) =>
-        `<button data-act="gallery" data-id="${g.id}" class="hallTile hall-${r.theme}">${r.background}<span class="hallBadge">${icon(r.earned ? 'trophy' : 'sparkles')}${r.history ? 'Eclipse' : r.earned ? 'Personal' : r.steam.length ? r.rank.name : 'Sin medalla'}</span><strong>${esc(g.titulo)}</strong><span>${r.highlights.length} hitos · ${duration(gameTime(g))}</span></button>`,
-      'hallList',
-    ) +
-    heading(
-      'Logros y retos personales',
-      `<div class="actions">${btn('new-logro', 'Logro', 'plus')}${btn('new-reto', 'Reto', 'plus')}</div>`,
-    ) +
-    cardGrid(data.cards.filter((c) => ['reto', 'logro'].includes(c.tipo)))
-  )
-}
-function displayRoom(g) {
-  const r = roomFor(g),
-    f = r.feature,
-    p = r.prefs
-  const a = preferred(g),
-    person =
-      by(cards('personaje', g.id), p.person) || cards('personaje', g.id)[0]
-  const rank = r.rank
-
-  const badge = r.history ? 'Eclipse' : r.earned ? 'Personal' : rank.name
-  const progress = r.steam.length
-    ? `<div class="steamCount">Steam · ${r.done.length} / ${r.steam.length} ${p.hidePct ? '' : ' · ' + rank.percent.toLocaleString('es-ES') + ' %'}<progress max="${r.steam.length}" value="${r.done.length}"></progress>
-  ${!p.hidePct && rank.next ? '<p>' + rank.next + (rank.next === 1 ? ' logro' : ' logros') + ' para ' + rank.target + '</p>' : ''}</div>`
-    : data.steam.some((x) => x.juego === g.id)
-      ? '<p>Sin logros en Steam</p>'
-      : '<p>Sin datos de Steam</p>'
-  const fixed = ['', 2, 3].map((n) =>
-    r.highlights.find((x) => x.id === p['focus' + n]),
-  )
-  const others = r.highlights.filter((x) => !fixed.includes(x))
-  const top = fixed.map((x) => x || others.shift()).filter(Boolean)
-  return `<div class="showcase hall-${r.theme}">
- <div class="hallTools">${btn('awards', 'Mis vitrinas', 'arrow-left')}<div class="actions">${btn('roomEdit', 'Personalizar', 'sliders-horizontal')}</div></div>
- <div class="shelf">${data.games.map((x) => `<button data-act="gallery" data-id="${x.id}" aria-pressed="${x.id === g.id}">${x.imagen ? photo('game', x.id) : icon('gamepad-2')}${esc(x.titulo)}</button>`).join('')}</div>
- <div class="stage tier${r.earned ? 4 : rank.level} ${r.seen ? 'won' : ''}">
- <div class="hallTitle"><small>${badge}</small><h1>${esc(g.titulo)}</h1>
- <p>${esc(p.epitaph || g.info.comentario || a.nombre)}</p><span>${duration(gameTime(g))} · ${paths(g.id).length} ${paths(g.id).length === 1 ? 'aventura' : 'aventuras'}</span>
- ${progress}${r.history ? `<div class="record">Eclipse · ${when(r.history.fecha)} · ${r.history.cantidad} logros${r.history.horas_ms != null ? '<br>' + duration(r.history.horas_ms) + ' al registrar el premio' : ''}${r.history.ultimo ? '<br>Último · ' + esc(r.history.ultimo) : ''}</div>` : ''}</div>
- <div class="relic">${piece(g, r)}</div>
- <div class="honor"><small>LOGROS DESTACADOS</small>
- ${
-   top
-     .map((x, i) => {
-       const k = i ? i + 1 : ''
-       return `<div class="pin">${x.card?.imagen ? photo('card', x.card.id, 'prizeImg') : icon(['medal', 'star', 'gem'][i])}<div><b>${esc(x.title)}</b><span>${esc((p['focus' + k] === x.id && p['story' + k]) || x.sub || x.origin)}</span></div></div>`
-     })
-     .join('') || '<p>Tu primer logro o reto completado aparecerá aquí.</p>'
- }
- ${f ? btn('roomEdit', 'Elegir destacados', 'star', '', 'link') : btn('new-logro', 'Añadir logro', 'plus', g.id, 'link')}</div>
- <div class="stageBase">${btn('roomReturn', 'Ficha del juego', 'gamepad-2')}${r.seen ? btn('roomReset', 'Centrar') : ''}<div class="actions">${r.seen ? btn('roomExam', 'Examinar', 'search') + btn('roomPost', 'Guardar postal', 'camera') + btn('roomSpin', 'Repetir', 'trophy') : r.earned ? btn('roomSpin', 'Revelar trofeo', 'sparkles') : r.steam.length ? btn('steam', 'Steam', 'link', g.id) : btn('roomClaim', 'Cierre personal', 'trophy')}</div></div>
- </div>
- <div class="exhibits">
- <button data-act="${r.pic ? 'zoom' : 'note'}" data-id="${r.pic?.id || a.id}">${r.pic ? photo('memory', r.pic.id) : icon('camera')}<span><small>MI RECUERDO</small><strong>${esc(r.pic ? pathFor(r.pic.aventura).nombre : 'Añadir una foto')}</strong>${r.pic ? when(r.pic.fecha) : ''}</span></button>
- <button data-act="${person ? 'card' : 'new-personaje'}" data-id="${person?.id || g.id}">${person?.imagen ? photo('card', person.id) : icon('users')}<span><small>PERSONAJE</small><strong>${esc(person?.datos.nombre || 'Añadir personaje')}</strong>${esc(person?.datos.rol || '')}</span></button>
- </div>
- <div class="row heading"><h2>Logros y retos</h2><div class="actions">${btn('new-logro', 'Logro', 'plus', g.id)}${btn('new-reto', 'Reto', 'plus', g.id)}${btn('steam', 'Steam', 'link', g.id)}</div></div>
- ${r.manual.length ? cardGrid(r.manual) : ''}${r.steam.length ? steamPanel(g.id) : ''}</div>`
 }
 function editRoom() {
   const g = game(roomId),
@@ -249,8 +169,7 @@ function editRoom() {
             )
             .join('')
         : '') +
-      check('surprise', 'Sorpresa total · urna de cristal negro', p.surprise) +
-      check('hidePct', 'Ocultar porcentaje y siguiente hito', p.hidePct) +
+      check('hidePct', 'Ocultar porcentaje de progreso', p.hidePct) +
       select(
         'photo',
         'Recuerdo expuesto',
@@ -293,139 +212,65 @@ function editRoom() {
       }
   }
 }
-async function claimRoom() {
-  const g = game(roomId)
-  if (
-    !confirm(
-      '¿Marcar el 100 % de ' +
-        g.titulo +
-        ' como conseguido manualmente? Podrás cambiarlo en Editar juego.',
-    )
+let stopPremiere, autoTimer, sceneStage, showing
+function isRevealed(m) {
+  return data.reveals.some(
+    (x) =>
+      x.juego === m.juego &&
+      (x.origen === m.tier ||
+        (m.tier === 'eclipse' && ['personal', 'steam'].includes(x.origen))),
   )
-    return
-  await call('game', {
-    id: g.id,
-    titulo: g.titulo,
-    info: { ...g.info, cien: true },
-  })
-  await refresh()
 }
-let stopPremiere, autoTimer
 function endExhibit() {
   clearTimeout(autoTimer)
   sceneStage = null
   stopPremiere?.()
   stopPremiere = null
-  releaseModel?.()
-  releaseModel = null
 }
 function startExhibit() {
   if (document.hidden) return
-  const stage = $('.stage')
-  if (!stage) return
-  const g = game(roomId),
-    r = roomFor(g),
-    parent = $('.showcase')
-  parent.style.setProperty('--beam', r.color)
-  parent.style.setProperty('--spark', r.secondary)
-  parent.querySelector('[aria-pressed=true]')?.scrollIntoView({
-    block: 'nearest',
-    inline: 'nearest',
-    behavior: 'instant',
-  })
-
-  if (active() || r.prefs.light) {
-    stage.classList.add('light', 'flat')
-    return
-  }
-  if (!r.seen) {
-    if (r.earned && animated())
-      autoTimer = setTimeout(() => {
-        if (stage.isConnected && !$('dialog').open && !document.hidden)
-          ceremony()
-      }, 450)
-    return
-  }
-  const controller = new AbortController()
-  const canvas = $('.world')
-  const close = () => controller.abort()
-  releaseModel = close
-  loadExhibit()
-    .then((view) =>
-      view.show(canvas, {
-        load: () => call('trophyModel'),
-        signal: controller.signal,
-        profile: r.profile,
-        color: r.color,
-        secondary: r.secondary,
-        reveal: false,
-      }),
-    )
-    .then((result) => {
-      if (controller.signal.aborted) return
-      close.reset = result.reset
-      stage.classList.add('rendered')
-    })
-    .catch((err) => {
-      if (!controller.signal.aborted) {
-        console.warn('Eclipse', err.message)
-        stage.classList.add('flat')
-      }
-    })
+  const g = game(roomId)
+  if (!g || !$('.rostrum')) return
+  const r = roomFor(g)
+  const shelf = $('.vaultPage .shelf')
+  const current = shelf?.querySelector('[aria-pressed=true]')
+  if (current)
+    shelf.scrollLeft =
+      current.offsetLeft -
+      shelf.offsetLeft -
+      (shelf.clientWidth - current.clientWidth) / 2
+  $('.vaultPage').style.setProperty('--beam', r.color)
+  $('.vaultPage').style.setProperty('--spark', r.secondary)
+  if (r.earned && !r.seen && !active() && animated() && !r.prefs.light)
+    autoTimer = setTimeout(() => {
+      if (!document.hidden && !$('dialog').open && !active()) ceremony()
+    }, 650)
 }
-let sceneStage = null
-function piece(g, r) {
-  if (!r.seen)
-    return (
-      '<div class="vault ' +
-      (r.prefs.surprise ? 'black' : '') +
-      '" aria-hidden="true"><div>' +
-      icon('lock') +
-      '</div></div><div class="plinth"><small>' +
-      (r.earned ? 'Por revelar' : 'Pieza desconocida') +
-      '</small><span>' +
-      (r.earned
-        ? 'Has alcanzado el 100 %'
-        : 'Completa el juego para descubrirla') +
-      '</span></div>'
-    )
-  return (
-    '<canvas class="world" tabindex="0" aria-label="Eclipse · arrastra a izquierda o derecha para girar"></canvas><div class="flatRelic">' +
-    monogram() +
-    '</div><div class="plinth"><small>Eclipse</small><span>' +
-    (r.history ? '100 % · Steam' : '100 % · Personal') +
-    '</span></div>'
-  )
-}
-function ceremony() {
-  const stage = $('.stage'),
-    g = game(roomId)
-  if (!stage || !roomFor(g).earned || sceneStage) return
+function ceremony(tier) {
+  const g = game(roomId)
+  if (!g || sceneStage) return
+  const r = roomFor(g)
+  showing = tier || r.source
+  if (!data.medals.some((m) => m.juego === g.id && m.tier === showing)) return
   if (active())
     return notify('Tu revelación estará disponible al terminar la sesión.')
-  sceneStage = stage
-  if (!animated() || stage.classList.contains('light')) return finishReveal()
-  stopPremiere = premiere(g, roomFor(g), () =>
+  sceneStage = $('.rostrum')
+  if (!animated() || r.prefs.light) return finishReveal()
+  stopPremiere = premiere(g, { ...r, plus: showing === 'plus' }, () =>
     finishReveal().catch((e) => notify(e.message)),
   )
 }
 async function finishReveal() {
   const stage = sceneStage
   if (!stage) return
-  sceneStage = null
-  stopPremiere?.()
-  stopPremiere = null
-  const g = game(roomId),
-    r = roomFor(g)
-  if (!r.seen) await call('revealTrophy', { juego: g.id, origen: r.source })
+  endExhibit()
+  await call('revealTrophy', { juego: roomId, origen: showing })
   if (stage.isConnected) await refresh()
 }
 async function postcard() {
   const g = game(roomId),
-    stage = $('.stage')
-  if (!stage || !roomFor(g).seen) return
-  if (!stage.matches('.rendered,.flat'))
-    return notify('Espera a que termine de cargar la sala.')
+    stage = $('.rostrum')
+  if (!stage) return
   stage.scrollIntoView({ block: 'center', behavior: 'instant' })
   stage.classList.add('printing')
   let foto
@@ -450,8 +295,7 @@ async function postcard() {
     stage.classList.remove('printing')
   }
   if (!stage.isConnected) return
-  const title =
-    (roomFor(g).history ? 'Eclipse' : 'Distinción personal') + ' · ' + g.titulo
+  const title = 'Vitrina · ' + g.titulo
   modal(
     'Guardar postal',
     `<img class="postcardPreview" alt="Postal" src="${foto}">` +

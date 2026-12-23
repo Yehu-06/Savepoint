@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.10.1
+# Savepoint · Vista previa 0.11.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\modernizacion\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\modernizacion\Savepoint-0.10.1-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\trofeos\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\trofeos\Savepoint-0.11.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Primera aventura
 
@@ -15,23 +15,22 @@ Desde el proyecto, abre dist\modernizacion\win-unpacked\Savepoint.exe conservand
 5. Pulsa **Guardar recuerdo** para importar una foto o escribir una nota. En **Editar aventura** puedes dejar una pista para tu próxima sesión. **Revive tu aventura** muestra una presentación de las fotos en orden cronológico.
 6. En **Colecciones** añade personajes, relaciones entre juegos, logros, retos o música. La música se reproduce desde su ubicación original. Edita cada canción para asignar el nombre de una lista.
 
-## Vitrinas · museo personal
+## Trofeos · 0.11.0
 
-Abre **Trofeos** o pulsa **Vitrina** en un juego. El modo disfrutar oculta estas vistas. Cada juego utiliza el mismo modelo Eclipse de Savepoint. Los materiales de acento y el degradado se calculan con el color guardado del catálogo o, si falta, con el título y el género. El modo ligero y las sesiones activas usan una vista estática.
+Abre **Trofeos** para ver la sala global. En **Mis vitrinas**, elige un juego o entra desde su ficha. Pulsa una pieza del podio para filtrar. El corazón guarda favoritos. En la lista puedes consultar el origen, el método y los recuerdos. **Sin spoilers** oculta texto e imágenes de metas pendientes.
 
-Tras revelar la pieza puedes girarla horizontalmente con el ratón o con las flechas izquierda y derecha. Pulsa **Centrar**, haz doble clic o usa Inicio con el lienzo enfocado. **Examinar** esconde los paneles de estadísticas y logros.
+- Bronce desde el 30 %, plata desde el 10 % hasta menos del 30 % y oro por debajo del 10 %. Si Steam no facilita la rareza, el logro queda sin clasificar. Las categorías de Savepoint se identifican como estimadas.
+- Eclipse se desbloquea con todos los logros de un catálogo no vacío. Eclipse Plus requiere confirmación personal y, cuando hay catálogo, un Eclipse previo. Se conserva el historial al ampliarse el catálogo.
+- En **Generar logros**, especifica la edición y revisa los objetivos. En **Ajustes** puedes automatizarlo al abrir una vitrina sin Steam. Una generación se guarda de forma permanente. Si faltan fuentes, se proponen retos personales. Pulsa el objetivo para editarlo o retirar uno pendiente. Cambiar la definición desactiva su detector.
+- En **Marcar conseguido**, los datos son opcionales. Las fotos se guardan en la base. Los clips MP4 o WebM se vinculan por ruta. Conserva el original.
+- En Minecraft Java, pulsa **Vincular avances Java** y elige el JSON de tu jugador en saves / mundo / advancements. El archivo se lee al vincular y se vigila durante una sesión registrada. Usa la misma partida y mundo. Un archivo de otra persona o mundo produciría atribuciones incorrectas.
+- **Avisos** permite elegir esquina, duración, escala, volumen y captura opcional. Para esta última activa también las capturas en la ficha. Las revelaciones completas esperan si hay una partida activa. Puedes repetirlas y guardar una postal del podio.
 
 En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 390 ms para escuchar una muestra de Deezer. Al salir, hacer clic o cambiar de ventana se detiene. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
 
 Al hacer clic en una tarjeta se reproduce un sonido breve. Silksong solicita en línea el [clip de voz de Myinstants](https://www.myinstants.com/en/instant/hornet-shhaa-hollow-knight-62955/). La aplicación no distribuye la grabación. Sin red se usa un sonido sintetizado.
 
-El trofeo conserva el GLB de Savepoint. Los grabados y las revelaciones se generan localmente según el título, sus datos y el color del catálogo. La demostración Vista-previa-0.10.0/Eclipse.html incluye tres secuencias con efectos de luz y disparos simulados. Puedes desmarcar los sonidos antes de reproducirlas.
-
-La vitrina cambia al alcanzar Plata (25 %), Oro (50 %), Diamante (75 %) y Eclipse (100 %). El cálculo usa los recuentos exactos. Al detectar un nuevo 100 % de Steam se contrasta el listado completo con el catálogo de logros. Si la comprobación falla, se conserva la última sincronización válida. Se mantienen los Eclipse históricos de versiones anteriores. Cuando hay ampliaciones se muestra el progreso actual por separado.
-
-En Trofeos, **Por revelar** reúne las piezas pendientes. Abre una y pulsa **Revelar trofeo** cuando no estés jugando. Interrumpir la escena antes de que termine deja disponible el premio. Puedes saltarla o repetirla. **Guardar postal** permite elegir la aventura y escribir una nota para el diario. En Personalizar puedes fijar tres hitos, activar una urna opaca y ocultar el porcentaje y el siguiente hito.
-
-Si no hay logros sincronizados, el cierre manual concede una distinción personal. Se puede desmarcar desde Editar juego. Al vincular un catálogo de logros de Steam, la vitrina pasa a usar su progreso.
+El GLB original se conserva en las revelaciones. El podio utiliza cinco diseños SVG universales. **Personalizar** permite indicar una frase, un personaje, recuerdos y destacados. El modo ligero omite el espectáculo 3D.
 
 ## Constelaciones · mi historia
 
@@ -50,7 +49,7 @@ Desde un juego, pulsa **Banda sonora**. También puedes abrir **Soundtrack** y e
 - **Descubrir** permite filtrar la lista de pistas por título o artista. El tiempo de cada fila corresponde a la canción completa. El reproductor inferior muestra la duración de la muestra. Pulsa reproducir en una pista para escucharla. El botón con flecha abre la ficha de Deezer en el navegador.
 - **Favoritas** reúne canciones marcadas con el corazón para cada juego. Desde el botón de imágenes de una pista o del reproductor puedes asociar la música a una foto o nota del mismo juego. Cada recuerdo admite una canción. Cambiarla sustituye el vínculo anterior. Quitar el corazón conserva el vínculo. Eliminar el recuerdo conserva el favorito.
 - **Mi música** mantiene el acceso a tus archivos locales. Las muestras se reproducen por internet bajo petición. No se descargan a tu biblioteca. Los enlaces a canciones, títulos y artistas sí se incluyen en las copias de seguridad. El catálogo y la disponibilidad de muestras dependen de Deezer y de tu región.
-- **Ajustes → Experiencia** permite ocultar la presentación, repetirla, silenciar los sonidos de la interfaz, reducir el movimiento y activar el modo local para los dos catálogos. Esc salta la presentación. El modo local de los catálogos no desconecta Steam.
+- **Ajustes → Experiencia** permite ocultar la presentación, repetirla, silenciar los sonidos de la interfaz, reducir el movimiento y activar el modo local para los dos catálogos. Esc salta la presentación. El modo local detiene el sondeo automático de Steam. Las consultas iniciadas explícitamente siguen disponibles.
 - Para probar música con datos temporales usa npm.cmd run test:music. La prueba necesita internet y silencia la salida de las muestras.
 
 ## Órbita · interfaz y catálogo
@@ -67,9 +66,9 @@ Hay juegos que no admiten esta técnica. Menús, conversaciones y superposicione
 
 ## Steam opcional
 
-En un juego, abre **Colecciones → Conectar Steam**. Usa tu SteamID64, AppID y clave personal de la API web solo en la aplicación. Nunca pegues la clave en el chat ni en el repositorio. La clave se mantiene en memoria hasta desconectar o cerrar el proceso. Los identificadores y logros se conservan localmente. La conexión se inicia a mano y se consulta aproximadamente cada tres minutos durante el juego. La primera consulta no genera avisos de desbloqueo. No se pueden cambiar los identificadores de una ficha ya sincronizada desde la interfaz de esta versión.
+En **Trofeos → Iniciar sesión en Steam** verifica tu identidad en el navegador de Steam. Vuelve a Savepoint y escribe tu clave personal de la API web solamente en la aplicación. Nunca la compartas por chat. La identidad de OpenID y el acceso a la biblioteca son independientes. El perfil debe permitir consultar los juegos. Al pulsar tu nombre podrás ver horas e importar una ficha y sus logros. Se conserva la vinculación manual con SteamID64 y AppID desde un juego.
 
-El modo disfrutar oculta el apartado de trofeos y los retos. Puedes ocultar también los nombres de logros de Steam pendientes. Eclipse se reserva al conjunto completo de logros de Steam.
+La clave se mantiene en memoria hasta desconectar la cuenta o cerrar. Las consultas automáticas se hacen al volver a vincular, al iniciar y terminar una sesión y aproximadamente cada tres minutos durante el juego. La primera importación es silenciosa. Steam permanece como autoridad para sus logros. Los datos locales anteriores se conservan. Se cachean las imágenes consultadas y el último estado válido. Desconectar mantiene la copia local. No se puede cambiar de cuenta en una ficha ya sincronizada.
 
 ## Conservación
 
@@ -81,7 +80,7 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/modernizacion. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/trofeos. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 

@@ -1,6 +1,6 @@
 {
   "name": "savepoint",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Biblioteca y diario personal de videojuegos",
   "author": "Savepoint",
   "private": true,
@@ -56,7 +56,6 @@
       "museum.js",
       "signature.js",
       "encore.js",
-      "trophy.js",
       "museum.css",
       "resonance.css",
       "resonance.js",
@@ -68,7 +67,18 @@
       "ui.js",
       "smoke.js",
       "ProcessWatch.exe",
-      "generated/**/*.cjs"
+      "generated/**/*.cjs",
+      "ledger.cjs",
+      "providers.cjs",
+      "openid.cjs",
+      "collection.js",
+      "collection.css",
+      "prizes.js",
+      "notice.html",
+      "notice.js",
+      "notice.css",
+      "alerts.cjs",
+      "notice-preload.cjs"
     ],
     "win": {
       "icon": "assets/orbita.ico",

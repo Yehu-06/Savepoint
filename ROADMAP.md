@@ -34,3 +34,6 @@ Mapa de influencias directas, selección de aventura automática, cartas con ape
 - Resumen anual, gestión de cápsulas selladas, álbumes de infancia, amigos, sagas, listas de deseos con precios y fichas de builds.
 - Exportar documentales y explorar clips, recomendaciones por ánimo, integración opcional de IA local y sincronización. Evaluar coste, privacidad y compatibilidad antes de activar nada.
 - Mantener la experiencia sin obligaciones. Revisar nombres, identidad visual y categorías con el propietario.
+## Prioridades posteriores a 0.11.0
+
+Las propuestas anteriores de fases y trofeos individuales quedan sustituidas por el podio universal. Validar OpenID y la importación con una cuenta autorizada. Medir catálogos grandes, paginar consultas SQLite y probar la detección en mundos Java reales. Ampliar guías por juego y edición con fuentes verificables. Evaluar detectores específicos de eventos, registros y OCR optativo antes de incorporar nuevas dependencias. Medir el coste de clips en una partida real antes de proponer grabación automática.

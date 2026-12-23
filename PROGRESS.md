@@ -15,3 +15,20 @@ Vista previa de Windows 0.10.1 en dist\modernizacion. Se conserva la distribuci�
 npm audit pasó de 11 alertas a 10 (5 altas y 5 moderadas, ninguna crítica). Persisten dependencias de electron-builder, incluidas tar, plist, minimatch y semver. npm audit fix sin forzar no las resolvió. La solución forzada propuesta incluye bajar electron-builder a 25.1.0 con cambios incompatibles. Revisar versiones compatibles y volver a probar NSIS en un entorno limpio antes de distribuir públicamente. El árbol de herramientas también requiere protección aunque no se ejecute al jugar.
 
 Instalador local Savepoint-0.10.1-Windows.exe, SHA-256 DE1E49C79874FCDD6D288C971504E705DC0FEE901C16D811E033CC575331FA7D. No se ha certificado compatibilidad con sistemas antitrampas ni se ha probado el instalador sobre una instalación existente.
+
+## Entrega 0.11.0 · 23 de diciembre de 2026
+
+|Fase|Resultado y validación|Límite siguiente|
+|---|---|---|
+|1. Registro|Tablas nuevas y migración ensayada en copia de las 16 tablas previas. Originales verificados por hash.|Probar bibliotecas grandes.|
+|2. Steam|OpenID, perfil, biblioteca, importación por juego, sondeo, caché y recuperación. Consulta pública real de porcentajes y ficha de Cyberpunk 2077. Respuestas controladas para los métodos privados.|Probar con una cuenta autorizada y permisos reales.|
+|3. Rareza|Umbrales comprobados en los bordes. Los trofeos guardan su clasificación.|Sin porcentaje oficial se deja la rareza pendiente.|
+|4. Vitrinas|Cinco piezas SVG y filtros. Capturas revisadas a 1340 y 920 px de ancho.|Validar más escalas de Windows.|
+|5. Generador|Seis guías locales, fichas públicas y metas de diario. Persistencia y modo local probados.|La cobertura de contenidos específicos varía según el título.|
+|6. Confirmación|Partida, fecha, comentario, dificultad, foto y vínculo de clip. Se comprobó edición, favorito y separación de juegos.|El clip depende de la ruta original y códecs disponibles.|
+|7. Detección|Diario y JSON de Minecraft Java. Un archivo temporal cambió durante la sesión, dio un aviso y dejó de observarse al finalizar.|Falta validar en un mundo real. OCR y Overwolf siguen en evaluación.|
+|8. Avisos|Se verificó la ventana de aviso sin foco en un perfil aislado. Ceremonias, salto, repetición y postal probados.|Comprobar visibilidad en pantalla completa y captura durante un juego real.|
+|9. Sala global|Estadísticas, favoritos, colecciones y cronología en Recuerdos. Se conserva la selección de partidas.|Las horas históricas solo reflejan las registradas por Savepoint.|
+|10. Entrega|35 pruebas Node correctas, TypeScript estricto y recorridos de interfaz, museo, música, catálogo, aventuras y movimiento. Paquete Windows ejecutado con --prueba --museo y salida 0.|Sin firma, sin instalar y sin medición de FPS en partida.|
+
+Paquete separado en dist\trofeos. SHA-256 del instalador 0.11.0 DE2C0ECFD1E739C13C10CFA9FE27DB222140C6DA07C68C1CCBABA3C306E37109. Ver TROPHIES.md y PERFORMANCE.md.

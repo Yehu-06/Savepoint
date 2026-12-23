@@ -109,18 +109,24 @@ function accentSound({ motif, seed }, long) {
 
 function premiere(g, r, finish) {
   const root = document.createElement('div')
-  root.className = 'premiere'
+  root.className = r.plus ? 'premiere supernova' : 'premiere'
   root.setAttribute('role', 'dialog')
   root.setAttribute('aria-modal', 'true')
   root.setAttribute('aria-label', 'Revelación de Eclipse')
   root.style.setProperty('--beam', r.color)
-  root.innerHTML = `<canvas class="fx"></canvas><canvas class="awardModel"></canvas><div class="awardName"><small>◆　 ECLIPSE　 ◆</small><strong>${esc(g.titulo)}</strong></div><div class="skip">${btn('roomSkip', 'Saltar', 'arrow-left')}</div>`
+  root.innerHTML = `<canvas class="fx"></canvas><canvas class="awardModel"></canvas><div class="awardName"><small>◆　 ECLIPSE${r.plus ? ' PLUS' : ''}　 ◆</small><strong>${esc(g.titulo)}</strong></div><div class="skip">${btn('roomSkip', 'Saltar', 'arrow-left')}</div>`
+  if (r.plus) {
+    const symbol = document.createElement('span')
+    symbol.className = 'plusSeal'
+    symbol.innerHTML = prize('plus', true)
+    root.append(symbol)
+  }
   document.body.append(root)
   const controller = new AbortController(),
     canvas = root.querySelector('.fx'),
     ctx = canvas.getContext('2d')
   const rand = repeatable(r.profile.seed)
-  const dots = Array.from({ length: 185 }, () => [
+  const dots = Array.from({ length: r.plus ? 320 : 185 }, () => [
     rand(),
     rand(),
     rand(),
@@ -189,7 +195,7 @@ function premiere(g, r, finish) {
   function frame(now) {
     if (done) return
     const time = (now - started) / 1000
-    if (time >= 5.85) {
+    if (time >= (r.plus ? 7 : 5.85)) {
       finish()
       return
     }
@@ -198,6 +204,28 @@ function premiere(g, r, finish) {
       root.querySelector('button').lastChild.textContent = 'Continuar'
     }
     renderRitual(ctx, time, motif, r.color, r.secondary, dots, r.profile.seed)
+    if (r.plus && time > 2.5) {
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height * 0.45)
+      ctx.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate(time * 0.45 + i)
+        ctx.beginPath()
+        ctx.ellipse(
+          0,
+          0,
+          canvas.height * 0.41,
+          canvas.height * 0.22,
+          0,
+          0,
+          Math.PI * 2,
+        )
+        ctx.strokeStyle = ['#ffffff88', '#efadff90', '#ffe2ad99'][i]
+        ctx.lineWidth = 2
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
     raf = requestAnimationFrame(frame)
   }
   raf = requestAnimationFrame(frame)

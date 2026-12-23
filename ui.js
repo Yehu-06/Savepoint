@@ -138,12 +138,12 @@ async function refresh() {
   const prior = data
   data = await call('state')
   if (prior) {
-    const fresh = data.eclipses.find(
+    const fresh = data.medals.find(
       (x) =>
-        !prior.eclipses.some((old) => old.juego === x.juego) &&
-        prior.steam.some(
-          (s) => s.juego === x.juego && s.datos.entries.some((t) => !t.done),
-        ),
+        x.source === 'award' &&
+        !prior.medals.some((y) => y.id === x.id) &&
+        (x.reference !== 'Steam' ||
+          prior.steam.some((s) => s.juego === x.juego)),
     )
     if (fresh) queuedEclipse = fresh.juego
   }
@@ -228,13 +228,17 @@ function steamPanel(id) {
 function connect(id) {
   const old = data.steam.find((x) => x.juego === id)?.datos
   if (data.connected.includes(id)) return call('steam', { id }).then(refresh)
+  if (data.steamOnline && (old?.appid || game(id).info.appid))
+    return call('steam', { id, appid: old?.appid || game(id).info.appid }).then(
+      refresh,
+    )
   modal(
     'Conectar Steam',
     `<p>Para ${esc(game(id).titulo)}. Comprueba los identificadores antes de vincularlos. Los logros pertenecen a la cuenta, no a cada aventura.</p>` +
       input(
         'steamid',
         'SteamID64',
-        old?.steamid,
+        old?.steamid || data.steamProfile?.steamid,
         'required pattern="[0-9]{17}"',
       ) +
       input(
@@ -562,7 +566,8 @@ function settings() {
     heading('Preferencias') +
     `<article class="pad">
  ${check('quiet', 'Modo disfrutar · ocultar trofeos y retos', data.prefs.quiet)}
- ${check('spoilers', 'Ocultar nombres de logros de Steam pendientes', data.prefs.spoilers)}
+ ${check('autoGoals', 'Generar logros al abrir una vitrina sin Steam · consulta el catálogo salvo en modo local', data.prefs.autoGoals)}
+ ${check('spoilers', 'Ocultar detalles de todos los logros pendientes', data.prefs.spoilers)}
  ${check('tray', 'Seguir en la bandeja al cerrar la ventana', data.prefs.tray)}
  ${select('limit', 'Pausar capturas automáticas si el álbum alcanza (MB)', [128, 256, 512, 1024, 2048], data.prefs.limit || 512)}
  <p>Con una sesión activa siempre se minimiza a la bandeja. Para salir del todo, usa el icono junto al reloj.</p></article>` +
@@ -578,7 +583,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.10.1 · Eclipse</p>`
+    `<p>Savepoint · 0.11.0 · Trofeos</p>`
   )
 }
 function tick() {
@@ -627,6 +632,7 @@ function draw() {
     choose,
     album: () =>
       capsuleShelf() +
+      trophyTimeline() +
       heading(
         'Álbum y diario',
         btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : ''),
@@ -745,9 +751,6 @@ function editGame(g) {
       ) +
       '<p>Solo con el juego en primer plano. Al activar las capturas puedes usar Ctrl + Mayús + F8. Algunos juegos no permiten capturas.</p>' +
       check('fav', 'Juego favorito', i.fav) +
-      (data.prefs.quiet
-        ? ''
-        : check('cien', '100 % conseguido · manual', i.cien)) +
       area(
         'favoritos',
         'Mis favoritos · personajes, música, misiones…',
@@ -966,33 +969,29 @@ audio.onended = () => {
   if (next) play(next.id)
 }
 async function action(key, id) {
+  if (key === 'awards' || key === 'gallery') resetCollection()
   if (key === 'awards') roomId = 0
   if (key === 'gallery') {
     roomId = id
     go('awards')
-
+    if (
+      data.prefs.autoGoals &&
+      !active() &&
+      !data.collections.some((c) => c.juego === id) &&
+      !data.steam.some((s) => s.juego === id) &&
+      !data.steamOnline
+    ) {
+      await call('generate', { id, edition: game(id).info.tienda || '' })
+      await refresh()
+    }
     return
   }
   if (key === 'roomEdit') return editRoom()
 
   if (key === 'roomReturn') return visit(roomId)
-  if (key === 'roomClaim') return claimRoom()
+  if (key.startsWith('pr-')) return collectionAction(key.slice(3), id)
   if (key === 'roomSpin') return ceremony()
   if (key === 'roomSkip') return finishReveal()
-
-  if (key === 'roomReset') return releaseModel?.reset?.()
-  if (key === 'roomExam') {
-    const stage = $('.stage')
-    const on = stage.classList.toggle('exam')
-    stage.classList.remove('details')
-
-    if (on) stage.querySelector('.world')?.focus({ preventScroll: true })
-    stage.querySelector('[data-act=roomExam]').textContent = on
-      ? 'Volver'
-      : 'Examinar'
-    stage.scrollIntoView({ block: 'center', behavior: 'instant' })
-    return
-  }
   if (key === 'roomPost') return postcard()
 
   if (key === 'music') return goMusic(id || (page === 'game' ? gameId : 0))
@@ -1194,6 +1193,7 @@ $('dialog').onclose = () => {
   if ($('dialog').open) return
   const password = $('input[type=password]')
   if (password) password.value = ''
+  $('dialog video')?.pause()
   clearInterval(slides)
   slideFrame = undefined
   ++searchSerial
@@ -1290,10 +1290,6 @@ document.addEventListener('visibilitychange', async () => {
     if (pendingMessage) notify(pendingMessage)
     pendingMessage = ''
   } else if (page === 'awards' && roomId) {
-    // Un contexto WebGL liberado necesita un lienzo nuevo.
-    const canvas = $('.world')
-    if (canvas) canvas.replaceWith(canvas.cloneNode(false))
-    $('.stage')?.classList.remove('rendered', 'flat')
     startExhibit()
   }
   presentEarned()

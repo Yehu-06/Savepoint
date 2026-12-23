@@ -24,3 +24,7 @@ Electron ejecuta main.cjs y presenta index.html en un renderer aislado. Preload 
 Se mantiene Electron. Para justificar el cambio hacen falta resultados de un prototipo comparable, detallado en MIGRATION.md. El auxiliar C# reutiliza el compilador de capturas disponible y reduce memoria sin exigir Rust. Valorar Rust si el perfil muestra costes persistentes o si se comparte un núcleo con Tauri.
 
 El DOM actual y CSS se conservan. Antes de decidir sobre React, separar lecturas y medir repintados de listas grandes. React por sí solo no resuelve la transferencia de un estado completo. Para clips evaluar un proceso FFmpeg bajo demanda, controlando versión, licencia, rutas, duración, espacio libre y cancelación. Contrastar NVENC, QSV o AMF disponibles frente a CPU con el mismo vídeo y carga. Hoy no se incluye grabador ni FFmpeg.
+
+## Actualización 0.11.0
+
+El registro de trofeos se separa de la persistencia general en ledger.cjs. src/medals.cts reemplaza las fases antiguas. providers.cjs gestiona fuentes y detectores, openid.cjs identifica al usuario y steam.cjs sincroniza. collection.js presenta las dos salas, prizes.js comparte vectores entre el podio y los avisos independientes de alerts.cjs. El GLB se difiere a la ceremonia. Las decisiones, referencias y límites se documentan en TROPHIES.md.

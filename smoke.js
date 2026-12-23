@@ -21,144 +21,113 @@
     return bridge.call('snapshot', name)
   }
   if (await call('museumTest')) {
-    assert(typeof Exhibit === 'undefined', 'Motor 3D diferido')
-    await call('prefs', { offline: true })
-    for (const [i, titulo] of [
+    assert(typeof Exhibit === 'undefined', 'Carga diferida')
+    await call('prefs', { offline: true, mute: true })
+    const titles = [
       'Cyberpunk 2077',
+      'Minecraft: Java Edition',
+      'Hollow Knight: Silksong',
       'Diablo IV',
+      'Grand Theft Auto V',
       'Persona 3 Reload',
-      'Baldur’s Gate 3',
-    ].entries()) {
-      const id = await call('game', {
-        titulo,
-        info: { cien: i !== 0 },
-        nombre: [
-          'Mi primera V',
-          'Nigromante',
-          'Mi primera partida',
-          'La senda del bardo',
-        ][i],
-      })
-      await call('card', {
-        juego: id,
-        tipo: 'reto',
-        datos: {
-          hecho: true,
-          nombre: [
-            'Solo con katanas',
-            'Sin morir',
-            'Todos los vínculos',
-            'El último dado',
-          ][i],
-          comentario: 'El reto que más me costó superar.',
-        },
-      })
-    }
+    ]
+    for (const titulo of titles)
+      await call('game', { titulo, nombre: 'Mi aventura', info: {} })
     await call('trialProgress', 56)
     await refresh()
     await action('gallery', 1)
-    assert($('.tier3 .vault') && !$('.world') && !$('.relic canvas'), '56/57')
+    assert(
+      $('.vStep.eclipse.veiled') &&
+        document.querySelectorAll('.vStep').length === 5,
+      'Podio bloqueado',
+    )
     await snap('locked')
-    await action('gallery', 2)
-    await action('gallery', 1)
-    assert(!$('.world'), 'Sin filtraciones')
     await call('trialProgress', 57)
     await refresh()
-    await snap('pending')
     await action('roomSpin')
-    await action('awards')
-    await refresh()
-    if (animated()) assert(!data.reveals.length, 'Interrumpida')
-    await action('awards')
-    await snap('museum')
-    for (const [i, key] of ['neon', 'ember', 'luna', 'archive'].entries()) {
-      await action('gallery', i + 1)
-      assert($('.hall-' + key), 'Sala ' + key)
-      await action('roomSpin')
-      if (i) await action('roomSkip')
-      else {
-        await snap('neonFX')
-        await new Promise((r) => setTimeout(r, 1890))
-        await snap('finalFX')
-        for (let j = 0; j < 320 && !$('.world'); j++)
-          await new Promise((r) => setTimeout(r, 25))
-      }
-      assert(data.reveals.length === i + 1, 'Trofeo guardado ' + key)
-      await Promise.all(
-        document
-          .getAnimations()
-          .filter((a) => a.effect.getTiming().iterations !== Infinity)
-          .map((a) => a.finished.catch(() => {})),
-      )
-      {
-        for (let j = 0; j < 180 && !$('.stage.rendered'); j++)
-          await new Promise((r) => setTimeout(r, 25))
-        assert($('.stage.rendered .world'), 'GLB ' + key)
-        assert(releaseModel.reset && !releaseModel.zoom, 'Controles 3D')
-      }
-      await snap(key)
-      if (!i) {
-        assert($('.world'), 'Eclipse visible')
-        await action('roomExam')
-
-        const view = $('.world')
-        for (let turn = 0; turn < 5; turn++)
-          view.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'ArrowRight' }),
-          )
-        await snap('exam')
-        await action('roomReset')
-        await action('roomExam')
-        await action('roomPost')
-        assert($('form img[alt=Postal]'), 'Postal')
-        $('form').requestSubmit()
-        for (let j = 0; j < 100 && !data.memories.length; j++)
-          await new Promise((r) => setTimeout(r, 25))
-        assert(data.memories.length === 1, 'Postal en diario')
-        await action('roomSpin')
-        await action('roomSkip')
-        assert(data.reveals.length === 1, 'No duplicar')
-        assert(!$('.stage img.hallBg'), 'Sin imagen de fondo')
-      }
-      console.log(key + ' ' + $('.stage').className)
-    }
-    for (const [key, titulo] of [
-      ['silk', 'Hollow Knight: Silksong'],
-      ['street', 'Grand Theft Auto V'],
-    ]) {
-      const id = await call('game', {
-        titulo,
-        info: { cien: true },
-        nombre: 'Prueba',
-      })
-      await refresh()
-      await action('gallery', id)
-      await action('roomSpin')
-      await new Promise((r) => setTimeout(r, 460))
-      await snap(key + 'FX')
-      await action('roomSkip')
-      for (let i = 0; i < 180 && !$('.rendered'); i++)
+    assert($('.premiere'), 'Revelación')
+    await snap('neonFX')
+    await action('roomSkip')
+    assert(data.reveals.length === 1, 'Revelación registrada')
+    await action('roomPost')
+    assert($('form img[alt=Postal]'), 'Postal')
+    await action('cancel')
+    await action('gallery', 2)
+    await action('pr-generate', 2)
+    const submit = async () => {
+      $('form').requestSubmit()
+      for (let j = 0; j < 180 && $('form').inert; j++)
         await new Promise((r) => setTimeout(r, 25))
-      assert($('.rendered .world'), 'Modelo ' + titulo)
-      await snap(key)
+      assert(!$('dialog').open, 'Formulario ' + $('#error')?.innerText)
     }
-    await action('gallery', 4)
+    await submit()
+    assert(trophies(2).length >= 8, 'Catálogo generado')
+    await action('pr-tier-gold')
+    assert($('.vItem') && !$('.vItem .bronze'), 'Filtro')
+    await action('pr-reset')
+    await snap('pending')
+    await call('memory', {
+      aventura: 2,
+      fecha: Date.now(),
+      nota: 'Mi recuerdo',
+    })
+    await refresh()
+    assert(
+      trophies(2).find((x) => x.code === 'journal').done,
+      'Diario detectado',
+    )
+    for (let i = 1; i <= 2; i++)
+      await call('memory', {
+        aventura: 2,
+        fecha: Date.now() - i * 86400000,
+        nota: 'Día ' + i,
+      })
+    await refresh()
+    const first = trophies(2).find((x) => !x.done)
+    await action('pr-info', first.id)
+    await action('pr-confirm', first.id)
+    $('form').elements.note.value = 'Un momento especial'
+    await submit()
+    await action('pr-star', first.id)
+    assert(by(data.medals, first.id).favorite, 'Favorito')
+    for (const x of trophies(2).filter((x) => !x.done))
+      await call('medal', { id: x.id, op: 'confirm' })
+    await refresh()
+    await action('roomSpin')
+    await action('roomSkip')
+    await action('pr-plus')
+    $('form input[type=checkbox]').checked = true
+    await submit()
+    await action('pr-show-plus')
+    assert($('.supernova'), 'Ceremonia Plus')
+    await snap('finalFX')
+    await action('roomSkip')
+    window.scrollTo(0, 0)
+    await snap('museum')
     await action('roomEdit')
-    assert(!$('form').elements.theme, 'Paleta automática')
     $('form').elements.epitaph.value = 'Mi aventura'
     $('form').elements.light.checked = true
-    $('form').requestSubmit()
-    for (let i = 0; i < 80 && $('form').inert; i++)
-      await new Promise((r) => setTimeout(r, 25))
-    assert(!$('dialog').open, 'Ajustes de vitrina guardados')
-    assert($('.hall-archive .stage.light.flat'), 'cambio de estilo')
-    await call('small')
+    await submit()
     assert(
-      $('.hallTitle p').textContent.includes('Mi aventura'),
-      'Frase guardada',
+      $('.vaultPage').textContent.includes('Mi aventura'),
+      'Personalización',
     )
+    await action('awards')
+    await snap('archive')
+    await call('small')
+    await action('gallery', 2)
     await snap('light')
     assert(document.documentElement.scrollWidth <= innerWidth, 'desbordamiento')
+    for (const [j, key] of ['silk', 'ember', 'street', 'luna'].entries()) {
+      const id = j + 3
+      await action('gallery', id)
+      await call('plus', { id })
+      await refresh()
+      await action('pr-show-plus')
+      assert($('.premiere'), 'Revelación ' + key)
+      await snap(key)
+      await action('roomSkip')
+    }
     return
   }
   if (await call('motionTest')) {

@@ -13,3 +13,11 @@
 ## 0.10.0
 
 Referencia original del museo Eclipse, las firmas visuales y la música en tarjetas. El historial anterior se mantiene en PROGRESO.md.
+
+## 0.11.0 · Trofeos universales
+
+- Cinco diseños propios en un podio SVG, vistas por juego y sala global con historial y filtros.
+- Clasificación por rareza, catálogo propio persistente y confirmación de metas con recuerdos.
+- Identidad Steam OpenID, biblioteca, esquema de logros y porcentajes globales. La vinculación manual anterior sigue disponible.
+- Proveedores de diario y Minecraft Java. Avisos configurables. Revelaciones diferenciadas de Eclipse y Eclipse Plus.
+- Eliminado el módulo de fases por porcentaje. Se conservan las distinciones y fichas anteriores.

@@ -3,7 +3,7 @@ const path = require('node:path')
 const { promisify } = require('node:util')
 const run = promisify(execFile)
 const minute = 60000
-function captures(db, helper, update) {
+function captures(db, helper, update, onSaved = () => {}) {
   let next = 0,
     previous = '',
     busy = false
@@ -54,6 +54,7 @@ function captures(db, helper, update) {
         nota: '',
         foto,
       })
+      onSaved(session.aventura)
       update(manual ? 'Captura guardada' : '')
     } catch {
       if (manual)
