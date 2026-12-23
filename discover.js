@@ -7,16 +7,9 @@ const explore = (() => {
     sort = 'Afinidad',
     error = '',
     serial = 0
-  const stores = [
-    'Steam',
-    'Epic Games Store',
-    'GOG',
-    'Humble Store',
-    'Fanatical',
-    'Green Man Gaming',
-    'Instant Gaming',
-    'Eneba',
-  ]
+  const stores = ['Steam', 'Instant Gaming', 'Eneba']
+  let todayIndex = 0,
+    todayGenre = ''
   const sections = [
     'Para ti',
     'Porque jugaste',
@@ -42,7 +35,6 @@ const explore = (() => {
   const offer = (r) =>
     r.offers.find(
       (x) =>
-        (!filters.shop || filters.shop === x.name) &&
         Date.now() - r.checked < 3600000 &&
         (!x.expiry || x.expiry > Date.now()),
     )
@@ -88,7 +80,6 @@ const explore = (() => {
             r.signal === 'wish',
             true,
           ][section] &&
-          (!f.shop || o) &&
           (!f.genre || r.genres.includes(f.genre)) &&
           (!f.max || o?.price <= 100 * f.max) &&
           (!f.score || r.score >= +f.score) &&
@@ -111,16 +102,13 @@ const explore = (() => {
       )
   }
   function prices(r) {
-    const s = r.offers.find((o) => o.name === 'Steam'),
-      best = offer(r)
+    const best = offer(r)
     return (
       '<div class="dsPrice">' +
       (best?.cut ? '<b>−' + best.cut + '%</b>' : '') +
       '<strong>' +
       euro(best?.price) +
-      '</strong><span>Steam · ' +
-      euro(s?.price) +
-      '</span></div>'
+      '</strong><span>Steam</span></div>'
     )
   }
   const meta = (r) =>
@@ -171,9 +159,62 @@ const explore = (() => {
       '</article>'
     )
   }
+  function today() {
+    focus = undefined
+    queueMicrotask(() => load())
+    return '<section id="discover" class="todayPick"><div class="dsLoad" role="status">Buscando afinidades…</div></section>'
+  }
+  function paintToday(dest) {
+    const pool = result.rows.filter(
+      (x) => !['played', 'hide'].includes(x.signal),
+    )
+    const genres = [...new Set(pool.flatMap((r) => r.genres))].sort()
+    if (!genres.includes(todayGenre)) todayGenre = ''
+    const rows = pool.filter(
+      (x) => !todayGenre || x.genres.includes(todayGenre),
+    )
+    const index = todayIndex % Math.max(1, rows.length)
+    const pick = rows[index]
+    const online = !data.prefs.offline && !active()
+    dest.innerHTML =
+      '<div class="dsTop"><div><div class="eyebrow">' +
+      sign('orbit') +
+      ' FUERA DE TU BIBLIOTECA</div><h1>Prueba algo nuevo</h1></div>' +
+      selectBox('todayGenre', 'Todos los géneros', genres, todayGenre) +
+      '</div>' +
+      (pick
+        ? card(pick, true)
+        : busy
+          ? '<div class="dsLoad" role="status">Buscando juegos…</div>'
+          : empty(
+              'Sin propuestas disponibles',
+              online
+                ? 'Carga otra tanda para encontrar más juegos.'
+                : 'Necesitas una primera consulta con conexión.',
+            )) +
+      '<div class="todayNext">' +
+      (pick
+        ? '<span>' +
+          (index + 1) +
+          ' de ' +
+          rows.length +
+          ' · ' +
+          (pick.match ? 'Según tu biblioteca' : 'Sugerencia para explorar') +
+          '</span>'
+        : '') +
+      (rows.length > 1 ? action('next', 'Otra propuesta') : '') +
+      (online && result.more
+        ? action('more', busy ? 'Consultando…' : 'Cargar más juegos')
+        : '') +
+      action('browse', 'Ver en Descubrir') +
+      '</div><p role="status">' +
+      esc(error || result.warning || '') +
+      '</p>'
+  }
   function paint() {
     const dest = $('#discover')
     if (!dest) return
+    if (dest.classList.contains('todayPick')) return paintToday(dest)
     const rows = selected(),
       all = result.rows
     const vals = (k) =>
@@ -227,7 +268,6 @@ const explore = (() => {
       (busy ? ' · Actualizando…' : '') +
       '</summary><div>' +
       selectBox('genre', 'Género', vals('genres'), f.genre) +
-      selectBox('shop', 'Tienda', stores, f.shop) +
       selectBox('year', 'Año', vals('year'), f.year) +
       number('max', 'Hasta €') +
       number('score', 'Afinidad mín. %') +
@@ -267,11 +307,7 @@ const explore = (() => {
       (!data.games.length
         ? 'Empieza con las reseñas y se adapta a tus elecciones. '
         : '') +
-      'Precios de Steam' +
-      (result.compare
-        ? ' e IsThereAnyDeal'
-        : ' · Comparación externa sin configurar') +
-      '. ' +
+      'Precios de Steam para España. ' +
       (result.times ? 'Duración de IGDB.' : '') +
       '</p></div>'
   }
@@ -302,7 +338,7 @@ const explore = (() => {
           !next.warning &&
           next.more &&
           ticket === serial &&
-          page === 'discover';
+          (page === 'discover' || page === 'choose');
           retry++
         )
           next = await call('discoverMore', { focus })
@@ -324,6 +360,11 @@ const explore = (() => {
   document.addEventListener('change', (e) => {
     const k = e.target.dataset.discover
     if (!k) return
+    if (k === 'todayGenre') {
+      todayGenre = e.target.value
+      todayIndex = 0
+      return paint()
+    }
     if (k === 'sort') sort = e.target.value
     else
       filters[k] =
@@ -331,7 +372,7 @@ const explore = (() => {
     paint()
   })
   function details(r) {
-    const lowest = r.offers[0]
+    const lowest = offer(r)
     const shopRow = (s, o) => {
       const i = stores.indexOf(s)
       return (
@@ -344,7 +385,7 @@ const explore = (() => {
         esc(s) +
         '</b><span>' +
         (o
-          ? 'Oferta publicada · ' +
+          ? 'Consultado · ' +
             esc(o.drm || 'Activación sin confirmar') +
             ' · ' +
             new Date(o.at).toLocaleString('es-ES')
@@ -381,7 +422,7 @@ const explore = (() => {
             .join(' / '),
         ) +
         '</p>' +
-        esc([...r.genres, ...r.tags].join(' · ')) +
+        esc([...r.genres, ...(r.labels || []), ...r.tags].join(' · ')) +
         '</div></div><p>' +
         esc(r.description || '') +
         '</p>' +
@@ -395,37 +436,16 @@ const explore = (() => {
             action('played', 'Ya lo he jugado', r.id)) +
         '</div>' +
         heading(
-          'Tiendas oficiales',
+          'Precio en España',
           '<div class="actions">' +
-            action('itad', 'Comparar en IsThereAnyDeal', r.id, 'link') +
             action('db', 'Historial en SteamDB', r.id, 'link') +
             '</div>',
         ) +
-        '<p>España · EUR · ' +
-        (lowest
-          ? (r.offers.length === 1
-              ? 'Único precio verificado en '
-              : 'Mejor precio consultado en ') + esc(lowest.name)
-          : 'Sin ofertas verificadas') +
-        ' · ' +
-        new Date(r.checked).toLocaleString('es-ES') +
-        '</p>' +
-        r.offers.map((o) => shopRow(o.name, o)).join('') +
-        stores
-          .slice(0, 6)
-          .filter((s) => !r.offers.some((o) => o.name === s))
-          .map((s) => shopRow(s))
-          .join('') +
-        heading('Claves y marketplaces') +
-        stores
-          .slice(6)
-          .map((s) => shopRow(s))
-          .join('') +
-        '<p>' +
-        (result.compare
-          ? 'Precios externos de IsThereAnyDeal.'
-          : 'Puedes comparar otras tiendas en la web de IsThereAnyDeal sin clave.') +
-        ' Confirma precio y disponibilidad en la tienda.</p>',
+        shopRow('Steam', lowest) +
+        '<div class="dsExternal"><span>Consultar en otras tiendas</span>' +
+        action('shop1', 'Instant Gaming ↗', r.id) +
+        action('shop2', 'Eneba ↗', r.id) +
+        '</div><p>Se abrirá una búsqueda por título. Comprueba la edición, la región y el precio final.</p>',
     )
   }
   async function act(k, id) {
@@ -438,6 +458,16 @@ const explore = (() => {
       )
       return details(r)
     }
+    if (k === 'next') {
+      todayIndex++
+      return paint()
+    }
+    if (k === 'browse') {
+      section = 0
+      filters = { genre: todayGenre }
+      sort = 'Afinidad'
+      return go('discover')
+    }
     if (k === 'more') return load(true)
     if (k === 'section') {
       section = id
@@ -447,15 +477,10 @@ const explore = (() => {
       filters = {}
       return paint()
     }
-    if (k === 'itad' || k === 'db' || k.startsWith('shop'))
+    if (k === 'db' || k.startsWith('shop'))
       return call('discoverShop', {
         id,
-        shop:
-          k === 'itad'
-            ? 'IsThereAnyDeal'
-            : k === 'db'
-              ? 'SteamDB'
-              : stores[Number(k.slice(4))],
+        shop: k === 'db' ? 'SteamDB' : stores[Number(k.slice(4))],
       })
     const opened = $('dialog').open
     if (opened) $('dialog').close()
@@ -478,11 +503,12 @@ const explore = (() => {
         id,
         signal: k === 'undo' || r.signal === k ? '' : k,
       })
+    if (k === 'similar' && page === 'choose') return go('discover')
     result = await call('discover', { focus })
     paint()
     if (opened && k === 'wish') details(result.rows.find((x) => x.id === id))
   }
-  return { view, act, load }
+  return { view, act, load, today }
 })()
 const discoverView = explore.view,
   discoverAction = explore.act

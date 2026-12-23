@@ -1,13 +1,6 @@
-const { affinity } = require('./affinity.cjs')
+const { affinity, shortlist } = require('./affinity.cjs')
 const { safeImage } = require('./catalog.cjs')
-const shops = [
-  'Steam',
-  'Epic Games Store',
-  'GOG',
-  'Humble Store',
-  'Fanatical',
-  'Green Man Gaming',
-]
+
 const seed = [
   367520, 1145360, 1030300, 413150, 1245620, 1091500, 1086940, 230410, 646570,
   504230, 105600, 753640, 220, 620, 881100, 588650, 1593500, 2161700, 632470,
@@ -46,58 +39,7 @@ function storage({ db, run, one, all, unpack }) {
   }
 }
 const validId = (n) => Number.isSafeInteger(n) && n > 0
-function safeDeal(url) {
-  try {
-    const u = new URL(url)
-    return (
-      u.protocol === 'https:' &&
-      !u.username &&
-      !u.password &&
-      !u.port &&
-      ['isthereanydeal.com', 'next.isthereanydeal.com'].includes(u.hostname) &&
-      u.pathname.startsWith('/link/')
-    )
-  } catch {
-    return false
-  }
-}
-function deals(input, now = Date.now()) {
-  const result = []
-  for (const d of input || []) {
-    const name = shops.find(
-      (x) =>
-        x.toLowerCase() === d.shop?.name?.toLowerCase() ||
-        (x === 'GOG' && d.shop?.name === 'GOG.com') ||
-        (x === 'Epic Games Store' && d.shop?.name === 'Epic Games'),
-    )
-    if (
-      !name ||
-      name === 'Steam' ||
-      !safeDeal(d.url) ||
-      d.price?.currency !== 'EUR' ||
-      !Number.isInteger(d.price.amountInt) ||
-      d.price.amountInt < 0 ||
-      !Number.isFinite(Date.parse(d.timestamp)) ||
-      (d.expiry && !(Date.parse(d.expiry) > now)) ||
-      d.voucher
-    )
-      continue
-    result.push({
-      name,
-      price: d.price.amountInt,
-      original: d.regular?.currency === 'EUR' ? d.regular.amountInt : null,
-      cut: d.cut,
-      drm: d.drm?.map((x) => x.name).join(', '),
-      at: Date.parse(d.timestamp),
-      expiry: Date.parse(d.expiry) || null,
-      url: d.url,
-    })
-  }
-  return result
-    .sort((a, b) => a.price - b.price)
-    .filter((d, i, all) => all.findIndex((x) => x.name === d.name) === i)
-}
-function providers({ key, client, secret, request = fetch } = {}) {
+function providers({ client, secret, request = fetch } = {}) {
   let next = 0,
     token,
     until = 0,
@@ -202,26 +144,6 @@ function providers({ key, client, secret, request = fetch } = {}) {
             ],
     }
   }
-  async function compare(rows) {
-    const post = (path, list) =>
-      json('https://api.isthereanydeal.com/' + path, {
-        method: 'POST',
-        headers: { 'ITAD-API-Key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify(list),
-      })
-    const ids = await post(
-      'lookup/id/shop/61/v1',
-      rows.map((r) => 'app/' + r.id),
-    )
-    const list = [...new Set(Object.values(ids).filter(Boolean))]
-    const prices = list.length
-      ? await post('games/prices/v3?country=ES&vouchers=false', list)
-      : []
-    for (const row of rows)
-      row.offers.push(
-        ...deals(prices.find((x) => x.id === ids['app/' + row.id])?.deals),
-      )
-  }
   async function times(rows) {
     if (Date.now() > until) {
       const auth = await json('https://id.twitch.tv/oauth2/token', {
@@ -265,7 +187,7 @@ function providers({ key, client, secret, request = fetch } = {}) {
   return {
     featured,
     game,
-    compare: key && compare,
+
     times: client && secret && times,
     close() {
       stopped = true
@@ -276,10 +198,11 @@ function providers({ key, client, secret, request = fetch } = {}) {
 function discovery(store, api, art) {
   let queue = [],
     pending,
-    loaded = 0,
+    featured = [],
     expires = 0,
     closed = false,
     warning = ''
+  const tried = new Set()
   const cache = new Map(),
     drawing = new Map()
   function list(focus) {
@@ -295,6 +218,7 @@ function discovery(store, api, art) {
         offers: r.offers
           .filter(
             (d) =>
+              d.name === 'Steam' &&
               Date.now() - r.checked < hour &&
               (!d.expiry || d.expiry > Date.now()),
           )
@@ -302,43 +226,48 @@ function discovery(store, api, art) {
           .map(({ url, ...d }) => d),
       })),
       warning,
-      more: !expires || loaded < queue.length || Date.now() > expires,
-      compare: !!api.compare,
+      more:
+        !expires || queue.some((id) => !tried.has(id)) || Date.now() > expires,
+
       times: !!api.times,
     }
   }
-  async function load() {
+  async function load(focus) {
     warning = ''
     if (Date.now() > expires) {
-      const f = await api.featured().catch(() => [])
+      featured = await api.featured().catch(() => [])
       if (closed) return
-      const recent = store
-        .rows()
-        .filter((x) => Date.now() - x.checked >= hour)
-        .sort(
-          (a, b) => Number(b.signal === 'wish') - Number(a.signal === 'wish'),
-        )
-        .map((r) => r.id)
-      queue = [
-        ...new Set([
-          ...recent,
-          ...seed.flatMap((id, i) => [id, f[i]]).filter(Boolean),
-          ...f,
-        ]),
-      ]
-      loaded = 0
+      tried.clear()
       expires = Date.now() + hour
     }
-    while (
-      loaded < queue.length &&
-      Date.now() - cache.get(queue[loaded])?.checked < hour
+    const rowsOnDisk = store.rows(),
+      profile = store.profile()
+    const signals = Object.fromEntries(rowsOnDisk.map((r) => [r.id, r.signal]))
+    const ranked = shortlist(seed, profile, signals, focus)
+    const owned = new Set(profile.map((g) => Number(g.info.appid)))
+    const stale = rowsOnDisk.filter((r) => Date.now() - r.checked >= hour)
+    const wishes = stale.filter((r) => r.signal === 'wish').map((r) => r.id)
+    queue = [
+      ...new Set([
+        ...wishes,
+        ...ranked.flatMap((id, i) =>
+          i % 3 === 2 ? [id, featured[Math.floor(i / 3)]] : [id],
+        ),
+        ...featured,
+        ...stale.map((r) => r.id),
+      ]),
+    ].filter(
+      (id) =>
+        id &&
+        !owned.has(id) &&
+        !tried.has(id) &&
+        !['hide', 'played'].includes(signals[id]) &&
+        !(Date.now() - cache.get(id)?.checked < hour),
     )
-      loaded++
-    const ids = queue.slice(loaded, loaded + 6)
-    const advance = ids.length
+    const batch = queue.slice(0, 6)
+    const ids = batch.slice()
     // Enrich a few imported Steam titles without sending the library or ratings.
-    const extra = store
-      .profile()
+    const extra = profile
       .filter((g) => !g.info.genero && !g.info.studio)
       .sort(
         (a, b) =>
@@ -346,7 +275,10 @@ function discovery(store, api, art) {
           (Number(a.info.steamMinutes) || 0),
       )
       .map((g) => Number(g.info.appid))
-      .filter((id) => validId(id) && !cache.has(id) && !ids.includes(id))
+      .filter(
+        (id) =>
+          validId(id) && !tried.has(id) && !cache.has(id) && !ids.includes(id),
+      )
       .slice(0, 2)
     ids.push(...extra)
     const rows = []
@@ -369,24 +301,18 @@ function discovery(store, api, art) {
     if (closed) return
     const fresh = rows.filter((r) => r !== cache.get(r.id))
     if (fresh.length) {
-      for (const [fn, label] of [
-        [api.compare, 'IsThereAnyDeal'],
-        [api.times, 'IGDB'],
-      ]) {
-        if (fn && !closed)
-          await fn(fresh).catch(() => {
-            warning +=
-              ' ' + label + ' no respondió. Comprueba tus credenciales.'
-          })
-      }
+      if (api.times && !closed)
+        await api.times(fresh).catch(() => {
+          warning += ' IGDB no respondió. Comprueba tus credenciales.'
+        })
       if (!closed) for (const r of fresh) store.put(r)
     }
-    if (!warning || rows.length) loaded += advance
+    if (!warning || rows.length) for (const id of ids) tried.add(id)
   }
   return {
     list,
     async next(focus) {
-      if (!pending) pending = load().finally(() => (pending = null))
+      if (!pending) pending = load(focus).finally(() => (pending = null))
       await pending
       if (!closed) return list(focus)
     },
@@ -398,23 +324,20 @@ function discovery(store, api, art) {
     link(id, shop) {
       const r = cache.get(id)
       if (!r || !validId(id)) return
-      if (shop === 'IsThereAnyDeal')
+      if (shop === 'Instant Gaming')
         return (
-          'https://isthereanydeal.com/search/?q=' + encodeURIComponent(r.name)
+          'https://www.instant-gaming.com/es/busquedas/?query=' +
+          encodeURIComponent(r.name)
+        )
+      if (shop === 'Eneba')
+        return (
+          'https://www.eneba.com/es/store/all?text=' +
+          encodeURIComponent(r.name)
         )
       if (shop === 'SteamDB') return 'https://steamdb.info/app/' + id + '/'
       if (shop === 'Steam')
         return 'https://store.steampowered.com/app/' + id + '/'
-      const d = r.offers
-        .filter((d) => d.name === shop)
-        .sort((a, b) => a.price - b.price)[0]
-      if (
-        d &&
-        Date.now() - r.checked < hour &&
-        (!d.expiry || d.expiry > Date.now()) &&
-        safeDeal(d.url)
-      )
-        return d.url
+      return undefined
     },
     async art(id) {
       const r = cache.get(id)
@@ -432,4 +355,4 @@ function discovery(store, api, art) {
     },
   }
 }
-module.exports = { providers, storage, discovery, deals, shops }
+module.exports = { providers, storage, discovery }

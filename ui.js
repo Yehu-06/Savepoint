@@ -10,7 +10,7 @@ const pages = {
   awards: ['Trofeos', 'trophy'],
   ranks: ['Rankings', 'list-ordered'],
   stats: ['Estadísticas', 'chart-no-axes-column'],
-  choose: ['¿A qué juego?', 'shuffle'],
+  choose: ['Jugar hoy', 'shuffle'],
 }
 const kinds = {
   personaje: 'Personaje',
@@ -195,6 +195,7 @@ function visit(id, a) {
   pathId = a || preferred(game(id)).id
   tab = 'diary'
   go('game')
+  enterTheme(game(id))
 }
 const hero = front,
   tile = poster
@@ -570,7 +571,20 @@ function candidates() {
   })
   return fit.length ? fit : pool
 }
+let todayNew = false
 function choose() {
+  const tabs =
+    '<div class="todayTabs" role="group" aria-label="Jugar hoy">' +
+    btn('todayLibrary', 'Mi biblioteca', 'library', '', todayNew ? '' : 'on') +
+    btn(
+      'todayNew',
+      'Recomendados para mí',
+      'compass',
+      '',
+      todayNew ? 'on' : '',
+    ) +
+    '</div>'
+  if (todayNew) return tabs + explore.today()
   const genres = [
     ...new Set(data.games.map((g) => g.info.genero).filter(Boolean)),
   ]
@@ -583,7 +597,9 @@ function choose() {
   const estimate = history.length
     ? Math.round(total(history) / history.length / 60000)
     : null
-  return `<section class="drawGame"><div><div class="eyebrow">${sign('orbit')} TU BIBLIOTECA</div>
+  return (
+    tabs +
+    `<section class="drawGame"><div><div class="eyebrow">${sign('orbit')} TU BIBLIOTECA</div>
  <h1>${choice ? esc(choice.titulo) : '¿Qué te apetece <em>hoy?</em>'}</h1>
  <p>${choice ? esc([choice.info.genero, choice.info.estado, choice.info.fav ? 'Entre tus favoritos' : '', estimate !== null ? 'Sesiones de ' + estimate + ' min de media' : minutesFree ? 'Sin duración conocida' : ''].filter(Boolean).join(' · ') || 'Elegido de tu colección') : 'Elige el plan y deja que el azar decida el juego.'}</p>
  <div class="actions">
@@ -617,6 +633,7 @@ function choose() {
          .map((g) => '<div class="thumb">' + coverArt(g) + '</div>')
          .join('') || monogram()
  }</div></section>`
+  )
 }
 function settings() {
   return (
@@ -1296,6 +1313,10 @@ async function action(key, id) {
     case 'favs':
       onlyFav = !onlyFav
       choice = null
+      return draw()
+    case 'todayLibrary':
+    case 'todayNew':
+      todayNew = key === 'todayNew'
       return draw()
     case 'roll': {
       const available = candidates()

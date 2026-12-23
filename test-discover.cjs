@@ -1,7 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { affinity } = require('./affinity.cjs')
-const { providers, deals, discovery } = require('./discover.cjs')
+const { providers, discovery } = require('./discover.cjs')
 const open = require('./store.cjs')
 const { accepts } = require('./generated/ipc.cjs')
 const row = {
@@ -44,23 +44,7 @@ test('Afinidad estable, exclusión de cuenta, coincidencias y abandono', () => {
   )
   assert.equal(affinity([row], [], {}, 2).length, 0)
 })
-test('Ofertas oficiales EUR, redirección controlada y vencimiento', () => {
-  const d = {
-    shop: { name: 'GOG' },
-    price: { currency: 'EUR', amountInt: 999 },
-    timestamp: new Date().toISOString(),
-    url: 'https://isthereanydeal.com/link/abc/',
-  }
-  assert.equal(
-    deals([
-      d,
-      { ...d, url: 'https://mal.example/link/abc/' },
-      { ...d, price: { amountInt: 1, currency: 'USD' } },
-      { ...d, expiry: '2020-01-01' },
-    ]).length,
-    1,
-  )
-  assert.equal(deals([{ ...d, expiry: '2020-01-01' }]).length, 0)
+test('Validación del puente de Descubrir', () => {
   assert.ok(!accepts('discoverSignal', { id: 1, signal: 'delete' }))
   assert.ok(!accepts('discoverMore', { focus: -5 }))
   assert.ok(!accepts('discoverShop', { id: 1, shop: 5 }))
@@ -88,6 +72,8 @@ test('Concurrencia, caché y preferencias al reabrir SQLite', async (t) => {
   svc.mark(367520, 'wish')
   assert.equal(svc.link(367520, 'SteamDB'), 'https://steamdb.info/app/367520/')
   assert.equal(svc.link(367520, 'https://mal.example'), undefined)
+  assert.ok(svc.link(367520, 'Eneba').endsWith('text=Juego%20367520'))
+  assert.ok(svc.link(367520, 'Instant Gaming').endsWith('query=Juego%20367520'))
   svc.close()
   db.close()
   db = open(file)
@@ -110,30 +96,11 @@ test('Concurrencia, caché y preferencias al reabrir SQLite', async (t) => {
 })
 test('Proveedores opcionales con respuestas controladas y clave fuera de URL', async () => {
   const api = providers({
-    key: 'test',
     client: 'id',
     secret: 'test',
     request: async (url, options) => {
       assert.ok(!url.includes('test'))
       const reply = (x) => new Response(JSON.stringify(x))
-      if (url.includes('lookup')) return reply({ 'app/2': 'uuid' })
-      if (url.includes('prices')) {
-        assert.equal(options.headers['ITAD-API-Key'], 'test')
-        assert.ok(url.includes('country=ES'))
-        return reply([
-          {
-            id: 'uuid',
-            deals: [
-              {
-                shop: { name: 'Fanatical' },
-                price: { currency: 'EUR', amountInt: 123 },
-                timestamp: new Date().toISOString(),
-                url: 'https://isthereanydeal.com/link/test/',
-              },
-            ],
-          },
-        ])
-      }
       if (url.includes('twitch'))
         return reply({ access_token: 'token', expires_in: 3600 })
       if (url.includes('external_games'))
@@ -142,9 +109,66 @@ test('Proveedores opcionales con respuestas controladas y clave fuera de URL', a
     },
   })
   const r = { ...row, offers: [] }
-  await api.compare([r])
+
   await api.times([r])
   assert.equal(r.hours, 10)
-  assert.equal(r.offers[0].price, 123)
+
   api.close()
+})
+test('La afinidad prioriza mecánicas específicas y no confunde compras con horas', () => {
+  const library = [
+    {
+      titulo: 'Hollow Knight',
+      info: {
+        appid: 367520,
+        steamMinutes: 2460,
+        nota: 9,
+        fav: true,
+        genero: 'Acción',
+      },
+    },
+  ]
+  const rows = [
+    {
+      id: 1091500,
+      name: 'Cyberpunk 2077',
+      genres: ['Acción'],
+      tags: ['Un jugador'],
+      rating: 98,
+      reviews: 10000,
+    },
+    {
+      id: 1057090,
+      name: 'Ori and the Will of the Wisps',
+      genres: ['Acción'],
+      rating: 91,
+      reviews: 10000,
+    },
+  ]
+  const ranked = affinity(rows, library, {})
+  assert.equal(ranked[0].id, 1057090)
+  assert.match(ranked[0].reason, /Metroidvania/)
+  assert.ok(ranked[0].score > ranked[1].score)
+  const untouched = [
+    {
+      titulo: 'Hollow Knight',
+      info: { appid: 367520, steamMinutes: 0, genero: 'Acción' },
+    },
+  ]
+  assert.deepEqual(affinity(rows, untouched, {}), affinity(rows, [], {}))
+  const small = { ...rows[0], rating: 100, reviews: 1 }
+  assert.ok(
+    affinity([small], [], {})[0].score < affinity([rows[0]], [], {})[0].score,
+  )
+})
+test('El lote se adapta a la biblioteca y evita los ya jugados', () => {
+  const { shortlist } = require('./affinity.cjs')
+  const ids = shortlist(
+    [],
+    [{ titulo: 'Stardew Valley', info: { appid: 413150, fav: true } }],
+    { 1062520: 'played' },
+  )
+  assert.ok(ids.length > 190)
+  assert.ok(!ids.includes(413150) && !ids.includes(1062520))
+  assert.ok(ids.slice(0, 10).includes(1158160))
 })

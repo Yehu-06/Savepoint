@@ -122,7 +122,7 @@ button.dsOpen {
   width: 70%;
   height: 100%;
   mask-image: linear-gradient(90deg, transparent, #000 45%);
-  object-position: center;
+  object-position: right center;
 }
 .dsCopy {
   padding: 20px;
@@ -333,4 +333,52 @@ dialog:has(.dsDetail) .heading {
 }
 .dsCard .dsCopy h2 {
   overflow-wrap: anywhere;
+}
+.todayTabs,
+.todayNext,
+.dsExternal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 20px 0 30px;
+}
+.todayTabs {
+  width: fit-content;
+  background: #0d192b;
+  border: 1px solid #85bddd22;
+  border-radius: 17px;
+  padding: 5px;
+  gap: 4px;
+}
+.todayTabs button {
+  border: 0;
+  background: transparent;
+  color: var(--quiet);
+  padding: 13px 22px;
+}
+.todayTabs button.on {
+  background: #9affe3;
+  color: #09221e;
+}
+.todayTabs button.on .icon {
+  filter: brightness(0.2);
+}
+.todayNext span,
+.dsExternal span {
+  margin-right: auto;
+  color: var(--quiet);
+}
+.todayPick .dsHero {
+  height: clamp(340px, 32vw, 480px);
+}
+.todayPick .dsHero .dsCopy {
+  padding-bottom: 76px;
+}
+.dsExternal {
+  margin: 18px 0 0;
+}
+.dsExternal + p {
+  font-size: 13px;
+  color: var(--quiet);
 }

@@ -61,7 +61,23 @@
     await discoverAction('open', id)
     assert($('.dsDeal'), 'Comparador')
     await snap('offers')
+    assert(
+      document.querySelectorAll('.dsDeal').length === 1 && $('.dsExternal'),
+      'Solo Steam y dos búsquedas',
+    )
     $('dialog').close()
+    go('choose')
+    assert($('.drawGame'), 'Biblioteca en Jugar hoy')
+    await action('todayNew')
+    for (let i = 0; i < 60 && !$('.todayPick .dsHero'); i++)
+      await new Promise((r) => setTimeout(r, 100))
+    assert($('.todayPick .dsHero'), 'Recomendaciones en Jugar hoy')
+    await snap('today')
+    await discoverAction('next')
+    await action('todayLibrary')
+    assert($('.drawGame'), 'Volver a la biblioteca')
+    go('discover')
+    await new Promise((r) => setTimeout(r, 300))
     await discoverAction('similar', id)
     assert(
       !(await call('discover', { focus: id })).rows.some((r) => r.id === id),
@@ -542,6 +558,21 @@
     await snap('listening')
     $('#themeStop').click()
     assert(cardAudio.paused && !$('#themeStop'), 'Detener desde la ficha')
+    go('library')
+    await action('open', second)
+    await until(
+      () =>
+        cardAudio.src.endsWith('/3337002451') && cardAudio.currentTime > 0.2,
+    )
+    assert(cardAudio.loop && $('#themeStop'), 'Muestra en biblioteca')
+    go('album')
+    assert(cardAudio.paused, 'Sale del recuerdo')
+    await action('openPath', preferred(game(id)).id)
+    await until(
+      () =>
+        cardAudio.src.endsWith('/1144909952') && cardAudio.currentTime > 0.2,
+    )
+    assert(cardAudio.loop, 'Tema de aventura desde recuerdos')
     go('home')
     card(id).click()
     await until(

@@ -39,3 +39,6 @@ El proceso principal controla moments.cjs y WindowClip.exe. El auxiliar comprueb
 ## 0.14.0 · Descubrir
 
 discover.cjs centraliza proveedores, caché y enlaces por identificador. affinity.cjs ordena fichas con señales locales. La persistencia usa la tabla discovery inicializada desde store.cjs. La vista se comunica por el puente validado en src/ipc.cts. Ver DESCUBRIR.md.
+## 0.15.0 · Jugar hoy
+
+Jugar hoy comparte el catálogo y las señales locales de Descubrir. affinity.cjs prepara los lotes con etiquetas editoriales y vuelve a puntuar tras consultar Steam. El proceso principal limita los enlaces a Steam, SteamDB, Instant Gaming y Eneba. La entrada común visit transfiere o inicia la muestra en signature.js. Se repite en la ficha y respeta las preferencias de sonido.

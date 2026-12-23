@@ -47,3 +47,6 @@ Clips sorpresa opcionales por juego, revisión de hasta seis propuestas y guarda
 ## 0.14.0 · Descubrir
 
 Descubrir incorpora afinidad personalizada, deseados, filtros, consulta de Steam en euros y enlaces a SteamDB e IsThereAnyDeal.
+## 0.15.0 · Jugar hoy
+
+Jugar hoy separa biblioteca y recomendaciones externas. Se amplían el catálogo y las señales de afinidad. Solo se muestra el precio de Steam. Las fichas inician el tema disponible desde cualquier sección.

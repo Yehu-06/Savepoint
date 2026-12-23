@@ -65,3 +65,6 @@ Vista previa en dist/momentos, ejecutable probado en perfil aislado. Pasaron 43 
 ## 0.14.0 · Descubrir
 
 47 pruebas correctas y verificación del ejecutable en dos recorridos con perfil aislado. Steam en vivo, proveedores opcionales con respuestas controladas. Ver DESCUBRIR.md.
+## 0.15.0 · Jugar hoy
+
+49 pruebas de Node, typecheck, Electron, movimiento, recorridos, catálogo, música y museo correctos con perfiles aislados. Verificadas entradas desde Biblioteca y Recuerdos con muestras de Deezer. El ejecutable de dist/hoy completó --prueba y --prueba --descubrir con código 0. Capturas en dist/Revision-0.15.0. Instalador sin firma SHA-256 AC90382B0A45DE813619B57E9BA714B700AC96071C8939370F2179FE1406B646. Precisión sin medir con usuarios reales. Instant Gaming y Eneba solo abren búsquedas.

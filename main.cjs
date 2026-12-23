@@ -17,7 +17,6 @@ const { tracker, monitor } = require('./generated/tracker.cjs')
 const { accepts } = require('./generated/ipc.cjs')
 const test = process.argv.includes('--prueba')
 const keys = {
-  key: process.env.SAVEPOINT_ITAD_KEY,
   client: process.env.SAVEPOINT_IGDB_ID,
   secret: process.env.SAVEPOINT_IGDB_SECRET,
 }
@@ -620,6 +619,7 @@ async function launch() {
           app.getPath('userData'),
           [
             'home',
+            'today',
             'discover',
             'offers',
             'clipInbox',

@@ -1,10 +1,14 @@
-# Savepoint · Vista previa 0.14.0
+# Savepoint · Vista previa 0.15.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\descubrir\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\descubrir\Savepoint-0.14.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\hoy\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\hoy\Savepoint-0.15.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+
+## Jugar hoy
+
+En el menú lateral, pulsa el icono de flechas cruzadas. «Mi biblioteca» utiliza tus juegos, planes, tiempo disponible y filtros. «Recomendados para mí» propone títulos que aún no tienes. Selecciona un género, pide otra propuesta o abre la ficha para ver el precio de Steam y las búsquedas en Instant Gaming y Eneba.
 
 ## Descubrir
 
@@ -44,7 +48,7 @@ Abre **Trofeos** para ver la sala global. En **Mis vitrinas**, elige un juego o 
 - En Minecraft Java, pulsa **Vincular avances Java** y elige el JSON de tu jugador en saves / mundo / advancements. El archivo se lee al vincular y se vigila durante una sesión registrada. Usa la misma partida y mundo. Un archivo de otra persona o mundo produciría atribuciones incorrectas.
 - **Avisos** permite elegir esquina, duración, escala, volumen y captura opcional. Para esta última activa también las capturas en la ficha. Las revelaciones completas esperan si hay una partida activa. Puedes repetirlas y guardar una postal del podio.
 
-En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 750 ms para escuchar una muestra de Deezer. Al abrir la ficha desde la tarjeta continúa la misma muestra, incluso al cambiar de pestaña. Pulsa las barras de la cabecera para detenerla. También se detiene al retirar el puntero sin entrar, salir de la ficha o cambiar de ventana. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
+En **Inicio → Mis juegos**, deja el puntero sobre una tarjeta durante 750 ms para escuchar una muestra de Deezer. Al abrir la ficha desde cualquier sección se inicia el tema si está disponible. Si ya sonaba desde la tarjeta, continúa desde ese punto. La muestra se repite mientras sigas en la ficha, incluso al cambiar de pestaña. Pulsa las barras de la cabecera para detenerla. También se detiene al retirar el puntero sin entrar, salir de la ficha o cambiar de ventana. La música automática se puede desactivar en Ajustes. Se respetan el silencio, el modo local, la música que ya está sonando y las sesiones activas. La selección usa el tema que ya hubieras fijado, una pista representativa o la popularidad de la banda sonora disponible. Las vitrinas ya no reproducen música.
 
 Las barras junto al título indican que está sonando una muestra. Silksong abre sin voz de clic. Otros juegos mantienen un efecto breve sintetizado.
 
@@ -100,7 +104,7 @@ En **Ajustes** verás la ruta real de la biblioteca. La predeterminada es %APPDA
 
 ## Desarrollo
 
-Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/descubrir. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
+Node.js 24, npm, PowerShell de Windows y compilador de .NET Framework x64. Ejecuta npm.cmd ci y npm.cmd run build. Consulta AGENTS.md antes de abrir el perfil real con npm.cmd start. npm.cmd test ejecuta las pruebas con datos temporales y una ventana oculta. npm.cmd run dist genera el paquete e instalador de Windows en dist. Para reproducir la carpeta separada de esta entrega usa npm.cmd run dist -- --config.directories.output=dist/hoy. El código de biblioteca.cjs representa el formato anterior utilizado como referencia de migración.
 
 npm.cmd run model compila eclipse.mjs y engraving.mjs para el visor. Después, node demo.cjs actualiza la demostración independiente. El archivo assets/eclipse.glb es el modelo original aportado por el usuario. npm.cmd test incluye su validación con gltf-validator. npm.cmd run test:museum recorre las salas, la celebración y el modo ligero con datos temporales.
 

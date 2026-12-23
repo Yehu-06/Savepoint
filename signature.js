@@ -97,6 +97,7 @@ function stopCardMusic() {
   clearTimeout(cardRequest?.timer)
   cardRequest?.item?.classList.remove('cardPlaying')
   cardRequest = null
+  cardAudio.loop = false
   document.getElementById('themeStop')?.remove()
   if (cardAudio.hasAttribute('src')) {
     cardAudio.pause()
@@ -109,35 +110,48 @@ function hoverSong(item) {
   if (page !== 'home' || !canPlayTheme() || $('dialog').open) return
   const g = game(item.dataset.id)
   if (!g) return
-  const state = { item, id: g.id, entered: false }
+  requestTheme(g, item)
+}
+function enterTheme(g) {
+  if (!canPlayTheme() || page !== 'game') return
+  if (!carryingTheme()) requestTheme(g, null)
+  cardAudio.loop = true
+}
+function requestTheme(g, item) {
+  const state = { item, id: g.id, entered: !item }
   cardRequest = state
   const valid = () =>
     state === cardRequest &&
-    !$('dialog').open &&
     (state.entered
       ? carryingTheme()
-      : page === 'home' && state.item.isConnected && canPlayTheme())
-  state.timer = setTimeout(async () => {
-    try {
-      if (!valid()) return
-      const favorite = data.favorites.find(
-        (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
-      )
-      const track =
-        favorite?.datos || (await call('cardTheme', { query: g.titulo }))
-      if (!track || !valid()) return
-      state.title = track.title || g.titulo
-      cardAudio.volume = 0
-      cardAudio.src = 'album://sample/' + track.id
-      await cardAudio.play()
-      if (state !== cardRequest) return
-      fadeTheme(0.32, 210)
-      state.item?.classList.add('cardPlaying')
-      showTheme()
-    } catch {
-      if (state === cardRequest) stopCardMusic()
-    }
-  }, 750)
+      : page === 'home' &&
+        !$('dialog').open &&
+        state.item.isConnected &&
+        canPlayTheme())
+  state.timer = setTimeout(
+    async () => {
+      try {
+        if (!valid()) return
+        const favorite = data.favorites.find(
+          (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
+        )
+        const track =
+          favorite?.datos || (await call('cardTheme', { query: g.titulo }))
+        if (!track || !valid()) return
+        state.title = track.title || g.titulo
+        cardAudio.volume = 0
+        cardAudio.src = 'album://sample/' + track.id
+        await cardAudio.play()
+        if (state !== cardRequest) return
+        fadeTheme(0.32, 210)
+        state.item?.classList.add('cardPlaying')
+        showTheme()
+      } catch {
+        if (state === cardRequest) stopCardMusic()
+      }
+    },
+    item ? 750 : 100,
+  )
 }
 function initCardEvents() {
   cardAudio.preload = 'none'
@@ -173,6 +187,9 @@ function initCardEvents() {
       // Transfer ownership before draw removes the card, including a pending lookup.
       if (cardRequest) {
         cardRequest.entered = true
+        cardAudio.loop = true
+        clearInterval(themeFade)
+        if (!cardAudio.paused) fadeTheme(0.32, 140)
         cardRequest.item = null
       }
       if (!data.prefs.mute && !active()) {
