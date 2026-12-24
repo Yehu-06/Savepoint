@@ -21,17 +21,22 @@ internal static class ProcessWatch {
     static void Main() {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var roots=new List<string>();
-        uint steamId=0;
+        var steamIds = new HashSet<uint>();
         string line;
         while ((line = Console.ReadLine()) != null)
         {
             string item=Encoding.UTF8.GetString(Convert.FromBase64String(line));
-            if(item.StartsWith("#"))uint.TryParse(item.Substring(1),out steamId);
+            if(item.StartsWith("#")){
+                uint id;
+                if(uint.TryParse(item.Substring(1),out id) && id>0)steamIds.Add(id);
+            }
             else if(item.StartsWith("@"))roots.Add(item.Substring(1));else names.Add(item);
         }
-        if (names.Count == 0 && roots.Count==0 && steamId==0) return;
+        if (names.Count == 0 && roots.Count==0 && steamIds.Count==0) return;
         using (var parent = Process.GetProcessById(int.Parse(Environment.GetEnvironmentVariable("SAVEPOINT_PID")))) {
+            int desktopSession=parent.SessionId;
             do {
+                bool steamRunning=false;
                 var paths = new HashSet<string>();
                 var visible = new HashSet<int>();
                 if (roots.Count > 0) EnumWindows((hwnd, data) => {
@@ -44,8 +49,10 @@ internal static class ProcessWatch {
                 }, IntPtr.Zero);
                 foreach (var proc in Process.GetProcesses()) using (proc) {
                     try {
-                        bool explicitName=names.Contains(proc.ProcessName);
-                        if (!explicitName && !visible.Contains(proc.Id))continue;
+                        string name=proc.ProcessName;
+                        if (steamIds.Count>0 && String.Equals(name,"steam",StringComparison.OrdinalIgnoreCase) && proc.SessionId==desktopSession) steamRunning=true;
+                        bool explicitName=names.Contains(name);
+                        if ((!explicitName && !visible.Contains(proc.Id)) || proc.SessionId!=desktopSession)continue;
                         var handle = OpenProcess(0x1000, false, proc.Id); // PROCESS_QUERY_LIMITED_INFORMATION
                         if (handle == IntPtr.Zero) continue;
                         try {
@@ -58,12 +65,13 @@ internal static class ProcessWatch {
                         } finally { CloseHandle(handle); }
                     } catch (System.ComponentModel.Win32Exception) {} catch (InvalidOperationException) { /* Process already exited. */ }
                 }
-                if(steamId>0)try{
+                // Ignore stale Running flags left behind after the Steam client exits.
+                if (steamRunning) foreach(uint steamId in steamIds)try{
                     using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\Apps\"+steamId)){
                         if(key!=null && Object.Equals(key.GetValue("Running"),1))
                             paths.Add(Convert.ToBase64String(Encoding.UTF8.GetBytes("#"+steamId)));
                     }
-                }catch(UnauthorizedAccessException){}catch(System.IO.IOException){}
+                }catch(UnauthorizedAccessException){}catch(System.IO.IOException){}catch(System.Security.SecurityException){}
                 Console.WriteLine(string.Join(",", paths));
             } while (!parent.WaitForExit(3000));
         }

@@ -100,12 +100,12 @@ function glints() {
 }
 function backdrop(g, a) {
   const m = a && memories(a.id).find((x) => x.imagen)
-  const steamHero = g?.info.steamOwner && !data.prefs.offline && !active()
+  const steamHero = g?.info.appid && !data.prefs.offline && !active()
   if (m && ((!g.fondo && !steamHero) || data.prefs.personal))
     return photo('memory', m.id, 'back')
   if (g?.fondo) return photo('backdrop', g.id, 'back')
   if (steamHero) return photo('steamhero', g.id, 'back')
-  if (!g?.imagen && g?.info.steamOwner && !data.prefs.offline)
+  if (!g?.imagen && g?.info.appid && !data.prefs.offline)
     return (
       photo('steamart', g.id, 'back softened') +
       photo('steamart', g.id, 'floating')
@@ -127,7 +127,11 @@ function playButton(g, mini = false) {
   if (g.install === 'checking') return '<small>Comprobando instalación…</small>'
   return btn(
     'launchSetup',
-    g.install === 'missing' ? 'No instalado · Configurar' : 'Configurar inicio',
+    g.install === 'review'
+      ? 'Revisar instalación'
+      : g.install === 'missing'
+        ? 'No instalado · Configurar'
+        : 'Configurar inicio',
     'settings',
     g.id,
     'ghost',
@@ -154,7 +158,7 @@ function front(g, a, home, fromHome = false) {
         : playButton(g) +
           btn('start', 'Registrar sesión', 'clock-3', a.id, 'ghost')
   if (g && !home) {
-    const elapsed = total(sessions(a.id))
+    const elapsed = pathTime(a.id)
     return `<header class="scene gameScene ${fromHome ? 'homeScene homeDetail' : 'expedition'}${g.titulo.length > 44 ? ' longName' : ''}"><div class="${fromHome ? 'homeArt' : 'sky'}">${backdrop(g, a)}${fromHome ? '' : arcArt()}</div>${fromHome ? glints() : ''}
     <section><small>${sign('place')}${esc(g.info.estado || 'Mi aventura')}</small><h1>${esc(g.titulo)}</h1>
     <div class="pathName">${btn('journeys', a.nombre, 'chevron-down', g.id, 'link')}${elapsed ? ' · ' + duration(elapsed) : ''}</div>
@@ -170,12 +174,12 @@ function front(g, a, home, fromHome = false) {
  <section><small>${monogram()} ${g ? (home ? 'EN TU BIBLIOTECA' : esc(g.info.estado || 'Mi aventura')) : 'TU HISTORIA COMO JUGADOR'}</small>
  <h1>${g ? esc(g.titulo) : 'Tu próxima<br><em>aventura.</em>'}</h1>
  <div class="spec">${details}</div>
- <p>${g ? esc(a.nombre) + (sessions(a.id).length ? '  ·  ' + duration(total(sessions(a.id))) : '') + (memories(a.id)[0]?.nota ? ' — ' + esc(memories(a.id)[0].nota.slice(0, 120)) : '') : 'Encuentra un juego y guarda tu propia historia.'}</p>
+ <p>${g ? esc(a.nombre) + (pathCount(a.id) ? '  ·  ' + duration(pathTime(a.id)) : '') + (memories(a.id)[0]?.nota ? ' — ' + esc(memories(a.id)[0].nota.slice(0, 120)) : '') : 'Encuentra un juego y guarda tu propia historia.'}</p>
  <div class="actions">${action}${g ? btn('music', 'Banda sonora', 'music', g.id, 'ghost') : ''}</div></section></header>`
 }
 function coverArt(g) {
   if (g.imagen) return photo('game', g.id, 'back')
-  if (g.info.steamOwner && !data.prefs.offline)
+  if (g.info.appid && !data.prefs.offline)
     return photo('steamart', g.id, 'back')
   return starChart(g)
 }
@@ -187,13 +191,7 @@ function poster(g, options = {}) {
       ? ''
       : g.info.estado
     : g.info.estado || 'Mi biblioteca'
-  const hours = insight
-    ? ''
-    : g.info.steamMinutes
-      ? ' · Steam ' + duration(g.info.steamMinutes * 60000)
-      : time
-        ? ' · ' + duration(time)
-        : ''
+  const hours = insight ? '' : time ? ' · ≈ ' + duration(time) : ''
   return `<button class="tile${picked ? ' picked' : ''}" data-act="open" ${home ? 'data-home aria-current="' + (spotlightId === g.id) + '"' : ''} data-id="${g.id}">
  <div class="thumb" data-sleeve="${coverColor(g)}">${coverArt(g)}${g.info.fav ? icon('heart') : ''}${badge}${insight ? '<span class="insight">' + esc(insight) + '</span>' : ''}</div>
  ${insight ? '<span class="cut"></span>' : ''}<strong>${esc(g.titulo)}</strong><div class="muted">${esc(label)}${hours}</div></button>`
@@ -227,7 +225,16 @@ function landing() {
       new Date(m.fecha).getFullYear() < new Date().getFullYear(),
   )
   const tiles =
-    games.map((g) => poster(g, { home: true })).join('') +
+    games
+      .slice(
+        Math.max(0, games.indexOf(g) - 30),
+        Math.max(0, games.indexOf(g) - 30) + 60,
+      )
+      .map((g) => poster(g, { home: true }))
+      .join('') +
+    (games.length > 60
+      ? btn('library', 'Ver los ' + games.length + ' juegos', 'gamepad-2')
+      : '') +
     `<button class="tile plusCard" data-act="add"><div class="thumb">${icon('plus')}Añadir juego</div></button>`
   return (
     front(g, a, true) +
@@ -255,7 +262,7 @@ function landing() {
             'Tiempo jugado',
             duration(games.reduce((t, g) => t + gameTime(g), 0)),
           ],
-          ['images', 'Recuerdos', data.memories.length],
+          ['images', 'Recuerdos', data.memoryCount],
         ])
       : '') +
     (anniversaries.length
@@ -352,21 +359,17 @@ function searchModal(target, term = '') {
   modal(
     target ? 'Buscar imágenes' : 'Añadir juego',
     `<div class="lookup">${icon('search')}<input id="lookup" autocomplete="off" maxlength="100" placeholder="Escribe el nombre de un juego…" aria-label="Buscar juego" value="${esc(term)}" autofocus><kbd>↵</kbd></div>
- <div id="catalogResults" aria-live="polite"></div><div class="catalogFooter">${btn('manual', target ? 'Volver a la ficha' : 'Añadir a mano', 'pencil', '', 'link')}<span>Steam · Wikipedia · Xbox</span></div>`,
+ <small>Steam y Wikipedia · Selección Xbox · Otras plataformas mediante alta manual</small><div id="catalogResults" aria-live="polite"></div><div class="catalogFooter">${btn('manual', target ? 'Volver a la ficha' : 'Añadir a mano', 'pencil', '', 'link')}<span>Steam · Wikipedia · Xbox</span></div>`,
   )
   $('#lookup').focus()
   $('#lookup').select()
   searchNow(term)
 }
 function existing(row) {
-  const normalize = (s) =>
-    s
-      .toLowerCase()
-      .replace(/[™®’']/g, '')
-      .trim()
   return data.games.find(
     (g) =>
-      g.info.ref === row.ref || normalize(g.titulo) === normalize(row.name),
+      g.info.ref === row.ref ||
+      (row.appid && String(g.info.appid) === String(row.appid)),
   )
 }
 async function searchNow(q) {
@@ -386,14 +389,42 @@ async function searchNow(q) {
       )
       return
     }
-    list.innerHTML =
-      `<small>${q.trim().length < 2 ? 'SELECCIÓN SAVEPOINT' : 'RESULTADOS'} · ${items.length}</small>` +
-      items
-        .map(
-          (row, i) =>
-            `<button type="button" class="hit" data-act="result" data-id="${i}"><div><img src="album://preview/${row.ref}" alt="" loading="lazy"></div><span><strong>${esc(row.name)}</strong><time>${esc([row.source, row.year].filter(Boolean).join(' · '))}</time></span>${existing(row) ? '<small>EN BIBLIOTECA</small>' : ''}${icon('chevron-right')}</button>`,
-        )
-        .join('')
+    const render = (offset = 0, kind = '') => {
+      const visible = items
+        .map((row, i) => ({ ...row, i }))
+        .filter((row) => !kind || (row.kind || 'Sin clasificar') === kind)
+      list.innerHTML =
+        '<select aria-label="Tipo de resultado"><option value="">Todos los tipos</option>' +
+        [...new Set(items.map((x) => x.kind || 'Sin clasificar'))]
+          .map(
+            (x) =>
+              '<option ' +
+              (x === kind ? 'selected' : '') +
+              '>' +
+              esc(x) +
+              '</option>',
+          )
+          .join('') +
+        '</select>' +
+        `<small>${q.trim().length < 2 ? 'SELECCIÓN SAVEPOINT' : 'RESULTADOS'} · ${items.length}</small>` +
+        visible
+          .slice(offset, offset + 16)
+          .map(
+            (row) =>
+              `<button type="button" class="hit" data-act="result" data-id="${row.i}"><div><img src="album://preview/${row.ref}" alt="" loading="lazy"></div><span><strong>${esc(row.name)}</strong><time>${esc([row.source, row.year].filter(Boolean).join(' · '))}</time></span>${existing(row) ? '<small>EN BIBLIOTECA</small>' : ''}${icon('chevron-right')}</button>`,
+          )
+          .join('')
+      list.querySelector('select').onchange = (e) => render(0, e.target.value)
+      for (const delta of [-16, 16])
+        if (offset + delta >= 0 && offset + delta < visible.length) {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.textContent = delta < 0 ? 'Anterior' : 'Siguiente'
+          b.onclick = () => render(offset + delta, kind)
+          list.append(b)
+        }
+    }
+    render()
   } catch {
     if (list.isConnected)
       list.innerHTML = empty(
@@ -407,7 +438,7 @@ async function chooseCatalog(row, target) {
   const owned = existing(row)
   if (owned && !target) {
     $('dialog').close()
-    return visit(owned.id)
+    return action('open', owned.id)
   }
   const serial = ++searchSerial
   clearTimeout(debounceId)
@@ -459,10 +490,10 @@ async function chooseCatalog(row, target) {
         id: target?.id,
         titulo: target?.titulo || f.titulo,
         nombre: f.nombre,
-        info,
+        info: target ? target.info : info,
+        artRef: d.ref,
         foto: poster,
-        fondo:
-          hero || (!target || target.info.ref === d.ref ? undefined : null),
+        fondo: hero || undefined,
       })
       data = await call('state')
       spotlightId = id

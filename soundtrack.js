@@ -72,7 +72,7 @@ function musicRoom() {
   if (data.prefs.offline)
     return empty(
       'Modo local activo',
-      'Activa las búsquedas en línea desde Ajustes para escuchar muestras.',
+      'Tus archivos vinculados están disponibles en Local.',
     )
   const record = album ? coverImg(album.cover, 'sleeve') : ''
   const queryBox = `<div class="scoreSearch">${icon('search')}<input id="scoreQuery" type="search" aria-label="Buscar álbumes por título" placeholder="Busca un juego o una banda sonora" maxlength="100" value="${esc(score.query)}">${musicButton('search', 'Buscar', '', '', 'primary')}</div>`
@@ -81,7 +81,7 @@ function musicRoom() {
     : `<div class="turntable solo"><div class="vinyl">${monogram()}</div></div>`
   const body = album
     ? `<small>BANDA SONORA &nbsp; / &nbsp; DEEZER</small><h1>${esc(album.title)}</h1><p>${esc(album.artist)} · ${score.tracks.length} pistas</p><div class="actions">
- ${musicButton('first', 'Escuchar muestra', 'play', '', 'primary')}
+ ${musicButton('first', 'Escuchar archivo local', 'play', '', 'primary')}
  ${g ? musicButton('themeAlbum', g.themeAlbum === album.id ? 'Usar selección automática' : 'Usar en Inicio', 'music') : ''}
  ${g ? btn('open', 'Ver juego', 'gamepad-2', g.id, 'ghost') : ''}</div>`
     : `<small>SAVEPOINT &nbsp; / &nbsp; SOUNDTRACK</small><h1>¿A qué suena<br><em>tu aventura?</em></h1><p>${g ? esc(g.titulo) : 'Encuentra la canción que te lleva de vuelta.'}</p>`
@@ -263,8 +263,14 @@ function showDeck() {
   updateDeck()
 }
 async function listen(track, queue, gameRef = score.game) {
-  if (!track || data.prefs.offline)
-    return notify('No hay una muestra disponible.')
+  if (!track || !gameRef)
+    return notify('Selecciona un juego con música local vinculada.')
+  const matches = cards('cancion', Number(gameRef)).filter(
+    (x) =>
+      x.datos.nombre.trim().toLowerCase() === track.title.trim().toLowerCase(),
+  )
+  if (matches.length !== 1)
+    return notify('Vincula el archivo de esta pista al juego para escucharla.')
   if (queue) {
     songQueue = queue.filter((t) => t.available)
     if (queueGame !== gameRef) {
@@ -277,7 +283,7 @@ async function listen(track, queue, gameRef = score.game) {
   const ticket = ++playTicket
   if (nowSong?.id !== track.id) {
     nowSong = track
-    previewAudio.src = 'album://sample/' + track.id
+    previewAudio.src = 'album://music/' + matches[0].id
     showDeck()
   } else if (!previewAudio.paused) {
     previewAudio.pause()
@@ -314,7 +320,7 @@ async function musicAction(key, id) {
     await refresh()
     return notify(
       album
-        ? 'Álbum seleccionado para Inicio y la aventura'
+        ? 'Álbum seleccionado · se usarán archivos locales coincidentes'
         : 'Selección automática activada',
     )
   }

@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const read = (name) => fs.readFileSync(name, 'utf8')
-const dir = 'Vista-previa-0.10.0'
+const dir = 'dist/preview'
 fs.mkdirSync(dir, { recursive: true })
 const css = read('museum.css')
 const bundle = read('assets/exhibit.js')

@@ -7,6 +7,7 @@ const methods = {
 let filters = {},
   pageSize = 40
 function resetCollection() {
+  contentFilter = ''
   filters = {}
   pageSize = 40
 }
@@ -43,7 +44,7 @@ function medalCounts(items) {
   }
 }
 function podium(items, title, sub) {
-  const counts = medalCounts(items)
+  const counts = !roomId && data.hall ? data.hall : medalCounts(items)
   const unknown = counts.unknown
     ? '<button class="unknown" data-act="pr-tier-unknown">Sin clasificar · ' +
       counts.unknown +
@@ -58,7 +59,7 @@ function podium(items, title, sub) {
     'gold',
   ]
     .map((t) => {
-      const count = won.filter((x) => x.tier === t).length
+      const count = counts.tiers?.[t] ?? won.filter((x) => x.tier === t).length
       return `<button data-act="pr-tier-${t}" class="vStep ${t} ${count ? '' : 'veiled'}" aria-pressed="${filters.tier === t}" aria-label="${medalNames[t]} · ${count}"><span class="vRelic">${prize(t)}</span><span class="vBase"><b>${medalNames[t]}</b><strong>${count || (t === 'eclipse' || t === 'plus' ? 'Bloqueado' : '0')}</strong></span></button>`
     })
     .join('')}</div></section>`
@@ -92,33 +93,129 @@ function trophyLine(m, global = false) {
   return `<article class="vItem ${m.done ? 'obtained' : ''}"><button data-act="pr-info" data-id="${m.id}" class="vBody"><span class="vIcon">${media}</span><span class="vText"><strong>${esc(hidden ? 'Logro oculto' : m.name)}</strong><span>${esc(hidden ? 'Se mostrará al desbloquearlo.' : desc)}</span><small>${global ? esc(g.titulo) + ' · ' : ''}${isSteam(m) ? 'Steam' : 'Savepoint'} · ${methodLabel(m)}${memories ? ' · ' + esc(memories) : ''}</small></span><span class="vTag ${m.tier}">${medalLabel(m)}<small>${pctLabel(m)}</small></span><time>${m.done ? '✓ ' : ''}${date}</time></button>${btn('pr-star', m.favorite ? 'Quitar de favoritos' : 'Favorito', 'heart', m.id, 'mini ' + (m.favorite ? 'on' : ''))}</article>`
 }
 function filtered(items) {
-  const f = filters
-  const list = items.filter(
-    (m) =>
-      (!f.search ||
-        (!lockedSpoiler(m) &&
-          m.name.toLowerCase().includes(f.search.toLowerCase()))) &&
-      (!f.tier ||
-        (f.tier === 'unknown'
-          ? m.done && !m.tier && m.source !== 'award'
-          : m.tier === f.tier)) &&
-      (!f.source || f.source === (isSteam(m) ? 'steam' : 'local')) &&
-      (!f.state || String(m.done) === f.state) &&
-      (!f.method || m.method === f.method) &&
-      (!f.star || m.favorite) &&
-      (!f.date || (m.at && local(m.at).startsWith(f.date))) &&
-      (!f.rare ||
-        (f.rare === 'estimated'
-          ? m.source === 'local'
-          : m.pct != null && m.pct < Number(f.rare))),
-  )
-  if (f.sort === 'rare') list.sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101))
-  if (f.sort === 'old') list.reverse()
-  return list
+  return filterMedals(items, filters, data.prefs.spoilers)
 }
+let archiveRequest = 0
+async function getArchive(append = false) {
+  const owner = data,
+    request = ++archiveRequest
+  const previous = append ? owner.archive?.rows || [] : []
+  const signature = JSON.stringify([filters, owner.prefs.spoilers])
+  let result = await call('archivePage', { filters, offset: previous.length })
+  if (data !== owner || request !== archiveRequest || roomId) return
+  if (
+    append &&
+    (result.version !== owner.archive?.version ||
+      owner.archive?.signature !== signature)
+  )
+    return getArchive(false)
+  owner.archive = { ...result, signature, rows: previous.concat(result.rows) }
+  const el = $('#medalList')
+  if (el) el.innerHTML = medalRows()
+}
+const contentKinds = [
+  'Juego base',
+  'DLC',
+  'Expansión',
+  'Actualización',
+  'Evento',
+  'Sin clasificar',
+]
+let contentFilter = ''
+function achievementKind(m) {
+  if (m.source !== 'steam') return ''
+  const c = m.classification
+  if (contentKinds.includes(c?.kind)) return c.kind
+  for (const kind of contentKinds)
+    if (m.release === kind || m.release?.startsWith(kind + ' ')) return kind
+  return 'Sin clasificar'
+}
+function contentPanel() {
+  if (!roomId) return ''
+  const g = game(roomId)
+  const rows = trophies(roomId).filter((m) => m.source === 'steam')
+  if (!rows.length) return ''
+  const counts = new Map(),
+    sources = new Map()
+  for (const m of rows) {
+    const kind = achievementKind(m)
+    const group = counts.get(kind) || { total: 0, won: 0 }
+    group.total++
+    if (m.done) group.won++
+    counts.set(kind, group)
+    const source = m.classification?.source
+    if (source && kind !== 'Sin clasificar')
+      sources.set(source, (sources.get(source) || 0) + 1)
+  }
+  const known = rows.length - (counts.get('Sin clasificar')?.total || 0)
+  const state =
+    g.groupStatus === 'checked'
+      ? 'Consulta completada'
+      : g.groupStatus === 'retry'
+        ? 'Revisión pendiente'
+        : 'Consulta pendiente'
+  const controls = contentKinds
+    .map((kind, index) => {
+      const group = counts.get(kind)
+      if (!group && contentFilter !== kind) return ''
+      const { won, total } = group || { won: 0, total: 0 }
+      return (
+        '<button type="button" data-act="pr-content-' +
+        index +
+        '" aria-pressed="' +
+        (contentFilter === kind) +
+        '"><span>' +
+        kind +
+        '</span><strong>' +
+        won +
+        ' <small>/ ' +
+        total +
+        '</small></strong><progress aria-label="Conseguidos en ' +
+        kind +
+        '" max="' +
+        (total || 1) +
+        '" value="' +
+        won +
+        '"></progress></button>'
+      )
+    })
+    .join('')
+  const detail = [...sources]
+    .map(([source, n]) => esc(source) + ' · ' + n)
+    .join('　')
+  return (
+    '<section class="contentBreakdown" aria-label="Progreso por contenido"><div><b>Progreso por contenido</b><span>' +
+    known +
+    ' de ' +
+    rows.length +
+    ' clasificados</span></div><div class="contentChoices">' +
+    controls +
+    '</div><details ' +
+    ($('.contentBreakdown details')?.open ? 'open' : '') +
+    '><summary>Fuentes y criterio de Eclipse</summary><p>' +
+    state +
+    (g.achievementCheckedAt ? ' · ' + esc(when(g.achievementCheckedAt)) : '') +
+    '</p>' +
+    (detail ? '<p>' + detail + '</p>' : '') +
+    '<p>Para Eclipse cuentan todos los logros del catálogo de Steam, incluidos los que todavía no tienen grupo. Puedes corregir el grupo en Organizar sin cambiar el progreso.</p></details></section>'
+  )
+}
+const groupPages = new Map()
 function medalRows() {
-  const list = filtered(trophies(roomId))
-  if (roomId && list.some((m) => m.release)) {
+  if (!roomId) {
+    const { rows = [], count = 0 } = data.archive || {}
+    return (
+      '<p>' +
+      count +
+      ' resultados</p>' +
+      rows.map((m) => trophyLine(m, true)).join('') +
+      (rows.length < count ? btn('pr-more', 'Mostrar más') : '')
+    )
+  }
+  const list = filtered(trophies(roomId)).filter(
+    (m) => !contentFilter || achievementKind(m) === contentFilter,
+  )
+  if (roomId && list.some((m) => m.source === 'steam' || m.release)) {
     const buckets = new Map()
     for (const m of list) {
       const key =
@@ -131,27 +228,53 @@ function medalRows() {
       if (!buckets.has(key)) buckets.set(key, [])
       buckets.get(key).push(m)
     }
-    return [...buckets]
-      .sort(([a], [b]) =>
-        a === 'Juego base'
-          ? -1
-          : b === 'Juego base'
-            ? 1
-            : a.localeCompare(b, 'es', { numeric: true }),
-      )
-      .map(
-        ([key, rows]) =>
-          '<details class="releaseGroup"><summary>' +
-          esc(key) +
-          ' · ' +
-          rows.filter((m) => m.done).length +
-          ' / ' +
-          rows.length +
-          '</summary>' +
-          rows.map((m) => trophyLine(m, false)).join('') +
-          '</details>',
-      )
-      .join('')
+    const unknown = list.filter(
+      (m) =>
+        m.release === 'Sin clasificar' ||
+        m.classification?.kind === 'Sin clasificar',
+    ).length
+    const status = game(roomId)?.groupStatus
+    const hint = unknown
+      ? '<p>' +
+        unknown +
+        ' sin clasificar · ' +
+        (status === 'pending'
+          ? 'Consulta pendiente'
+          : status === 'retry'
+            ? 'Se volverá a consultar'
+            : 'Puedes organizarlos desde cada logro') +
+        '</p>'
+      : ''
+    return (
+      hint +
+      [...buckets]
+        .sort(([a], [b]) =>
+          a === 'Juego base'
+            ? -1
+            : b === 'Juego base'
+              ? 1
+              : a.localeCompare(b, 'es', { numeric: true }),
+        )
+        .map(
+          ([key, rows]) =>
+            '<details class="releaseGroup"><summary>' +
+            esc(key) +
+            ' · ' +
+            rows.filter((m) => m.done).length +
+            ' / ' +
+            rows.length +
+            '</summary>' +
+            rows
+              .slice(0, groupPages.get(roomId + '|' + key) || 40)
+              .map((m) => trophyLine(m, false))
+              .join('') +
+            (rows.length > (groupPages.get(roomId + '|' + key) || 40)
+              ? btn('pr-nextGroup', 'Ver más', 'plus', rows[0].id)
+              : '') +
+            '</details>',
+        )
+        .join('')
+    )
   }
   return (
     `<p>${list.length} resultados</p>` +
@@ -169,7 +292,7 @@ function medalSection() {
   const extra = Object.keys(f).filter(
     (k) => !['state', 'search'].includes(k) && f[k],
   ).length
-  return `<section id="medalSection">${heading(roomId ? 'Logros y distinciones' : 'Colección completa', btn('pr-reset', 'Limpiar filtros'))}<div class="actions medalTools"><input id="findMedal" type="search" aria-label="Buscar logro" placeholder="Buscar logro" value="${esc(f.search)}">${['Todos', 'Conseguidos', 'Pendientes'].map((label, i) => btn('pr-state-' + ['all', '1', '0'][i], label, '', '', (f.state || 'all') === ['all', '1', '0'][i] ? 'on' : '')).join('')}${check('hidden', 'Sin spoilers', data.prefs.spoilers)}${f.tier ? btn('pr-tier-' + f.tier, medalNames[f.tier] || 'Sin clasificar', 'x', '', 'on') : ''}</div><details class="advanced" ${$('.advanced')?.open ? 'open' : ''}><summary>Filtros${extra ? ' · ' + extra : ''}</summary><div class="vFilters">${pick('tier', 'Categoría', [...Object.entries(medalNames), ['unknown', 'Sin clasificar']])}${pick(
+  return `<section id="medalSection">${heading(roomId ? 'Logros y distinciones' : 'Colección completa', btn('pr-reset', 'Limpiar filtros'))}${contentPanel()}<div class="actions medalTools"><input id="findMedal" type="search" aria-label="Buscar logro" placeholder="Buscar logro" value="${esc(f.search)}">${['Todos', 'Conseguidos', 'Pendientes'].map((label, i) => btn('pr-state-' + ['all', '1', '0'][i], label, '', '', (f.state || 'all') === ['all', '1', '0'][i] ? 'on' : '')).join('')}${check('hidden', 'Sin spoilers', data.prefs.spoilers)}${f.tier ? btn('pr-tier-' + f.tier, medalNames[f.tier] || 'Sin clasificar', 'x', '', 'on') : ''}</div><details class="advanced" ${$('.advanced')?.open ? 'open' : ''}><summary>Filtros${extra ? ' · ' + extra : ''}</summary><div class="vFilters">${pick('tier', 'Categoría', [...Object.entries(medalNames), ['unknown', 'Sin clasificar']])}${pick(
     'rare',
     'Rareza',
     [
@@ -196,11 +319,13 @@ document.addEventListener('input', (e) => {
   if (e.target.id !== 'findMedal') return
   filters.search = e.target.value
   pageSize = 40
+  if (!roomId) return getArchive().catch((e) => notify(e.message))
   $('#medalList').innerHTML = medalRows()
 })
 function redrawMedals() {
   if (!$('#medalSection')) return
   $('#medalSection').outerHTML = medalSection()
+  const pending = !roomId && getArchive().catch((e) => notify(e.message))
   document
     .querySelectorAll('.vStep')
     .forEach((el) =>
@@ -209,6 +334,7 @@ function redrawMedals() {
         el.classList.contains(filters.tier || 'none'),
       ),
     )
+  return pending
 }
 document.addEventListener('change', async (e) => {
   const el = e.target
@@ -248,13 +374,20 @@ function displayRoom(g) {
     })
     .join('')
   return `<div class="vaultPage showcase hall-${r.theme}"><div class="hallTools">${btn('awards', 'Sala de trofeos', 'arrow-left')}<div class="actions">${btn('roomReturn', 'Ficha del juego', 'gamepad-2')}${btn('roomEdit', 'Personalizar', 'sliders-horizontal')}${btn('roomPost', 'Postal', 'camera')}</div></div>
- <div class="shelf">${data.games.map((x) => `<button data-act="gallery" data-id="${x.id}" aria-pressed="${x.id === g.id}">${x.imagen ? photo('game', x.id) : icon('gamepad-2')}${esc(x.titulo)}</button>`).join('')}</div>
+ <div class="shelf">${data.games
+   .slice(Math.max(0, data.games.indexOf(g) - 12), data.games.indexOf(g) + 13)
+   .map(
+     (x) =>
+       `<button data-act="gallery" data-id="${x.id}" aria-pressed="${x.id === g.id}">${x.imagen ? photo('game', x.id) : icon('gamepad-2')}${esc(x.titulo)}</button>`,
+   )
+   .join('')}</div>
  ${podium(items, g.titulo, total ? `<strong>${won} / ${total}</strong> · ${hasSteam ? 'Steam' : 'Savepoint'} ${p.hidePct ? '' : ' · ' + pct.toLocaleString('es-ES') + ' %'}<progress value="${won}" max="${total}"></progress>` : 'Sin catálogo')}
  <div class="actions vButtons">${controls}${!plus && awards.some((x) => x.tier === 'eclipse') ? btn('pr-plus', 'Conceder Eclipse Plus', 'sparkles') : ''}
  ${g.hasOfficial && !hasSteam ? '<p>Sincroniza los logros de Steam para obtener Eclipse.</p>' : ''}${!collection && !hasSteam && !g.hasOfficial ? btn('pr-generate', 'Generar logros', 'plus', g.id, 'primary') : ''}
- ${collection && !hasSteam && /^project zomboid$/i.test(g.titulo.trim()) && !data.medals.some((m) => m.juego === g.id && (m.source === 'award' || m.code.startsWith('knox-'))) ? btn('pr-upgrade', 'Actualizar retos de Knox', 'sparkles', g.id, 'primary') : ''}
- ${steamGameStatus(g.id)}
- ${collection && !hasSteam && /^minecraft\b/i.test(g.titulo) && !/bedrock/i.test(collection.edition + ' ' + g.titulo) && (/java/i.test(collection.edition + ' ' + g.titulo) || collection.linked) ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
+ ${collection && !hasSteam ? btn('pr-upgrade', 'Actualizar retos', 'sparkles', g.id) + (g.canUndo ? btn('pr-undo', 'Deshacer actualización', 'arrow-left', g.id) : '') : !hasSteam && !g.hasOfficial ? btn('pr-manual', 'Crear mis objetivos', 'plus', g.id) : ''}
+ ${g.info.appid && !hasSteam && !g.hasOfficial && g.achievementStatus !== 'absent' && !awards.length ? '<p>Catálogo de Steam pendiente de verificación. Puedes crear retos, pero Eclipse queda en espera.</p>' : ''}
+ ${r.history ? '<p>Eclipse histórico · ' + when(r.history.fecha) + '</p>' : ''} ${g.review ? '<p>Steam ha cambiado el catálogo o el progreso. Pendiente de una segunda lectura.</p>' : g.sync?.status === 'private' ? '<p>Steam indica acceso privado.</p>' : g.achievementStatus === 'absent' ? '<p>Steam no registra logros oficiales. Los retos de Savepoint cuentan para Eclipse.</p>' + (g.achievementAbsenceSource ? '<small>' + esc(g.achievementAbsenceSource) + ' · ' + esc(when(g.achievementCheckedAt)) + '</small>' : '') : g.sync?.status === 'empty' ? '<p>Sin logros recibidos. Comprobando catálogo.</p>' : g.sync?.status === 'unavailable' ? '<p>Sin verificar. Revisa conexión y privacidad.</p>' : ''} ${steamGameStatus(g.id)}
+ ${collection && !hasSteam && collection.compatible ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
  ${p.epitaph ? '<h3>' + esc(p.epitaph) + '</h3>' : ''}
  ${collection ? '<p>' + esc(collection.edition || 'Catálogo de Savepoint') + (hasSteam ? ' · Se conserva el catálogo local. Solo Steam cuenta para el progreso oficial.' : '') + '</p>' : ''}
  ${items.length ? medalSection() : empty('Tu primera meta', 'Sincroniza Steam o genera un catálogo de Savepoint a partir de la ficha y las fuentes disponibles.')}
@@ -267,7 +400,7 @@ function trophyTimeline() {
   const list = data.medals.filter((m) => m.done)
   return list.length
     ? '<details class="vHistory"><summary>Historial de trofeos · ' +
-        list.length +
+        (data.wonCount ?? list.length) +
         '</summary>' +
         list
           .slice(0, 20)
@@ -285,19 +418,13 @@ function museum() {
   for (const m of data.medals) byGame.get(m.juego)?.push(m)
   const list = data.games.map((g) => ({
     g,
-    ...progressOf(byGame.get(g.id)),
+    ...(g.progress || progressOf(byGame.get(g.id))),
     items: byGame.get(g.id),
   }))
   const close = list
     .filter((x) => x.total && !x.items.some((m) => m.tier === 'eclipse'))
     .sort((a, b) => b.pct - a.pct)
-  const counts = new Map()
-  for (const m of won)
-    if (m.at) {
-      const month = local(m.at).slice(0, 7)
-      for (const period of [month, month.slice(0, 4)])
-        counts.set(period, (counts.get(period) || 0) + 1)
-    }
+  const counts = new Map(Object.entries(data.hall.periods))
   const card = (title, rows) =>
     '<article><h3>' +
     title +
@@ -331,13 +458,13 @@ function museum() {
         )
       })
       .join('')
-  const totals = medalCounts(data.medals)
+  const totals = data.hall
   const pending = won.filter((m) => m.source === 'award' && !isRevealed(m))
   return `<div class="vaultPage"><div class="hallTools"><div class="actions">${steamAccountSummary()}</div>${btn('pr-settings', 'Avisos', 'sliders-horizontal')}</div>
  ${podium(data.medals, 'Sala de trofeos', '<strong>' + totals.achieved + '</strong> logros conseguidos · ' + totals.awards + ' distinciones')}
  ${pending.length ? heading('Por revelar') + '<div class="shelf">' + pending.map((m) => btn('gallery', game(m.juego).titulo + ' · ' + m.name, 'sparkles', m.juego)).join('') + '</div>' : ''}
  ${heading('Mis vitrinas', btn('add', 'Añadir juego', 'plus'))}
- <div class="vLibrary">${list.map(({ g, total, won, items }) => `<button data-act="gallery" data-id="${g.id}">${g.imagen ? photo('game', g.id) : g.info.steamOwner && !data.prefs.offline ? photo('steamart', g.id) : icon('gamepad-2')}<span>${esc(g.titulo)}<small>${total ? won + ' de ' + total + ' logros' : 'Abrir vitrina'}${items.some((m) => m.tier === 'plus') ? ' · Eclipse Plus' : items.some((m) => m.tier === 'eclipse') ? ' · Eclipse' : ''}</small></span></button>`).join('')}</div>
+ <div class="vLibrary">${list.map(({ g, total, won, items }) => `<button data-act="gallery" data-id="${g.id}">${g.imagen ? photo('game', g.id) : g.info.appid && !data.prefs.offline && !active() ? photo('steamart', g.id) : icon('gamepad-2')}<span>${esc(g.titulo)}<small>${total ? won + ' de ' + total + ' logros' : 'Abrir vitrina'}${items.some((m) => m.tier === 'plus') ? ' · Eclipse Plus' : items.some((m) => m.tier === 'eclipse') ? ' · Eclipse' : ''}</small></span></button>`).join('')}</div>
  <div class="vStats">${card('Últimos trofeos', won.slice(0, 4).map(line))}${card(
    'Más raros · Steam',
    won
@@ -359,7 +486,7 @@ function museum() {
      .slice(0, 4)
      .map(line),
  )}</div>
- <details class="vHistory"><summary>Estadísticas · ${won.filter((x) => x.source === 'steam').length} de Steam · ${won.filter((x) => x.source === 'local').length} de Savepoint</summary>
+ <details class="vHistory"><summary>Estadísticas · ${totals.steam} de Steam · ${totals.local} de Savepoint</summary>
  <h3>Eclipse · tiempo registrado al conseguirlo</h3><div class="actions">${awards('eclipse') || 'Aún sin Eclipse'}</div><h3>Eclipse Plus</h3><div class="actions">${awards('plus') || 'Aún sin Eclipse Plus'}</div>
  <h3>Evolución anual y mensual</h3><div class="actions">${[...counts.keys()]
    .sort()
@@ -371,7 +498,20 @@ function museum() {
 
 async function collectionAction(key, id) {
   const g = game(roomId)
-  const m = by(data.medals, id)
+  const m =
+    (roomId && by(data.medals, id)) ||
+    by(data.archive?.rows || [], id) ||
+    by(data.medals, id)
+  if (roomId && key.startsWith('content-')) {
+    const kind = contentKinds[Number(key.slice(8))]
+    if (!kind) return
+    contentFilter = contentFilter === kind ? '' : kind
+    redrawMedals()
+    document
+      .querySelector('[data-act="pr-' + key + '"]')
+      ?.focus({ preventScroll: true })
+    return
+  }
   if (key.startsWith('state-')) {
     filters.state = key === 'state-all' ? '' : key.slice(6)
     pageSize = 40
@@ -381,7 +521,7 @@ async function collectionAction(key, id) {
     const t = key.slice(5)
     filters.tier = filters.tier === t ? '' : t
     pageSize = 40
-    redrawMedals()
+    await redrawMedals()
     $('#medalSection')?.scrollIntoView({
       block: 'start',
       behavior: animated() ? 'smooth' : 'instant',
@@ -393,6 +533,7 @@ async function collectionAction(key, id) {
     return redrawMedals()
   }
   if (key === 'more') {
+    if (!roomId) return getArchive(true)
     pageSize += 40
     $('#medalList').innerHTML = medalRows()
     return
@@ -402,11 +543,62 @@ async function collectionAction(key, id) {
     await call('medal', { id, op: 'star' })
     return refresh()
   }
+  if (key === 'nextGroup') {
+    const label =
+      m.release || (m.source === 'award' ? 'Distinciones' : 'Savepoint')
+    const k = roomId + '|' + label
+    groupPages.set(k, (groupPages.get(k) || 40) + 40)
+    redrawMedals()
+    for (const node of document.querySelectorAll('.releaseGroup'))
+      if (node.querySelector('[data-id="' + id + '"]')) node.open = true
+    return
+  }
+  if (key === 'classify')
+    return modal(
+      'Organizar logro',
+      select(
+        'kind',
+        'Contenido',
+        [
+          'Automático',
+          'Juego base',
+          'DLC',
+          'Expansión',
+          'Actualización',
+          'Evento',
+          'Sin clasificar',
+        ],
+        m?.classification?.source === 'Personal'
+          ? m.classification.kind
+          : 'Automático',
+      ) +
+        input(
+          'name',
+          'Nombre o versión',
+          m?.classification?.source === 'Personal' ? m.classification.name : '',
+        ),
+      (f) =>
+        call('classify', {
+          id,
+          kind: f.kind === 'Automático' ? '' : f.kind,
+          name: f.name,
+        }),
+    )
+  if (key === 'manual')
+    return modal(
+      'Objetivos propios',
+      [1, 2, 3]
+        .map((i) => input('goal' + i, 'Objetivo ' + i, '', 'required'))
+        .join(''),
+      (f) => call('manualGoals', { id, names: [f.goal1, f.goal2, f.goal3] }),
+    )
+  if (key === 'undo') {
+    await call('undoGoals', { id })
+    return refresh()
+  }
   if (key === 'info') {
     const hidden = lockedSpoiler(m)
-    const localItem =
-      m.source === 'local' &&
-      !data.medals.some((x) => x.source === 'steam' && x.juego === m.juego)
+    const localItem = m.source === 'local' && !game(m.juego)?.progress?.hasSteam
     const actions = localItem
       ? btn('pr-edit', 'Editar', 'pencil', id) +
         (!m.done
@@ -429,7 +621,7 @@ async function collectionAction(key, id) {
       hidden ? 'Logro oculto' : m.name,
       `<div class="vFocus ${m.tier}">${m.tier ? prize(m.tier) : ''}<div><h3>${medalLabel(m)}</h3><p>${pctLabel(m)}</p><p>${esc(m.reference)} · ${methodLabel(m)}</p>${m.done ? '✓ ' + date : 'Pendiente'}</div></div><p>${hidden ? 'Se revelará al conseguirlo.' : esc(m.description)}</p>
  ${m.method === 'semi' && !m.done ? '<p>Hay una entrada en tu diario. Comprueba que has cumplido el objetivo antes de confirmarlo.</p>' : ''}
- ${m.adventure ? '<p>' + esc(pathFor(m.adventure)?.nombre) + '</p>' : ''}${m.difficulty ? '<p>Dificultad · ' + esc(m.difficulty) + '</p>' : ''}<p>${esc(m.note)}</p>${m.picture ? photo('medal', id, 'full') : ''}${m.clip ? '<video controls preload="metadata" class="full" src="album://clip/' + id + '"></video>' : ''}<div class="actions">${actions}</div>`,
+ ${m.adventure ? '<p>' + esc(pathFor(m.adventure)?.nombre) + '</p>' : ''}${m.difficulty ? '<p>Dificultad · ' + esc(m.difficulty) + '</p>' : ''}<p>${esc(m.note)}</p>${m.picture ? photo('medal', id, 'full') : ''}${m.clip ? '<video controls preload="metadata" class="full" src="album://clip/' + id + '"></video>' : ''}<div class="actions">${actions}${['steam', 'local'].includes(m.source) ? esc([m.release, m.classification?.source].filter(Boolean).join(' · ') || (m.source === 'steam' ? 'Sin clasificar' : 'Savepoint')) + ' ' + esc(m.classification?.confidence || '') + btn('pr-classify', 'Organizar', 'sliders-horizontal', id) : ''}</div>`,
     )
   }
   if (['confirm', 'edit', 'remove'].includes(key)) {
@@ -499,21 +691,18 @@ async function collectionAction(key, id) {
     )
   if (key === 'generate' || key === 'upgrade') {
     const upgrade = key === 'upgrade'
-    const edition =
-      /^minecraft(?:\s*:?\s*(?:java|bedrock)(?: edition)?)?$/i.test(
-        g.titulo.trim(),
-      )
-        ? select(
-            'edition',
-            'Edición y modo',
-            ['Java', 'Java Hardcore', 'Bedrock', 'Bedrock Hardcore'],
-            /bedrock/i.test(g.titulo) ? 'Bedrock' : 'Java',
-          )
-        : input('edition', 'Edición o modo (opcional)', '')
+    const edition = g.editions
+      ? select(
+          'edition',
+          'Edición y modo',
+          g.editions.options,
+          g.editions.initial,
+        )
+      : input('edition', 'Edición o modo (opcional)', '')
     return modal(
       'Preparar retos · ' + g.titulo,
       (upgrade
-        ? '<p>Se reemplazarán las metas genéricas pendientes. Se conservan las conseguidas, editadas y favoritas.</p>'
+        ? '<p>Se archivarán las metas pendientes que no selecciones. Podrás deshacerlo. Se conservan las conseguidas, editadas y favoritas.</p>'
         : '') +
         '<p>Revisa los objetivos antes de guardarlos. Los retos que elijas contarán para Eclipse.</p>' +
         edition +
@@ -565,14 +754,13 @@ async function collectionAction(key, id) {
             '<span><small>' +
             esc(medalNames[x.tier]) +
             ' · ' +
-            (x.detector.startsWith('minecraft:')
-              ? 'Compatible con avances Java'
-              : 'Manual') +
+            (x.compatible ? 'Compatible con avances Java' : 'Manual') +
             (x.optional ? ' · Depende de tu partida' : '') +
             '</small><b>' +
             esc(x.name) +
             '</b>' +
             esc(x.description) +
+            (x.evidence ? '<small>' + esc(x.evidence) + '</small>' : '') +
             '</span></label>',
         )
         .join('')
@@ -601,6 +789,24 @@ async function collectionAction(key, id) {
                 throw Error(
                   'Selecciona al menos tres retos para guardar el catálogo.',
                 )
+              if (upgrade) {
+                const archive = trophies(g.id).filter(
+                  (m) =>
+                    m.source === 'local' &&
+                    !m.done &&
+                    !m.favorite &&
+                    m.reference !== 'Editado por ti' &&
+                    !codes.includes(m.code),
+                )
+                if (
+                  archive.length &&
+                  !window.confirm(
+                    'Se archivarán estos objetivos. Puedes deshacerlo.\n' +
+                      archive.map((m) => m.name).join('\n'),
+                  )
+                )
+                  throw Error('Actualización cancelada.')
+              }
               await call('goalAccept', { id, token, codes, upgrade })
             }
           : undefined,
@@ -660,7 +866,7 @@ async function collectionAction(key, id) {
   if (key === 'account') return steamAccountDialog()
   if (key === 'openSteam') {
     $('dialog').close()
-    return data.prefs.quiet ? visit(id) : action('gallery', id)
+    return data.prefs.quiet ? action('open', id) : action('gallery', id)
   }
   if (key === 'apiKey') return call('steamKeyPage')
   if (key === 'refresh') {
@@ -855,7 +1061,6 @@ function steamAccountDialog() {
 function steamRows() {
   if (!$('#steamRows')) return
   const q = $('#steamFind').value.trim().toLowerCase()
-  const stats = new Map(data.steam.map((s) => [s.juego, s.datos]))
   const connected = new Set(data.connected)
   const rows = data.games.filter(
     (g) =>
@@ -868,7 +1073,6 @@ function steamRows() {
     rows
       .slice(0, 100)
       .map((g) => {
-        const list = stats.get(g.id)?.entries || []
         return (
           '<button data-act="pr-openSteam" data-id="' +
           g.id +
@@ -876,12 +1080,8 @@ function steamRows() {
           esc(g.titulo) +
           '</span><small>' +
           duration((g.info.steamMinutes || 0) * 60000) +
-          (list.length
-            ? ' · ' +
-              list.filter((m) => m.done).length +
-              ' / ' +
-              list.length +
-              ' logros'
+          (g.progress?.hasSteam
+            ? ' · ' + g.progress.won + ' / ' + g.progress.total + ' logros'
             : '') +
           '</small></button>'
         )

@@ -55,7 +55,7 @@ class WindowClip {
    if(d==IntPtr.Zero)return false;
    CloseDesktop(d);
    using(var p=Process.GetProcessById(id)){
-    if(p.MainWindowHandle!=h||!String.Equals(p.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase))return false;
+    if(!String.Equals(p.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase))return false;
    }
    if(first){window=h;pid=id;}
    return true;

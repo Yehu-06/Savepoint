@@ -43,15 +43,22 @@ function group<T>(rows: T[], key: (x: T) => string) {
   }
   return groups
 }
-export function plan(owned: OwnedGame[], local: LocalGame[], owner: string) {
+export function plan(
+  owned: OwnedGame[],
+  local: LocalGame[],
+  owner: string,
+  resolve?: (
+    game: OwnedGame,
+    rows: LocalGame[],
+  ) => LocalGame | null | undefined,
+) {
   const appid = (g: LocalGame) =>
     String(
       g.linked ||
         g.info.appid ||
         (/^s\d+$/.test(g.info.ref || '') ? g.info.ref?.slice(1) : ''),
     )
-  const names = group(local, (x) => normalize(x.titulo)),
-    unique = group(owned, (x) => normalize(x.name))
+  const names = group(local, (x) => normalize(x.titulo))
   const ids = group(local, appid)
   const matches: Match[] = []
   const used = new Set<number>()
@@ -62,15 +69,14 @@ export function plan(owned: OwnedGame[], local: LocalGame[], owner: string) {
     const byID = ids.get(String(game.id)) || []
     const exact = byID.filter((x) => x.steamid === owner)
     const sameName = names.get(name) || []
-    const candidates = exact.length
-      ? exact
-      : byID.length
-        ? byID
-        : unique.get(name)?.length === 1
-          ? sameName
-          : []
+    const candidates = exact.length ? exact : byID
     if (candidates.length > 1) continue
-    const row = candidates[0]
+    let row: LocalGame | undefined = candidates[0]
+    if (!row && sameName.length) {
+      const choice = resolve?.(game, sameName)
+      if (choice === undefined) continue
+      row = choice || undefined
+    }
     if (row) {
       if (
         used.has(row.id) ||
@@ -80,7 +86,7 @@ export function plan(owned: OwnedGame[], local: LocalGame[], owner: string) {
       )
         continue
       used.add(row.id)
-    } else if (sameName.length || unique.get(name)?.length !== 1) continue
+    }
     matches.push({
       game,
       local: row?.id,

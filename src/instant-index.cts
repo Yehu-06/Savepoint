@@ -24,19 +24,34 @@ export function lookupIndex(urls: Iterable<string>) {
     values.add(productURL(url))
     entries.set(name, values)
   }
+  function matches(title: string) {
+    const choices = new Set<string>()
+    // Some localized slugs substitute a hyphen for an apostrophe or ampersand.
+    for (const variant of new Set([
+      title,
+      title.replace(/[’']/g, '-'),
+      title.replace(/&/g, ' and '),
+      title.replace(/[’']/g, '-').replace(/&/g, ' and '),
+    ])) {
+      const term = key(variant)
+      if (!term) continue
+      for (const url of entries.get(term) || []) choices.add(url)
+    }
+    return [...choices]
+  }
   return {
     size: entries.size,
     urls: () => Array.from(entries.values()).flatMap((s) => Array.from(s)),
     candidates(title: string) {
-      return [...(entries.get(key(title)) || [])]
+      return matches(title)
         .sort(
           (a, b) => Number(b.includes('-steam')) - Number(a.includes('-steam')),
         )
         .slice(0, 4)
     },
     find(title: string) {
-      const candidates = entries.get(key(title))
-      return candidates?.size === 1 ? Array.from(candidates)[0] : undefined
+      const candidates = matches(title)
+      return candidates.length === 1 ? candidates[0] : undefined
     },
   }
 }
@@ -84,7 +99,8 @@ export function productIndex(file: string, paused: () => boolean) {
         if (info.size <= 10000000) {
           cache = lookupIndex((await readFile(file, 'utf8')).split('\n'))
           expires = info.mtimeMs + week
-          if (cache.size && expires > Date.now()) return
+          if (!cache.size) cache = undefined
+          else if (expires > Date.now()) return
         }
       } catch {}
     try {
@@ -125,6 +141,10 @@ export function productIndex(file: string, paused: () => boolean) {
         })
         await loading
       }
+      if (!cache && !paused())
+        throw Error(
+          'El índice de Instant Gaming no está disponible. Se reintentará más tarde.',
+        )
       return cache?.candidates(title) ?? []
     },
     close() {

@@ -1,22 +1,6 @@
 const fs = require('node:fs')
-const { advancementEvents } = require('./generated/medals.cjs')
-async function readEvents(file) {
-  if (
-    !/^[a-z]:\\.*\\advancements\\[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.json$/i.test(
-      file,
-    )
-  )
-    throw Error(
-      'Selecciona el JSON de jugador de la carpeta advancements de Minecraft Java.',
-    )
-  const stat = await fs.promises.lstat(file)
-  if (!stat.isFile() || stat.size > 8 * 1024 * 1024)
-    throw Error('Archivo de avances no admitido.')
-  const contents = JSON.parse(await fs.promises.readFile(file, 'utf8'))
-  if (!Object.keys(contents).some((k) => k.startsWith('minecraft:')))
-    throw Error('No hay avances reconocibles en este archivo.')
-  return advancementEvents(contents)
-}
+const reader = require('./advances.cjs'),
+  { readEvents } = reader
 const normalize = (s) =>
   s
     .toLowerCase()
@@ -74,20 +58,15 @@ function providers(db, update, announce, catalog) {
     edition = String(edition || '')
       .trim()
       .slice(0, 100)
-    const local = generate(game.title, '', edition, '')
-    const facts =
-      local.length || automatic
-        ? { description: '', reference: '' }
-        : await research(
-            game,
-            db.preferences().offline || !!db.active(),
-            catalog,
-          )
+    const facts = automatic
+      ? { description: '', reference: '' }
+      : await research(game, db.preferences().offline || !!db.active(), catalog)
     const goals = generate(
       game.title,
       facts.description,
       edition,
       facts.reference,
+      String(game.info.appid || ''),
     )
     return {
       id,
@@ -96,6 +75,7 @@ function providers(db, update, announce, catalog) {
       ...facts,
       goals: goals.map((goal) => ({
         ...goal,
+        compatible: reader.supports(goal.detector),
         optional: conditionalGoal(goal.code),
       })),
     }
@@ -125,7 +105,7 @@ function providers(db, update, announce, catalog) {
       if (token === revision) {
         stop()
         update(
-          'Revisa la vinculación de avances de Minecraft. Se conserva tu progreso.',
+          'Revisa la vinculación del archivo de avances. Se conserva tu progreso.',
         )
       }
     }

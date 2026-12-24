@@ -1,166 +1,5 @@
 // Editorial descriptors are used for matching only. Steam supplies all store data.
-const routes = [
-  [
-    'Metroidvania',
-    'Aventura',
-    [
-      367520, 1030300, 1057090, 261570, 774361, 2114740, 1369630, 2365810,
-      1701520,
-    ],
-  ],
-  [
-    'Plataformas de precisión',
-    'Plataformas',
-    [504230, 40800, 268910, 274190, 367520, 1030300, 1057090, 261570],
-  ],
-  [
-    'Combate exigente',
-    'Acción',
-    [
-      1245620, 814380, 374320, 570940, 335300, 1627720, 2358720, 678960,
-      1446780, 582010, 1888160, 774361,
-    ],
-  ],
-  [
-    'Roguelite de acción',
-    'Acción',
-    [
-      1145360, 1145350, 588650, 311690, 881100, 250900, 632360, 1794680,
-      1942280, 2334730, 1282100,
-    ],
-  ],
-  [
-    'Construcción de mazos',
-    'Estrategia',
-    [646570, 2379780, 1092790, 1102190, 1385380, 998740, 1260590],
-  ],
-  [
-    'Granjas y vida tranquila',
-    'Simulación',
-    [
-      413150, 1062520, 1158160, 666140, 1084600, 1401590, 1245560, 599140,
-      1658150, 972660,
-    ],
-  ],
-  [
-    'Supervivencia y construcción',
-    'Supervivencia',
-    [
-      105600, 892970, 242760, 1326470, 264710, 848450, 108600, 252490, 322330,
-      1203620, 1623730, 275850, 648800, 1604030,
-    ],
-  ],
-  [
-    'Automatización',
-    'Simulación',
-    [427520, 526870, 1366540, 983870, 457140, 784150, 1127400],
-  ],
-  [
-    'Gestión de ciudades y colonias',
-    'Estrategia',
-    [
-      294100, 255710, 949230, 457140, 323190, 1601580, 1363080, 1158310, 289070,
-      8930, 813780,
-    ],
-  ],
-  [
-    'Rol con decisiones',
-    'Rol',
-    [
-      1086940, 435150, 373420, 632470, 291650, 560130, 1184370, 22380, 292030,
-      1091500, 1328670, 17450,
-    ],
-  ],
-  [
-    'Rol japonés',
-    'Rol',
-    [
-      2161700, 1687950, 1113000, 2679460, 638970, 1235140, 1173770, 742120,
-      1462040,
-    ],
-  ],
-  [
-    'Mundo abierto',
-    'Aventura',
-    [
-      1091500, 1174180, 271590, 3240220, 292030, 489830, 377160, 22380, 1817070,
-      1151640, 812140, 990080, 1245620, 275850, 1332010,
-    ],
-  ],
-  [
-    'Acción narrativa',
-    'Acción',
-    [
-      1593500, 2322010, 1817070, 1817190, 2215430, 1151640, 2420110, 1659420,
-      1888930, 203160, 391220, 750920, 1174180,
-    ],
-  ],
-  [
-    'Exploración y misterio',
-    'Aventura',
-    [
-      753640, 264710, 210970, 653530, 813230, 553420, 1150690, 972660, 420530,
-      383870, 501300,
-    ],
-  ],
-  [
-    'Puzles',
-    'Puzles',
-    [
-      400, 620, 210970, 219890, 499180, 835960, 736260, 2008920, 653530, 813230,
-      1426210,
-    ],
-  ],
-  [
-    'Terror',
-    'Terror',
-    [
-      2050650, 883710, 952060, 418370, 1196590, 2124490, 1944430, 238320,
-      282140, 739630, 1966720, 214490,
-    ],
-  ],
-  [
-    'Cooperativo',
-    'Multijugador',
-    [
-      1426210, 1222700, 2001120, 728880, 548430, 553850, 1966720, 739630,
-      1172620, 230410, 1086940, 632360, 1282100, 413150,
-    ],
-  ],
-  [
-    'Disparos competitivos',
-    'Acción',
-    [730, 1172470, 2073850, 1240440, 252490, 440, 359550, 578080, 2357570],
-  ],
-  [
-    'Disparos en primera persona',
-    'Acción',
-    [
-      220, 70, 782330, 379720, 1229490, 1237970, 976730, 412020, 480490, 205100,
-      1091500, 548430,
-    ],
-  ],
-  [
-    'Conducción',
-    'Carreras',
-    [1551360, 1293830, 244210, 805550, 646910, 1222680, 690790, 211500, 227300],
-  ],
-  [
-    'Deportes',
-    'Deportes',
-    [252950, 1665460, 2195250, 2669320, 3405690, 2878980, 2395210],
-  ],
-  [
-    'Sigilo',
-    'Acción',
-    [205100, 403640, 1659040, 287700, 214490, 337000, 238010, 238320],
-  ],
-  [
-    'Ritmo',
-    'Ritmo',
-    [1817230, 322170, 977950, 620980, 774171, 1286350, 960170],
-  ],
-]
+const { routes } = require('./editorial.json')
 const traits = new Map()
 for (const [label, genre, ids] of routes) {
   for (const id of ids) {
@@ -170,13 +9,13 @@ for (const [label, genre, ids] of routes) {
     traits.get(id).labels.add(label)
   }
 }
-function shortlist(seed, library, signals = {}, focus) {
+function shortlist(seed, library, signals = {}, focus, rank = affinity) {
   const entries = [...new Set([...seed, ...traits.keys()])].map((id) => ({
     id,
     name: 'sp' + id,
     genres: [...(traits.get(id)?.genres || [])],
   }))
-  return affinity(entries, library, signals, focus)
+  return rank(entries, library, signals, focus)
     .filter((x) => !['hide', 'played'].includes(x.signal))
     .map((x) => x.id)
 }
@@ -184,8 +23,74 @@ const norm = (s) =>
   String(s || '')
     .normalize('NFD')
     .toLowerCase()
-    .replace(/[^a-z0-9\u3040-\u9fff]/g, '')
+    .replace(/[^\p{L}\p{N}]/gu, '')
 const unique = (a) => [...new Set(a.map(norm).filter(Boolean))]
+const descriptors = new Map(routes.map(([label]) => [norm(label), label]))
+// Session impressions are optional. Two neutral observations soften an isolated result.
+function preference(g, now) {
+  const i = g.info
+  const steamHours =
+    Number(i.steamMinutes) >= 2 ? Number(i.steamMinutes) / 60 : 0
+  const hours = Math.max(
+    steamHours,
+    Math.max(0, +i.horas || 0) + Math.max(0, g.ms || 0) / 3600000,
+  )
+  const grade =
+    i.nota != null &&
+    String(i.nota).trim() !== '' &&
+    Number.isFinite(+i.nota) &&
+    +i.nota >= 0 &&
+    +i.nota <= 10
+      ? +i.nota
+      : null
+  const rated = g.rated || 0
+  const mood = (g.points || 0) / (2 * (rated + 2))
+  const days = g.playDays || 0
+  if (i.estado === 'Abandonado') return { weight: -0.85 }
+  const finished = i.estado === 'Historia completada'
+  if (
+    !hours &&
+    !i.fav &&
+    (grade === null || grade === 5) &&
+    !g.last &&
+    !rated &&
+    !finished &&
+    !(i.estado === 'Rejugando' || (i.estado === 'Jugando' && !i.steamImported))
+  )
+    return
+  if (grade !== null && grade < 5) return { weight: (grade - 5) / 6 }
+  const rating = grade === null ? 0 : (grade - 5) / 8
+  const repeats = Math.min(0.18, Math.log1p(Math.max(0, days - 1)) * 0.08)
+  const recent = g.last
+    ? 0.1 * Math.exp(-Math.max(0, now - g.last) / 2592000000)
+    : 0
+  const time = Math.min(0.21, Math.log1p(hours) / 20)
+  const explicit = rating + (i.fav ? 0.52 : 0) + (finished ? 0.25 : 0)
+  const habit = 0.1 + time + repeats + recent
+  const weight = Math.max(
+    -1,
+    Math.min(1.6, explicit + habit * (1 + Math.min(0, mood)) + mood * 0.78),
+  )
+  const reasons = []
+  if (i.fav) reasons.push('Está entre tus favoritos')
+  if (grade >= 7) reasons.push('Le diste un ' + grade + '/10')
+  if (mood > 0 && g.enjoyed)
+    reasons.push(
+      rated === 1
+        ? 'Valoraste bien una sesión'
+        : g.enjoyed === rated
+          ? 'Valoraste bien tus últimas ' + rated + ' sesiones puntuadas'
+          : 'Valoraste bien ' +
+            g.enjoyed +
+            ' de las últimas ' +
+            rated +
+            ' sesiones puntuadas',
+    )
+  else if (finished) reasons.push('Completaste la historia')
+  else if (days >= 3 && mood >= 0)
+    reasons.push('Jugaste en ' + days + ' días distintos')
+  return { weight, insight: reasons.slice(0, 2).join(' · ') }
+}
 function features(g) {
   const words = g.name
     .toLowerCase()
@@ -198,19 +103,40 @@ function features(g) {
     .join(' ')
     .replace(/\s+(\d+|[ivx]+)$/, '')
   return {
-    ...g,
+    id: g.id,
+    name: g.name,
+    weight: g.weight,
+    insight: g.insight,
+    fav: g.fav,
     genres: unique(
       (g.genres || []).flatMap((x) => String(x || '').split(/[,;·/]/)),
     ).filter((x) => !['free', 'freetoplay', 'gratis'].includes(x)),
-    labels: [...(traits.get(g.appid || g.id)?.labels || [])],
+    labels: [
+      ...new Set([
+        ...(traits.get(g.appid || g.id)?.labels || []),
+        ...[...(g.tags || []), ...(g.genres || []), ...(g.labels || [])]
+          .map((tag) => descriptors.get(norm(tag)))
+          .filter(Boolean),
+      ]),
+    ],
     tags: unique(g.tags || []).filter(
       (t) => !['unjugador', 'singleplayer', 'multijugador'].includes(t),
     ),
     studio: norm(g.studio),
-    series: norm(g.series || series),
+    series: norm(g.seriesId || g.series),
+    hint: norm(series),
   }
 }
-function affinity(rows, library, signals, focus, now = Date.now()) {
+// One snapshot per consumer. Keep time-dependent weights stable for at most a minute.
+function createRanker() {
+  const memo = {}
+  return (rows, library, signals, focus, now = Date.now()) => {
+    if (memo.at == null || now < memo.at || now - memo.at >= 60000)
+      memo.at = now
+    return affinity(rows, library, signals, focus, memo.at, memo)
+  }
+}
+function affinity(rows, library, signals, focus, now = Date.now(), memo) {
   const index = new Map(rows.map((r) => [r.id, r])),
     owned = new Set(),
     names = new Set(),
@@ -222,41 +148,8 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
     owned.add(id)
     names.add(norm(g.titulo))
     if (d) names.add(norm(d.name))
-    const hours = Math.max(
-      +i.steamMinutes / 60 || 0,
-      Math.max(0, +i.horas || 0) + Math.max(0, g.ms || 0) / 3600000,
-    )
-    const rating =
-      i.nota !== '' && i.nota != null && Number.isFinite(+i.nota)
-        ? (+i.nota - 5) / 10
-        : 0
-    if (
-      !hours &&
-      !i.fav &&
-      !rating &&
-      !g.last &&
-      !['Historia completada', 'Abandonado', 'Jugando', 'Rejugando'].includes(
-        i.estado,
-      )
-    )
-      continue
-    const weight =
-      i.estado === 'Abandonado'
-        ? -0.85
-        : Math.max(
-            -1,
-            Math.min(
-              1.6,
-              0.12 +
-                rating +
-                (i.fav ? 0.52 : 0) +
-                (i.estado === 'Historia completada' ? 0.28 : 0) +
-                Math.min(0.26, Math.log1p(hours) / 17) +
-                (g.last
-                  ? 0.18 * Math.exp(-Math.max(0, now - g.last) / 2592000000)
-                  : 0),
-            ),
-          )
+    const taste = preference(g, now)
+    if (!taste) continue
     history.push(
       features({
         name: g.titulo,
@@ -269,7 +162,8 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
         tags: d?.tags,
         studio: i.studio || d?.studio,
         series: i.saga,
-        weight,
+        seriesId: i.seriesId || d?.seriesId,
+        ...taste,
         fav: !!i.fav,
       }),
     )
@@ -295,26 +189,65 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
         }),
       )
   }
+  const context = memo && JSON.stringify([focus, history])
+  const previous = memo && memo.context === context ? memo.scores : null
+  const scores = memo && new Map()
+  const buckets = previous ? memo.buckets : new Map()
+  const traitsOf = (h) =>
+    [...h.genres, ...h.tags, ...h.labels, h.series, h.studio, h.hint].filter(
+      Boolean,
+    )
+  if (!previous)
+    for (const item of history)
+      for (const key of traitsOf(item)) {
+        if (!buckets.has(key)) buckets.set(key, [])
+        buckets.get(key).push(item)
+      }
   const seen = new Set(names),
     out = []
   for (const row of rows) {
     const name = norm(row.name)
     if (owned.has(row.id) || seen.has(name) || focus === row.id) continue
     seen.add(name)
+    // Offers and artwork change independently of similarity and review scores.
+    const key =
+      memo &&
+      JSON.stringify([
+        row.name,
+        row.appid,
+        row.genres,
+        row.tags,
+        row.labels,
+        row.studio,
+        row.seriesId,
+        row.series,
+        row.reviews,
+        row.rating,
+      ])
+    const saved = previous?.get(row.id)
+    if (saved && saved.key === key) {
+      scores.set(row.id, saved)
+      out.push({ ...row, ...saved.value, signal: signals[row.id] })
+      continue
+    }
     const c = features(row)
     let pos = 0,
       neg = 0,
       best = 0,
       reason = '',
+      insight = '',
       fav = false,
       genre = false
-    for (const h of history) {
+    const neighbors = [
+      ...new Set(traitsOf(c).flatMap((key) => buckets.get(key) || [])),
+    ]
+    for (const h of neighbors) {
       if (h.id === row.id) continue
       const common = c.genres.filter((t) => h.genres.includes(t))
       const shared = c.labels.filter((label) => h.labels.includes(label))
       const tags = c.tags.filter((t) => h.tags.includes(t))
       const studio = c.studio && c.studio === h.studio,
-        series = c.series.length >= 4 && c.series === h.series
+        series = !!c.series && c.series === h.series
       const sim = Math.min(
         1,
         common.reduce(
@@ -328,7 +261,7 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
           Math.min(0.55, shared.length * 0.38) +
           Math.min(0.19, tags.length * 0.065) +
           (studio ? 0.36 : 0) +
-          (series ? 0.5 : 0),
+          (series ? 0.5 : c.hint && c.hint === h.hint ? 0.035 : 0),
       )
       const match = sim * h.weight * (focus && h.id !== focus ? 0.25 : 1)
       if (match < 0) neg = Math.max(neg, -match)
@@ -337,6 +270,7 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
       if (common.length && match > 0.03) genre = true
       if (match > best) {
         best = match
+        insight = h.insight ? h.name + ' · ' + h.insight : ''
         reason =
           (series
             ? 'De la misma saga que '
@@ -371,9 +305,9 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
         ),
       ),
     )
-    out.push({
-      ...row,
+    const value = {
       labels: c.labels,
+      insight,
       score,
       reason:
         reason ||
@@ -382,18 +316,20 @@ function affinity(rows, library, signals, focus, now = Date.now()) {
           : 'Afinidad inicial según el catálogo y las reseñas disponibles'),
       fav,
       genre,
-      match: history.some(
+      match: neighbors.some(
         (h) =>
           !h.id &&
           h.weight > 0 &&
           (c.labels.some((t) => h.labels.includes(t)) ||
             h.genres.some((t) => c.genres.includes(t)) ||
             (h.studio && c.studio === h.studio) ||
-            (h.series.length >= 4 && c.series === h.series)),
+            (h.series && c.series === h.series)),
       ),
-      signal: signals[row.id],
-    })
+    }
+    scores?.set(row.id, { key, value })
+    out.push({ ...row, ...value, signal: signals[row.id] })
   }
+  if (memo) Object.assign(memo, { context, scores, buckets })
   return out.sort((a, b) => b.score - a.score || b.reviews - a.reviews)
 }
-module.exports = { affinity, shortlist }
+module.exports = { affinity, shortlist, createRanker }

@@ -65,12 +65,21 @@
         /€|Agotado/.test($('#instantQuote output').textContent),
         'precio de Silksong en vivo',
       )
+    const matched = !!$('#instantQuote input').value
     await snap('offers')
     await discoverAction('unlinkIG', id)
     assert(
       $('#instantQuote output')?.textContent === 'Sin ficha vinculada',
       'Instant Gaming sin vincular',
     )
+    await discoverAction('autoIG', id)
+    if (matched)
+      assert(
+        $('#instantQuote input').value.startsWith(
+          'https://www.instant-gaming.com/es/',
+        ),
+        'Recuperar consulta automática',
+      )
     $('#instantQuote input').value = 'https://invalid.example/'
     await discoverAction('checkIG', id)
     assert(
@@ -700,9 +709,24 @@
     assert(banner.naturalWidth > banner.naturalHeight, 'proporciones de banner')
     $('#toast').hidden = true
     await snap('importedHero')
+    const cover = new Image()
+    cover.src = 'album://steamart/' + pz
+    await cover.decode()
+    assert(
+      cover.naturalHeight > cover.naturalWidth,
+      'portada de Steam vertical',
+    )
     await refresh()
     assert(game(pz).fondo, 'panorámica guardada')
     await call('prefs', { ...data.prefs, offline: true })
+    assert(game(pz).imagen, 'portada guardada')
+    const offlineCover = new Image()
+    offlineCover.src = 'album://game/' + pz
+    await offlineCover.decode()
+    assert(
+      offlineCover.naturalWidth === cover.naturalWidth,
+      'portada sin conexión',
+    )
     await action('gallery', pz)
     await action('pr-generate', pz)
     await action('pr-preview', pz)
@@ -727,70 +751,55 @@
   }
   if (await call('soundTest')) {
     const until = async (condition) => {
-      for (let i = 0; i < 220; i++) {
+      for (let i = 0; i < 100; i++) {
         if (condition()) return
-        await new Promise((resolve) => setTimeout(resolve, 70))
+        await new Promise((r) => setTimeout(r, 50))
       }
-      throw Error(
-        String(condition) + ' ' + score.error + ' ' + $('#toast').textContent,
-      )
+      throw Error('Sin respuesta de audio simulado ' + condition)
     }
-    await call('prefs', { ...data.prefs, motion: 'full' })
-    await refresh()
-    showIntro(true)
-    await new Promise((resolve) => setTimeout(resolve, 820))
-    await snap('intro')
-    dismissIntro()
-    const art = await call('details', { ref: 's1091500' })
+    // Fake the player clock and source. No audio or external request is made.
+    let paused = true,
+      sourceURL = '',
+      started = 0
+    Object.defineProperties(cardAudio, {
+      hasAttribute: { value: (key) => key === 'src' && !!sourceURL },
+      removeAttribute: {
+        value: (key) => {
+          if (key === 'src') sourceURL = ''
+        },
+      },
+      paused: { get: () => paused },
+      src: {
+        get: () => sourceURL,
+        set: (value) => {
+          sourceURL = value
+          cardAudio.dispatchEvent(new Event('loadstart'))
+        },
+      },
+      currentTime: {
+        get: () => (paused ? 0 : (performance.now() - started) / 1000),
+      },
+      play: {
+        value: async () => {
+          paused = false
+          started = performance.now()
+        },
+      },
+      pause: {
+        value: () => {
+          if (!paused) {
+            paused = true
+            cardAudio.dispatchEvent(new Event('pause'))
+          }
+        },
+      },
+    })
+    await call('prefs', { ...data.prefs, mute: false, offline: true })
     const id = await call('game', {
-      titulo: 'Cyberpunk 2077',
-      nombre: 'Mi primera V',
-      info: { genero: art.genre, year: art.year, tint: art.tint },
-      foto: art.poster,
-      fondo: art.hero,
+      titulo: 'Futura Ñ',
+      info: {},
+      nombre: 'Ruta',
     })
-    await refresh()
-    visit(id)
-    await snap('echo')
-    await action('music', id)
-    await until(() => score.album && score.tracks.length > 0)
-    assert(score.album.title.includes('Cyberpunk'), 'álbum incorrecto')
-    previewAudio.muted = true
-    await musicAction('first')
-    await until(() => previewAudio.currentTime > 0.4)
-    assert(previewAudio.duration > 1, 'sin duración de audio')
-    console.log(
-      'Reproducción real de muestra de ' + previewAudio.duration + ' s',
-    )
-    await snap('soundtrack')
-    await musicAction('heart', score.tracks[0].id)
-    assert(data.favorites.length === 1, 'favorito')
-    await call('memory', {
-      aventura: 1,
-      fecha: Date.now(),
-      nota: 'Luces en la autopista',
-    })
-    await refresh()
-    await musicAction('attach', score.tracks[0].id)
-    assert($('select[name=recuerdo]'), 'selector de recuerdos')
-    $('form').requestSubmit()
-    await until(() => !$('dialog').open && data.echoes.length === 1)
-    await musicAction('next')
-    await until(() => previewAudio.currentTime > 0.25)
-    await musicAction('toggle')
-    assert(previewAudio.paused, 'pausa')
-    await musicAction('saved')
-    assert(document.querySelectorAll('.song').length === 1, 'favoritas')
-    assert($('.echoLink'), 'vínculo musical')
-    stopSample()
-    await musicAction('online')
-    await call('small')
-    await loadMusic(
-      id,
-      'Cyberpunk 2077',
-      score.albums.find((x) => x.title.includes('Radio'))?.id,
-    )
-    await snap('songs')
     const second = await call('game', {
       titulo: 'Diablo IV',
       info: {},
@@ -802,6 +811,12 @@
       nombre: 'Seda',
     })
     await refresh()
+    assert(!libraryTheme(game(id), data.cards), 'Ausencia de archivo')
+    const audioIds = new Map()
+    await call('trialTracks')
+    await refresh()
+    for (const juego of [id, second, silkId])
+      audioIds.set(juego, cards('cancion', juego)[0].id)
     go('home')
     cardAudio.muted = true
     const card = (i) =>
@@ -817,14 +832,16 @@
     hover(id)
     await until(
       () =>
-        cardAudio.src.endsWith('/1144909952') && cardAudio.currentTime > 0.25,
+        cardAudio.src.endsWith('/' + audioIds.get(id)) &&
+        cardAudio.currentTime > 0.25,
     )
     hover(second)
     hover(id)
     hover(second)
     await until(
       () =>
-        cardAudio.src.endsWith('/3337002451') && cardAudio.currentTime > 0.25,
+        cardAudio.src.endsWith('/' + audioIds.get(second)) &&
+        cardAudio.currentTime > 0.25,
     )
     card(second).dispatchEvent(
       new PointerEvent('pointerout', { bubbles: true }),
@@ -866,7 +883,8 @@
     await action('open', second)
     await until(
       () =>
-        cardAudio.src.endsWith('/3337002451') && cardAudio.currentTime > 0.2,
+        cardAudio.src.endsWith('/' + audioIds.get(second)) &&
+        cardAudio.currentTime > 0.2,
     )
     assert(cardAudio.loop && $('#themeStop'), 'Muestra en biblioteca')
     go('album')
@@ -874,14 +892,16 @@
     await action('openPath', preferred(game(id)).id)
     await until(
       () =>
-        cardAudio.src.endsWith('/1144909952') && cardAudio.currentTime > 0.2,
+        cardAudio.src.endsWith('/' + audioIds.get(id)) &&
+        cardAudio.currentTime > 0.2,
     )
     assert(cardAudio.loop, 'Tema de aventura desde recuerdos')
     go('home')
     card(id).click()
     await until(
       () =>
-        cardAudio.src.endsWith('/1144909952') && cardAudio.currentTime > 0.2,
+        cardAudio.src.endsWith('/' + audioIds.get(id)) &&
+        cardAudio.currentTime > 0.2,
     )
     console.log('Continuidad de música y entrada rápida verificadas')
     go('home')

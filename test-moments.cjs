@@ -178,3 +178,47 @@ test('Guardado interrumpido se puede repetir sin duplicar', async (t) => {
   await x.svc.save(1)
   assert.equal(x.db.snapshot().memories.length, 1)
 })
+
+test('D07 B06 dos cierres pendientes, reapertura y traslado de diario con vídeo', async (t) => {
+  const x = fixture(t)
+  for (let i = 0; i < 2; i++) {
+    if (i) x.db.start(1)
+    x.add()
+    x.end()
+  }
+  x.svc.review(1, true)
+  await x.reopen()
+  for (const id of [1, 2]) assert.equal(x.m.pending(id).length, 1)
+  x.m.draft(1, choices(x.m.pending(1), 1))
+  await x.svc.save(1)
+  x.db.actions.journal({
+    id: 1,
+    nota: 'Texto',
+    animo: 'Bien',
+    foto: 'data:image/jpeg;base64,YQ==',
+  })
+  const aventura = x.db.actions.adventure({
+    juego: 1,
+    nombre: 'Segunda',
+    info: {},
+  })
+  x.db.actions.session({ ...x.m.session(1), aventura })
+  await x.reopen()
+  const state = x.db.snapshot()
+  assert.equal(state.memories.length, 2)
+  assert.ok(state.memories.every((m) => m.aventura === aventura))
+  assert.equal(state.sessions.find((x) => x.id === 1).animo, 'Bien')
+  assert.equal(x.m.pending(2).length, 1)
+})
+
+test('Un clip interrumpido vuelve a sortear la espera solo con foco estable', () => {
+  const p = planner(() => 0)
+  for (let n = 0; n < 9; n++) assert.equal(p.tick(1000, true), 0)
+  assert.equal(p.tick(1000, true), 16000)
+  p.interrupted()
+  for (let n = 0; n < 50; n++) assert.equal(p.tick(1000, false), 0)
+  for (let n = 0; n < 9; n++) assert.equal(p.tick(1000, true), 0)
+  assert.equal(p.tick(1000, true), 16000)
+  for (let n = 0; n < 89; n++) assert.equal(p.tick(1000, true), 0)
+  assert.equal(p.tick(1000, true), 16000)
+})

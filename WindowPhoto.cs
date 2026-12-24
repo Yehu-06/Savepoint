@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.IO;
 
-// Solo la ventana principal del ejecutable autorizado. Sin captura de escritorio.
+// Solo la ventana en primer plano del ejecutable autorizado. Sin captura de escritorio.
 class WindowPhoto {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -19,7 +19,7 @@ class WindowPhoto {
    int pid;
    GetWindowThreadProcessId(handle,out pid);
    using(var p=Process.GetProcessById(pid)){
-     return handle==p.MainWindowHandle && String.Equals(p.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase);
+     return String.Equals(p.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase);
    }
  }
  static int Main(string[] args){

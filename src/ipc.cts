@@ -1,12 +1,21 @@
 // The main process owns the allowlist. Domain-specific checks stay in the services.
 const commands = {
+  overview: [],
+  archivePage: [],
+  medalPage: [],
+  sessionPage: ['id'],
+  medalDetails: ['id'],
+  historyPage: ['id'],
   state: [],
   discover: [],
   discoverMore: [],
   discoverSignal: ['id'],
   discoverShop: ['id'],
+  localTheme: ['id'],
   themeAlbum: ['id'],
   achievementGroups: ['id'],
+  gameContent: ['id'],
+  markContent: ['id', 'extra'],
   steamPrice: [],
   instantPrice: ['id'],
   momentSettings: [],
@@ -17,6 +26,7 @@ const commands = {
   momentSave: ['id'],
   momentDiscard: ['id'],
   momentEdit: ['id'],
+  portable: [],
   backup: [],
   location: [],
   trophyModel: [],
@@ -61,6 +71,10 @@ const commands = {
   seal: ['aventura'],
   echo: ['juego', 'recuerdo'],
   songFavorite: ['juego'],
+  classify: ['id'],
+  manualGoals: ['id'],
+  undoGoals: ['id'],
+  resolveMatch: ['id'],
   game: [],
   adventure: [],
   memory: ['aventura'],
@@ -96,6 +110,7 @@ export function accepts(
 ): boolean {
   if (typeof action !== 'string') return false
   if (test) {
+    if (action === 'trialTracks') return true
     if (action === 'snapshot') return typeof p === 'string' && p.length <= 32
     if (action === 'trialProgress')
       return typeof p === 'number' && Number.isInteger(p) && p >= 0 && p <= 57
@@ -105,6 +120,78 @@ export function accepts(
   for (const field of commands[action as Command])
     if (!id(p[field])) return false
   if (p.id !== undefined && !id(p.id)) return false
+  if (action === 'markContent')
+    return typeof p.marked === 'boolean' && id(p.extra) && p.extra <= 4294967295
+  if (action === 'classify')
+    return (
+      typeof p.kind === 'string' &&
+      p.kind.length <= 32 &&
+      (p.name === undefined ||
+        (typeof p.name === 'string' && p.name.length <= 120))
+    )
+  if (action === 'manualGoals')
+    return (
+      Array.isArray(p.names) &&
+      p.names.length === 3 &&
+      p.names.every((n) => typeof n === 'string' && n.length <= 100)
+    )
+  if (action === 'resolveMatch')
+    return (
+      ['confirm', 'ignore', 'separate'].includes(String(p.choice)) &&
+      (p.choice !== 'confirm' || id(p.target))
+    )
+  if (action === 'archivePage')
+    return (
+      record(p.filters) &&
+      Object.entries(p.filters).every(([key, v]) =>
+        key === 'star'
+          ? typeof v === 'boolean'
+          : [
+              'tier',
+              'search',
+              'source',
+              'state',
+              'method',
+              'date',
+              'rare',
+              'sort',
+            ].includes(key) &&
+            typeof v === 'string' &&
+            v.length <= 1024,
+      ) &&
+      (p.offset === 0 || id(p.offset))
+    )
+  if (action === 'medalPage')
+    return Array.isArray(p.ids) && p.ids.length <= 40 && p.ids.every(id)
+  if (action === 'sessionPage')
+    return (
+      (p.before === undefined || id(p.before)) &&
+      (p.time === undefined || Number.isSafeInteger(p.time))
+    )
+  if (action === 'state')
+    return (
+      (p.revision === undefined || id(p.revision)) &&
+      (p.view === undefined ||
+        (typeof p.view === 'string' &&
+          [
+            'awards',
+            'album',
+            'stats',
+            'history',
+            'game',
+            'music',
+            'summary',
+          ].includes(p.view))) &&
+      (p.limit === undefined || id(p.limit)) &&
+      (p.storyGame === undefined || id(p.storyGame)) &&
+      (p.summary === undefined || typeof p.summary === 'boolean')
+    )
+  if (
+    action === 'prefs' &&
+    p.market !== undefined &&
+    !['ES', 'FR', 'DE', 'GB', 'US'].includes(String(p.market))
+  )
+    return false
   if (action === 'themeAlbum') return p.album === null || id(p.album)
   if (
     action === 'cardTheme' &&
@@ -133,9 +220,11 @@ export function accepts(
       p.ids.every(id)
     )
   if (action === 'instantPrice')
-    return (
-      p.url === undefined || (typeof p.url === 'string' && p.url.length <= 720)
-    )
+    return p.automatic === true
+      ? p.url === undefined
+      : (p.automatic === undefined || p.automatic === false) &&
+          (p.url === undefined ||
+            (typeof p.url === 'string' && p.url.length <= 720))
   if (action === 'discoverShop')
     return typeof p.shop === 'string' && p.shop.length <= 48
   if (action === 'discover' || action === 'discoverMore')

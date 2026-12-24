@@ -1,6 +1,6 @@
 let reviewState,
   clipMode = false,
-  queuedReview,
+  queuedReview = new Set(),
   clipResume
 const clips = () => data.moments?.clips || []
 const kept = () => clips().filter((c) => c.estado === 'saved')
@@ -108,8 +108,11 @@ function gameClips(g) {
     '</article>'
   )
 }
+function pendingReviews() {
+  return [...new Set(pendingClips().map((c) => c.sesion))].sort((a, b) => a - b)
+}
 function inbox(compact = false) {
-  const ids = [...new Set(pendingClips().map((c) => c.sesion))].reverse()
+  const ids = pendingReviews()
   if (!ids.length) return ''
   if (compact)
     return (
@@ -264,7 +267,7 @@ async function reviewMoments(id) {
   const list = pendingClips(id).map((c) => ({ ...c }))
   if (!list.length) return sessionDiary(id)
   const c = list[0],
-    s = by(data.sessions, id),
+    s = sessionById(id),
     g = game(c.juego)
   reviewState = { id, list, current: c }
   await call('momentReview', { id, value: true })
@@ -328,6 +331,7 @@ async function momentAction(key, id) {
   }
   if (key === 'inbox' || key === 'album') {
     clipMode = true
+    data = await call('state', { view: 'album' })
     return go('album')
   }
   if (key === 'journal') {
@@ -387,7 +391,7 @@ async function momentAction(key, id) {
     await persistReview()
     leaveReview()
     $('dialog').close()
-    return session(by(data.sessions, r.id))
+    return session(sessionById(r.id))
   }
   if (key !== 'save' && key !== 'discard') return
   if (
@@ -431,20 +435,20 @@ async function reviewSession(id) {
 }
 function inviteMoments() {
   if (
-    !queuedReview ||
+    !queuedReview.size ||
     document.hidden ||
     active() ||
     $('dialog').open ||
     sceneStage
   )
     return
-  const id = queuedReview
-  queuedReview = null
+  const id = queuedReview.values().next().value
+  queuedReview.delete(id)
   reviewSession(id).catch((e) => notify(e.message))
 }
 window.addEventListener('DOMContentLoaded', () => {
   bridge.onMoments(async (id) => {
-    queuedReview = id
+    queuedReview.add(id)
     await refresh()
     inviteMoments()
   })

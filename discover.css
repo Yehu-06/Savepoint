@@ -382,3 +382,15 @@ dialog:has(.dsDetail) .heading {
   font-size: 13px;
   color: var(--quiet);
 }
+
+.dsDetail .dsInsight {
+  border-left: 2px solid #9affe3;
+  padding-left: 12px;
+  color: #c2f4e9;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.todayNext span {
+  overflow-wrap: anywhere;
+}

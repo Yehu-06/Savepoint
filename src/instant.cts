@@ -27,6 +27,13 @@ const normalize = (value: string) =>
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()
+function titleKey(text: string) {
+  return normalize(text)
+    .replace(/\s*&\s*/g, ' and ')
+    .replace(/\s*[:–—]\s*|\s+-\s+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 export function readPrice(html: string, title: string, url: string) {
   const metas = html.match(/<meta\s[^>]{1,2048}>/gi) || []
   function value(name: string) {
@@ -42,13 +49,21 @@ export function readPrice(html: string, title: string, url: string) {
   const game = heading.match(
     /^comprar (.+) - pc(?: & mac)? \((steam|gog\.com|rockstar|epic games|ubisoft connect|ea app|origin|battle\.net)\)(?: - (.+))?$/,
   )
-  if (!game?.[1] || normalize(title) !== game[1] || value('url') !== url)
+  if (
+    !game?.[1] ||
+    titleKey(title) !== titleKey(game[1]) ||
+    value('url') !== url
+  )
     throw Error(
       'La ficha no coincide con este título, edición o plataforma de PC.',
     )
   const store = game[2] || ''
   const slug = store.replace(/[. ]/g, '-')
-  if (!url.includes('-' + slug + '/') && !url.includes('-' + slug + '-'))
+  const suffix =
+    /-pc(?:-mac)?(?:-juego)?-(steam|gog-com|rockstar|epic-games|ubisoft-connect|ea-app|origin|battle-net)(?:-(europe|global|worldwide|spain|europe-us-canada))?\/$/.exec(
+      url,
+    )
+  if (productURL(url) !== url || suffix?.[1] !== slug)
     throw Error('La plataforma no coincide.')
   const drm =
     (
@@ -59,7 +74,8 @@ export function readPrice(html: string, title: string, url: string) {
         'ubisoft connect': 'Ubisoft Connect',
       } as Record<string, string>
     )[store] || store.charAt(0).toUpperCase() + store.slice(1)
-  const region = game[3]
+  const region =
+    game[3] || suffix[2]?.replace('europe-us-canada', 'europe & usa & canada')
   if (
     region &&
     !/^(?:europe|españa|spain|europa|global|worldwide)(?: & (?:usa|canada|uk))*$/.test(
@@ -138,4 +154,39 @@ export async function quote(input: string, title: string) {
     url,
     ...readPrice(Buffer.concat(chunks).toString('utf8'), title, url),
   }
+}
+
+export async function resolveOffer<T extends { price: number | null }>(
+  product: string | undefined,
+  manual: boolean,
+  find: () => Promise<string[]>,
+  check: (url: string) => Promise<T>,
+  paused: () => boolean,
+) {
+  const candidates = product
+    ? [product]
+    : [...new Set(await find())].slice(0, 4)
+  let answer: T | undefined, lastError: unknown
+  for (const url of candidates) {
+    if (paused()) return null
+    try {
+      answer = await check(url)
+      if (answer.price !== null) return answer
+    } catch (error) {
+      lastError = error
+    }
+    if (url === product && !manual && !paused()) {
+      try {
+        candidates.push(
+          ...[...new Set(await find())]
+            .filter((x) => x !== product)
+            .slice(0, 3),
+        )
+      } catch (error) {
+        lastError = error
+      }
+    }
+  }
+  if (!answer && lastError) throw lastError
+  return answer || null
 }

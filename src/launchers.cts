@@ -36,7 +36,7 @@ export function validGame(file: string) {
     !/(?:launcher|updater|unins\d*|crashreport|anticheat|redist|prereq|helper|bootstrap|setup|installer|unitycrash|easyanti|battleye|start_protected_game|webview|diagnostic|overlay|service|_BE\.exe)/i.test(
       name,
     ) &&
-    !/^(?:steam|galaxyclient|goggalaxy|epicgames|cmd|powershell|pwsh|explorer|rundll32|wscript|cscript|mshta|reg|conhost|savepoint)\.exe$/i.test(
+    !/^(?:javaw?|node|pythonw?|ruby|bash|deno|steam|galaxyclient|goggalaxy|epicgames|cmd|powershell|pwsh|explorer|rundll32|wscript|cscript|mshta|reg|conhost|savepoint)\.exe$/i.test(
       name,
     ) &&
     !/[\\/]windows[\\/]/i.test(file)
@@ -181,4 +181,90 @@ export async function gogFolder(code: string) {
     'HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\' + code,
     'path',
   )
+}
+
+export const adapters: Record<Mode, string> = {
+  local: 'Ejecutable local',
+  steam: 'Steam',
+  epic: 'Epic Games',
+  gog: 'GOG Galaxy',
+}
+export function platform(g: {
+  launch?: Launch
+  info: { appid?: string | number; tienda?: string; steamImported?: boolean }
+}): Launch {
+  if (g.launch?.mode) return g.launch
+  if (
+    g.info.appid &&
+    (g.info.steamImported || g.info.tienda?.toLowerCase() === 'steam')
+  )
+    return { mode: 'steam', code: String(g.info.appid) }
+  return { mode: 'local', code: '' }
+}
+export function status(
+  mode: Mode,
+  exe: boolean,
+  folder: boolean,
+  manifest: boolean,
+  previous: boolean,
+) {
+  if (exe || (!previous && mode !== 'local' && manifest && folder))
+    return 'installed'
+  if (folder || previous) return 'review'
+  return mode === 'local' ? 'setup' : 'missing'
+}
+
+export function unambiguous(file: string, confirmed: boolean) {
+  return (
+    validGame(file) &&
+    (confirmed ||
+      !/^(game|client|main|start|play|app|win64)\.exe$/i.test(
+        path.win32.basename(file),
+      ))
+  )
+}
+export async function inspectBatch<T extends { id: number }>(
+  items: T[],
+  inspect: (item: T) => Promise<void>,
+  closed: () => boolean,
+) {
+  let cursor = 0
+  const worker = async () => {
+    while (!closed() && cursor < items.length) await inspect(items[cursor++]!)
+  }
+  await Promise.all(Array.from({ length: Math.min(6, items.length) }, worker))
+}
+export function lookupCache<T>(
+  read: (key: string) => Promise<T>,
+  lifetime = 30000,
+  now = Date.now,
+) {
+  const index = new Map<string, { time: number; pending: Promise<T> }>()
+  return (key: string) => {
+    const previous = index.get(key)
+    if (previous && now() - previous.time < lifetime) return previous.pending
+    const pending = read(key).catch((e) => {
+      index.delete(key)
+      throw e
+    })
+    if (index.size >= 2048) index.delete(index.keys().next().value!)
+    index.set(key, { time: now(), pending })
+    return pending
+  }
+}
+export async function containsGame(dir: string) {
+  const folders = [dir]
+  for (let i = 0; i < folders.length && i < 32; i++) {
+    const current = folders[i]!
+    const files = await fs
+      .readdir(current, { withFileTypes: true })
+      .catch(() => [])
+    for (const entry of files) {
+      if (entry.isSymbolicLink()) continue
+      const file = path.join(current, entry.name)
+      if (entry.isFile() && validGame(file)) return true
+      if (entry.isDirectory() && folders.length < 32) folders.push(file)
+    }
+  }
+  return false
 }

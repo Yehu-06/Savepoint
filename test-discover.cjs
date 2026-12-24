@@ -47,6 +47,8 @@ test('Afinidad estable, exclusión de cuenta, coincidencias y abandono', () => {
 test('Validación del puente de Descubrir', () => {
   assert.ok(!accepts('discoverSignal', { id: 1, signal: 'delete' }))
   assert.ok(!accepts('discoverMore', { focus: -5 }))
+  assert.ok(accepts('instantPrice', { id: 1, automatic: true }))
+  assert.ok(!accepts('instantPrice', { id: 1, automatic: true, url: 'link' }))
   assert.ok(!accepts('discoverShop', { id: 1, shop: 5 }))
 })
 test('Concurrencia, caché y preferencias al reabrir SQLite', async (t) => {
@@ -281,4 +283,389 @@ test('Actualización conjunta de precios españoles solo para fichas conocidas',
   assert.equal(accepts('steamPrice', { ids: Array(13).fill(2) }), false)
   radar.close()
   db.close()
+})
+
+test('C08 mercado separado, caducidad, fallo de red y retirada de oferta', async () => {
+  const db = open(':memory:')
+  let region = 'ES',
+    mode = 'ok'
+  const api = providers({
+    region: () => region,
+    request: async () => {
+      if (mode === 'error') throw Error('offline')
+      return Response.json(
+        mode === 'missing'
+          ? {}
+          : {
+              2: {
+                data: {
+                  price_overview: {
+                    currency: region === 'US' ? 'USD' : 'EUR',
+                    final: region === 'US' ? 0 : 325,
+                  },
+                },
+              },
+            },
+      )
+    },
+  })
+  db.discovery.put({
+    ...row,
+    offers: [
+      { name: 'Steam', price: 99, product: 3 },
+      { name: 'Steam', price: 1, at: Date.now() - 4000000 },
+    ],
+  })
+  const radar = discovery(db.discovery, api)
+  const current = () => radar.list().rows.find((x) => x.id === 2)
+  try {
+    assert.deepEqual(current().offers, [])
+    await radar.refreshOffers([2])
+    assert.equal(current().offers[0].price, 325)
+    region = 'US'
+    assert.deepEqual(current().offers, [])
+    await radar.refreshOffers([2])
+    assert.equal(current().offers[0].price, 0)
+    region = 'ES'
+    assert.equal(current().offers[0].price, 325)
+    mode = 'missing'
+    await radar.refreshOffers([2])
+    assert.equal(current().priceStatus, 'missing')
+    assert.deepEqual(current().offers, [])
+    mode = 'error'
+    await radar.refreshOffers([2])
+    assert.equal(current().priceStatus, 'error')
+    assert.deepEqual(current().offers, [])
+  } finally {
+    radar.close()
+    db.close()
+  }
+})
+
+test('Descubrir conserva el orden al ampliar y renovar el catálogo y el perfil', () => {
+  const rank = require('./affinity.cjs').createRanker()
+  const profile = [structuredClone(g)]
+  const rows = [
+    row,
+    { ...row, id: 3, name: 'Sol' },
+    { ...row, id: 4, name: 'Luna II™' },
+  ]
+  const signals = {}
+  let time = 10000000000
+  function check(focus) {
+    const result = rank(rows, profile, signals, focus, time)
+    assert.deepEqual(result, affinity(rows, profile, signals, focus, time))
+    return result
+  }
+  const first = check()
+  rows.push({ ...row, id: 5, name: 'Inédito' })
+  rows[0] = { ...row, offers: [{ price: 10 }] }
+  const more = check()
+  assert.equal(
+    more.find((r) => r.id === 2).labels,
+    first.find((r) => r.id === 2).labels,
+  )
+  for (const change of [
+    { rating: 5, reviews: 1000 },
+    { genres: ['Rol'], studio: 'Otro' },
+    { name: 'Cambio' },
+    { seriesId: 'abc' },
+    { tags: ['Cooperativo'] },
+  ]) {
+    Object.assign(rows[0], change)
+    check()
+  }
+  signals[3] = 'wish'
+  const wish = check()
+  rows[1].offers = [{ price: 15 }]
+  assert.equal(check()[0].labels, wish[0].labels)
+  check(5)
+  delete signals[3]
+  profile[0].info.estado = 'Abandonado'
+  check()
+  profile[0].info.appid = 2
+  check()
+  profile[0].info.estado = 'Jugando'
+  profile[0].last = time
+  check()
+  time += 2592000000
+  check()
+  profile.length = 0
+  check()
+  rows.splice(0, 2)
+  check()
+})
+
+test('C07 retira recomendaciones al dar de alta juegos manualmente sin depender de DLC o logros', () => {
+  const db = open(':memory:')
+  const radar = discovery(db.discovery, { close() {} })
+  try {
+    const titles = [
+      'Terraria',
+      'Cyberpunk 2077',
+      'Elden Ring',
+      'Hollow Knight',
+      'Persona 5 Royal',
+      'Ensayo sin DLC',
+      'Ensayo sin logros',
+      'Manual',
+      require('node:crypto').randomUUID(),
+    ]
+    for (const [i, name] of titles.entries())
+      db.discovery.put({ ...row, id: 9000000 + i, name })
+    assert.equal(radar.list().rows.length, titles.length)
+    for (const [i, titulo] of titles.entries()) {
+      db.actions.game({ titulo, nombre: 'ruta', info: {} })
+      const current = radar.list().rows
+      assert.equal(current.length, titles.length - i - 1)
+      assert.ok(!current.some((r) => r.name === titulo))
+    }
+  } finally {
+    radar.close()
+    db.close()
+  }
+})
+
+test('Diario · señales recientes, sin contar aperturas accidentales, texto privado ni sesiones abiertas', () => {
+  let now = Date.UTC(2026, 1, 1, 12)
+  const db = open(':memory:', () => now)
+  const rank = require('./affinity.cjs').createRanker()
+  try {
+    db.actions.game({
+      titulo: 'Creación ' + now,
+      nombre: 'Ruta',
+      info: { studio: 'Orbe', genero: 'Aventura' },
+    })
+    const read = () => db.discovery.profile()[0]
+    const pick = () => rank([row], [read()], {}, undefined, now)[0]
+    const initial = pick().score
+    const session = (seconds, mood) => {
+      db.start(1)
+      now += seconds * 1000
+      db.end(1)
+      if (mood)
+        db.actions.journal({
+          id: db.snapshot().sessions[0].id,
+          animo: mood,
+          nota: 'texto privado',
+        })
+    }
+    session(10)
+    assert.equal(pick().score, initial)
+    db.start(1)
+    now += 600000
+    assert.equal(pick().score, initial)
+    db.end(1)
+    const neutral = pick().score
+    assert.ok(neutral > initial)
+    session(45, 'Genial')
+    assert.equal(read().playDays, 1)
+    assert.equal(read().rated, 1)
+    assert.ok(pick().score > neutral)
+    assert.match(pick().insight, /Valoraste bien/)
+    assert.ok(!JSON.stringify(read()).includes('texto privado'))
+    for (let i = 0; i < 8; i++) {
+      now += 86400000
+      session(600, 'Mal')
+    }
+    assert.equal(read().rated, 8)
+    assert.equal(read().points, -16)
+    assert.equal(read().playDays, 9)
+    assert.ok(pick().score < initial)
+    assert.equal(pick().insight, '')
+    assert.deepEqual(pick(), affinity([row], [read()], {}, undefined, now)[0])
+  } finally {
+    db.close()
+  }
+})
+test('Afinidad · pocas horas bien valoradas superan muchas con mala nota y la pausa no implica abandono', () => {
+  const candidate = {
+    ...row,
+    genres: ['Rol'],
+    studio: 'Estudio',
+    name: 'Otro título',
+  }
+  const base = {
+    titulo: 'Juego sin historial',
+    info: { studio: 'Estudio', genero: 'Rol' },
+  }
+  const points = (info, activity = {}) =>
+    affinity(
+      [candidate],
+      [{ ...base, info: { ...base.info, ...info }, ...activity }],
+      {},
+      undefined,
+      500000,
+    )[0].score
+  const initial = points({})
+  const long = { horas: 1500, estado: 'Historia completada' }
+  assert.ok(points({ ...long, nota: 2 }) < initial)
+  assert.ok(points({ estado: 'Abandonado', fav: true, nota: 10 }) < initial)
+  assert.ok(points({ estado: 'En pausa', horas: 1 }) > initial)
+  assert.ok(points({ horas: 0.5, nota: 9 }) > points(long))
+  assert.ok(
+    points({ horas: 3 }, { playDays: 3 }) >
+      points({ horas: 3 }, { playDays: 1 }),
+  )
+  assert.ok(
+    points({ horas: 3 }, { rated: 1, points: -2 }) >
+      points({ estado: 'Abandonado' }),
+  )
+})
+test('Afinidad · el cambio de valoraciones invalida la caché sin cambiar la duración', () => {
+  const rank = require('./affinity.cjs').createRanker()
+  const profile = {
+    titulo: 'Ensayo',
+    info: { studio: 'Orbe' },
+    ms: 600000,
+    rated: 4,
+    points: 8,
+    enjoyed: 4,
+  }
+  const pick = () => rank([row], [profile], {}, undefined, 100)[0]
+  const good = pick()
+  profile.points = -8
+  profile.enjoyed = 0
+  const bad = pick()
+  assert.ok(good.score > bad.score)
+  assert.match(good.insight, /últimas 4 sesiones/)
+  assert.equal(bad.insight, '')
+  assert.deepEqual(bad, affinity([row], [profile], {}, undefined, 100)[0])
+})
+
+test('Afinidad universal · todas las altas usan las mismas señales sin depender de títulos, logros ni DLC', () => {
+  const candidate = {
+    ...row,
+    name: 'Horizonte',
+    id: 9000146,
+    studio: 'Origen',
+    genres: ['Estrategia'],
+  }
+  const score = (game) => affinity([candidate], [game], {}, undefined, 1234)[0]
+  const initial = affinity([candidate], [], {}, undefined, 1234)[0].score
+  for (const titulo of [
+    'Terraria',
+    'Cyberpunk 2077',
+    'Elden Ring',
+    'Hollow Knight',
+    'Persona 5 Royal',
+    'Sin expansiones',
+    'Sin logros',
+    'Manual',
+    require('node:crypto').randomUUID(),
+  ]) {
+    const game = { titulo, info: { studio: 'Origen', genero: 'Estrategia' } }
+    assert.equal(
+      score({
+        ...game,
+        info: {
+          ...game.info,
+          steamImported: true,
+          estado: 'Jugando',
+          steamMinutes: 1,
+        },
+      }).score,
+      initial,
+    )
+    const happy = score({ ...game, rated: 5, points: 10, enjoyed: 5 })
+    const unhappy = score({ ...game, rated: 5, points: -10, enjoyed: 0 })
+    assert.ok(happy.score > initial && initial > unhappy.score)
+    assert.ok(happy.insight.includes(titulo))
+  }
+})
+
+test('Instant Gaming · apóstrofos, separadores y validación de la edición y la plataforma', () => {
+  const { lookupIndex } = require('./generated/instant-index.cjs')
+  const { readPrice } = require('./generated/instant.cjs')
+  const url =
+    'https://www.instant-gaming.com/es/184-comprar-moon-s-end-and-sun-pc-steam-europe/'
+  const title = 'Moon’s End & Sun'
+  const index = lookupIndex([url])
+  assert.equal(index.find(title), url)
+  assert.deepEqual(index.candidates(title + ' II'), [])
+  const page = (u, n) =>
+    '<meta property="og:title" content="Comprar ' +
+    n +
+    ' - PC (Steam)"><meta itemprop="url" content="' +
+    u +
+    '"><meta itemprop="price" content="12.34"><meta itemprop="priceCurrency" content="EUR"><meta itemprop="availability" content="https://schema.org/InStock">'
+  assert.equal(
+    readPrice(page(url, 'Moon&#39;s End and Sun'), title, url).price,
+    1234,
+  )
+  assert.equal(
+    readPrice(page(url, 'Moon&#39;s End and Sun'), title, url).area,
+    'Europa',
+  )
+  for (const slug of [
+    'steam-latin-america',
+    'gog-com',
+    'steam-usa',
+    'steam-uk',
+  ]) {
+    const other = url.replace('steam-europe', slug)
+    assert.throws(() => readPrice(page(other, title), title, other))
+  }
+  for (const suffix of [' Deluxe', ' 2', ' Remastered', ' DLC'])
+    assert.throws(() => readPrice(page(url, title + suffix), title, url))
+})
+test('Instant Gaming · agotado automático reintenta, respeta la selección manual y acota la consulta', async () => {
+  const { resolveOffer } = require('./generated/instant.cjs')
+  const seen = []
+  const check = async (url) => {
+    seen.push(url)
+    return { url, price: url === 'available' ? 1250 : null }
+  }
+  const choices = async () => ['saved', 'other', 'other', 'available']
+  assert.equal(
+    (await resolveOffer('saved', false, choices, check, () => false)).price,
+    1250,
+  )
+  assert.deepEqual(seen, ['saved', 'other', 'available'])
+  seen.length = 0
+  assert.equal(
+    (await resolveOffer('saved', true, choices, check, () => false)).price,
+    null,
+  )
+  assert.deepEqual(seen, ['saved'])
+  seen.length = 0
+  await resolveOffer(
+    'saved',
+    false,
+    async () => ['a', 'b', 'c', 'd'],
+    check,
+    () => false,
+  )
+  assert.equal(seen.length, 4)
+  assert.equal(
+    (
+      await resolveOffer(
+        'saved',
+        false,
+        async () => {
+          throw Error('offline')
+        },
+        check,
+        () => false,
+      )
+    ).price,
+    null,
+  )
+})
+test('Instant Gaming · distingue índice inaccesible de juego ausente', async (t) => {
+  const { productIndex } = require('./generated/instant-index.cjs')
+  const prior = global.fetch
+  let calls = 0
+  const idx = productIndex('', () => false)
+  t.after(() => {
+    global.fetch = prior
+    idx.close()
+  })
+  global.fetch = async () => {
+    calls++
+    return new Response('', { status: 503 })
+  }
+  await assert.rejects(idx.find('Juego nuevo'), /índice/)
+  await assert.rejects(idx.find('Otro'), /índice/)
+  assert.equal(calls, 1)
 })

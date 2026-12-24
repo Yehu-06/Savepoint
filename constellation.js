@@ -117,6 +117,7 @@ function shelfView(list) {
     list.find((g) => g.id === pathFor(data.memories[0]?.aventura)?.juego) ||
     list[0]
   shelfId = current?.id
+  const offset = Math.max(0, Math.floor(list.indexOf(current) / 60) * 60)
   const owners = new Map(data.paths.map((a) => [a.id, a.juego]))
   const times = new Map()
   for (const s of data.sessions) {
@@ -166,12 +167,11 @@ function shelfView(list) {
  <select aria-label="Estado" id="filter">${options([['', 'Todos los estados'], ...statuses], filter)}</select>${btn('favs', 'Favoritos', 'heart', '', onlyFav ? 'on' : '')}<div>${tools}</div></div>` +
     (list.length
       ? grid(
-          list,
+          list.slice(offset, offset + 60),
           (g) => {
             const entries = grouped.get(g.id) || [],
-              p = progressOf(entries)
-            const elapsed =
-              (times.get(g.id) || 0) + Number(g.info.horas || 0) * 3600000
+              p = g.progress || progressOf(entries)
+            const elapsed = gameTime(g)
             const hint = [
               elapsed
                 ? duration(elapsed)
@@ -202,7 +202,34 @@ function shelfView(list) {
             )
           },
           'tiles bookcase ' + layout(),
-        )
+        ) +
+        (list.length > 60
+          ? '<div class="actions">' +
+            (offset
+              ? btn(
+                  'libraryPage',
+                  'Anterior',
+                  'arrow-left',
+                  list[offset - 60].id,
+                )
+              : '') +
+            '<span>' +
+            (offset + 1) +
+            '–' +
+            Math.min(offset + 60, list.length) +
+            ' / ' +
+            list.length +
+            '</span>' +
+            (offset + 60 < list.length
+              ? btn(
+                  'libraryPage',
+                  'Siguiente',
+                  'arrow-right',
+                  list[offset + 60].id,
+                )
+              : '') +
+            '</div>'
+          : '')
       : empty('Sin coincidencias', 'Cambia la búsqueda o los filtros.'))
   )
 }
@@ -256,6 +283,128 @@ function closeContext(restore = false) {
   if (restore) contextOrigin?.focus({ preventScroll: true })
   contextOrigin = null
 }
+async function showDlc(id) {
+  const g = game(id)
+  if (!g) return
+  modal(
+    'DLC y expansiones',
+    '<section class="dlcPanel"><p role="status">Consultando contenido de Steam…</p></section>',
+  )
+  const panel = $('.dlcPanel')
+  try {
+    const result = await call('gameContent', { id })
+    if (!panel.isConnected || !$('dialog').open) return
+    const { items, at } = result
+    const installed = items.filter((x) => x.status === 'installed').length
+    const personal = items.filter((x) => x.listed || x.marked).length
+    const note = !at
+      ? result.offline
+        ? 'Sin catálogo en caché. Conéctate para consultar Steam.'
+        : 'Steam no pudo confirmar el catálogo. Vuelve a intentarlo más tarde.'
+      : Date.now() - at > 86400000
+        ? 'Última consulta guardada · ' + new Date(at).toLocaleDateString('es')
+        : items.length
+          ? ''
+          : 'Steam no enumera contenido adicional para este juego.'
+    panel.innerHTML =
+      '<small>STEAM · ' +
+      esc(g.titulo) +
+      '</small>' +
+      (note ? '<p role="status">' + esc(note) + '</p>' : '') +
+      (items.length
+        ? '<h3>' +
+          personal +
+          ' en mi colección · ' +
+          installed +
+          ' con archivos detectados</h3><p>Steam no siempre indica qué DLC tienes. Puedes marcar los tuyos. Los archivos del equipo no confirman la compra.</p>' +
+          (items.length > 8
+            ? '<input type="search" aria-label="Buscar contenido" placeholder="Buscar entre ' +
+              items.length +
+              ' contenidos">'
+            : '') +
+          '<div class="dlcList"></div>'
+        : '')
+    if (!items.length) return
+    const list = panel.querySelector('.dlcList')
+    const search = panel.querySelector('input')
+    let limit = 40
+    function draw() {
+      const query = search?.value.trim().toLowerCase() || ''
+      const rows = items.filter((x) => x.name.toLowerCase().includes(query))
+      list.innerHTML =
+        rows
+          .slice(0, limit)
+          .map(
+            (x) =>
+              '<div class="dlcRow"><div><strong>' +
+              esc(x.name) +
+              '</strong><small>' +
+              (x.status === 'installed'
+                ? 'Archivos instalados'
+                : x.status === 'disabled'
+                  ? 'Desactivado en Steam'
+                  : 'Instalación sin confirmar') +
+              '</small></div>' +
+              (x.listed
+                ? '<small>Biblioteca Steam</small>'
+                : !x.available && !x.marked
+                  ? '<small>Registro local</small>'
+                  : '<button type="button" aria-pressed="' +
+                    x.marked +
+                    '" data-extra="' +
+                    x.id +
+                    '">' +
+                    (x.marked ? 'Lo tengo' : 'Marcar como mío') +
+                    '</button>') +
+              '</div>',
+          )
+          .join('') +
+        (rows.length > limit
+          ? '<button type="button" data-more>Ver más</button>'
+          : '') +
+        (rows.length ? '' : '<p>Sin coincidencias.</p>')
+    }
+    search?.addEventListener('input', () => {
+      limit = 40
+      draw()
+    })
+    list.onclick = async (event) => {
+      const button = event.target.closest('button')
+      if (!button) return
+      if (button.hasAttribute('data-more')) {
+        limit += 40
+        draw()
+        return
+      }
+      const item = items.find((x) => x.id === button.dataset.extra)
+      if (!item || button.disabled) return
+      button.disabled = true
+      try {
+        await call('markContent', {
+          id,
+          extra: Number(item.id),
+          marked: !item.marked,
+        })
+        item.marked = !item.marked
+        panel.querySelector('h3').textContent =
+          items.filter((x) => x.listed || x.marked).length +
+          ' en mi colección · ' +
+          installed +
+          ' con archivos detectados'
+        draw()
+        list
+          .querySelector('[data-extra="' + item.id + '"]')
+          ?.focus({ preventScroll: true })
+      } catch (e) {
+        button.disabled = false
+        notify(e.message)
+      }
+    }
+    draw()
+  } catch (e) {
+    panel.textContent = e.message
+  }
+}
 function openContext() {
   const b = $('[data-act=moreGame]')
   if (contextOrigin) return closeContext(true)
@@ -264,6 +413,10 @@ function openContext() {
   panel.id = 'contextPanel'
   panel.innerHTML =
     btn('music', 'Banda sonora', 'music', gameId) +
+    (game(gameId)?.info?.appid ||
+    (data.steam || []).some((s) => s.juego === gameId && s.datos?.appid)
+      ? btn('gameContent', 'DLC y expansiones', 'layers', gameId)
+      : '') +
     btn('letter', 'Cápsula del tiempo', 'mail', pathId) +
     '<hr>' +
     btn('editGame', 'Editar juego', 'pencil', gameId) +
@@ -341,7 +494,7 @@ function preparePanorama() {
   placeholder.className = 'back placeholder'
   placeholder.src = g.imagen
     ? 'album://game/' + g.id
-    : g.info.steamOwner && !data.prefs.offline
+    : g.info.appid && !data.prefs.offline
       ? 'album://steamart/' + g.id
       : 'assets/odyssey.png'
   sky.prepend(placeholder)

@@ -46,6 +46,12 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
         update('')
         return
       }
+      const active = db.active()
+      if (active) {
+        const id = db.target(active.aventura)?.id
+        const at = queue.findIndex((j) => j.id === id)
+        if (at > 0) queue.unshift(...queue.splice(at, 1))
+      }
       const job = queue.shift()
       try {
         const ok = await sync(job, true)
@@ -58,6 +64,11 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
         report.unavailable++
       }
       report.checked++
+      if (account && (!queue.length || report.checked % 20 === 0))
+        db.ledger.set(
+          'queue-' + account.steamid,
+          queue.map((j) => j.id),
+        )
       if (
         !queue.length ||
         report.checked === 1 ||
@@ -73,6 +84,11 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
   }
   function startQueue(profile, owned, force = false) {
     const jobs = db.reconcileSteam(profile, owned)
+    const previous = db.ledger.meta('queue-' + profile.steamid) || []
+    const rank = new Map(previous.map((id, i) => [id, i]))
+    jobs.sort(
+      (a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity),
+    )
     const token = epoch
     working = new AbortController()
     report = {
@@ -87,11 +103,22 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
     for (const job of jobs) {
       connections.set(job.id, { ...account, appid: job.appid })
       const prior = db.steamData(job.id)
-      if (!force && prior?.entries.length && Date.now() - prior.date < 180000) {
+      const checkpoint = db.ledger.meta(
+        'sync-' + profile.steamid + '-' + job.appid,
+      )
+      if (
+        !force &&
+        ((checkpoint?.next > Date.now() && checkpoint.status === 'verified') ||
+          (!checkpoint && prior?.catalog && Date.now() - prior.date < 180000))
+      ) {
         report.checked++
         report.loaded++
       } else queue.push(job)
     }
+    db.ledger.set(
+      'queue-' + profile.steamid,
+      queue.map((j) => j.id),
+    )
     update('')
     drain(token)
     scheduleLibraryCheck()
@@ -142,7 +169,13 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
           g.minutes !== prior.get(g.id)?.minutes ||
           g.name !== prior.get(g.id)?.name,
       )
-      if (!force && !changed.length && prior.size === list.size) return
+      const due = [...list.keys()].filter(
+        (id) =>
+          (db.ledger.meta('sync-' + steamid + '-' + id)?.next || 0) <=
+          Date.now(),
+      )
+      if (!force && !changed.length && !due.length && prior.size === list.size)
+        return
       const profile = {
         ...db.ledger.meta('profile'),
         date: Date.now(),
@@ -151,6 +184,7 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       const jobs = db.reconcileSteam(profile, [...list.values()])
       const queued = new Set(queue.map((job) => job.id))
       const changedIds = new Set(changed.map((g) => String(g.id)))
+      for (const id of due) changedIds.add(String(id))
       for (const job of jobs) {
         if (connections.has(job.id) && !changedIds.has(job.appid)) continue
         connections.set(job.id, { steamid, key, appid: job.appid })
@@ -215,6 +249,23 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       db.ledger.meta('link-' + steamid + '-' + appid) !== id
     )
       throw Error('Ya has vinculado ese juego.')
+    const statusKey = 'sync-' + steamid + '-' + appid
+    function mark(status) {
+      if (epoch !== generation) return
+      const attempts =
+        status === 'verified'
+          ? 0
+          : Math.min(8, (db.ledger.meta(statusKey)?.attempts || 0) + 1)
+      db.ledger.set(statusKey, {
+        status,
+        attempts,
+        at: Date.now(),
+        next:
+          Date.now() +
+          (attempts ? 30000 * 2 ** attempts : 86400000) +
+          Math.floor(Math.random() * 30000),
+      })
+    }
     pending.set(id, generation)
     try {
       const stats = (name, v, args, k = key) =>
@@ -234,8 +285,15 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
         Array.isArray(s.achievements) &&
         s.achievements.length === 0 &&
         !old?.entries.length
-      )
+      ) {
+        mark('empty')
         return 'empty'
+      }
+      if (s?.success === false && /privat|privad/i.test(s.error || '')) {
+        mark('private')
+        if (background) return false
+        throw Error('private')
+      }
       if (
         !s?.success ||
         String(s.steamID) !== steamid ||
@@ -246,12 +304,13 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       if (generation !== epoch) return false
       const prev = new Map(old?.entries.map((x) => [x.code, x]))
       const codes = new Set(s.achievements.map((a) => a.apiname))
-      if (
-        codes.size !== s.achievements.length ||
-        [...prev.keys()].some((x) => !codes.has(x))
-      )
-        throw Error()
+      if (codes.size !== s.achievements.length) throw Error()
       const refresh =
+        [...prev.keys()].some((x) => !codes.has(x)) ||
+        !old?.catalog ||
+        s.achievements.some(
+          (x) => x.achieved === 0 && prev.get(x.apiname)?.done,
+        ) ||
         !freshCache ||
         codes.size !== prev.size ||
         s.achievements.some(
@@ -294,7 +353,7 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
           def = schema.get(code)
         if (typeof code !== 'string' || !code || ![0, 1].includes(a.achieved))
           throw Error()
-        const done = !!(a.achieved || prior?.done)
+        const done = !!a.achieved
         const at = Number(a.unlocktime || 0) * 1000
         return {
           code,
@@ -318,13 +377,19 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       const before = new Set(db.ledger.won(id))
       const link = 'link-' + steamid + '-' + appid
       if (db.ledger.meta(link) && db.ledger.meta(link) !== id) throw Error()
-      db.saveSteam(id, {
+      const accepted = db.saveSteam(id, {
+        catalog: refresh ? [...schema.keys()] : old.catalog,
         steamid,
         appid,
         entries,
         date: Date.now(),
         schemaDate: refresh ? Date.now() : old.schemaDate,
       })
+      if (!accepted) {
+        mark('review')
+        return false
+      }
+      mark('verified')
       db.ledger.set(link, id)
       connections.set(id, { steamid, appid, key })
       const fresh = old ? db.ledger.diff(id, before) : []
@@ -332,7 +397,8 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       if (!background || fresh.length)
         update(fresh.length ? 'Nuevos trofeos en Steam' : '')
       return true
-    } catch {
+    } catch (e) {
+      if (e.message !== 'private') mark('unavailable')
       throw Error(
         'Steam no devolvió un catálogo completo. Comprueba la red, la privacidad, la clave y si el juego tiene logros. Se conserva tu progreso.',
       )
@@ -360,6 +426,11 @@ function steam(db, update, request = fetch, announce = () => {}, options = {}) {
       throw Error('Inicia sesión con Steam y comprueba la clave.')
     const generation = epoch,
       steamid = verified
+    const previous = db.ledger.meta('profile')
+    if (previous?.steamid && previous.steamid !== steamid)
+      throw Error(
+        'Esta biblioteca pertenece a otro perfil de Steam. Inicia sesión con la cuenta vinculada.',
+      )
     const [people, owned] = await Promise.all([
       api('ISteamUser/GetPlayerSummaries/v2', { steamids: steamid }, key),
       api(

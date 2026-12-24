@@ -12,23 +12,59 @@ function normal(value) {
     .trim()
     .toLowerCase()
 }
-function rank(album, q) {
-  const title = normal(album.title),
-    game = normal(q)
+// Compare complete title tokens. Track count only breaks ties within a category.
+const adaptation =
+  /\b(?:motion picture|film score|movie|netflix|television|tv series|tv show|anime series)\b/
+const reinterpretation =
+  /\b(?:tribute|covers?|karaoke|remix(?:es)?|lo fi|lofi|lullaby|piano version|fan ?made|8 bit|metal version|instrumental version|soundtrack type|type beat|inspired by|unofficial|reimagined|no copyright|arrangements?)\b/
+function albumIdentity(album, query) {
+  const title = normal(album.title)
+  const game = normal(query).replace(
+    / (?:ultimate edition|deluxe edition|game of the year edition)$/,
+    '',
+  )
   const soundtrack =
-    /soundtrack|original score|original game music|\bost\b|music from|volume alpha/.test(
+    /\b(?:sound ?track|ost|original score|original game music|music from|volume alpha)\b/.test(
       title,
     )
-  const cover =
-    /fanmade|tribute|cover|karaoke|remix|lofi|8 bit|metal version|lullaby|piano/.test(
-      title,
+  const base = title
+    .replace(
+      /^(?:original |official )?(?:video game |game )?(?:sound ?track|score) (?:from |of |for )?/,
+      '',
     )
+    .replace(/^(?:the music of|music from|music of|songs from) /, '')
+    .replace(
+      / (?:the )?(?:(?:original|official) )?(?:(?:video )?game )?(?:sound ?track|ost|score|music from|game music|volume|vol)\b.*$/,
+      '',
+    )
+  const exact =
+    !!game &&
+    [
+      game,
+      game + ' the game',
+      game + ' game',
+      game + ' video game',
+      game + ' the original',
+    ].includes(base)
+  const related = !!game && (' ' + title + ' ').includes(' ' + game + ' ')
+  const alternative =
+    reinterpretation.test(title + ' ' + normal(album.artist)) ||
+    adaptation.test(title)
+  return { title, exact, related, soundtrack, alternative }
+}
+function rank(album, q) {
+  const { title, exact, related, soundtrack, alternative } = albumIdentity(
+    album,
+    q,
+  )
+  const identity = exact ? 100 : related ? 35 : 0
+  const tracks = Math.min(12, Math.max(0, Number(album.count) || 0))
   return (
-    (title.startsWith(game) ? 45 : title.includes(game) ? 22 : 0) +
-    (soundtrack ? 33 : 0) +
-    Math.min(18, album.count) -
-    (cover ? 55 : 0) -
-    Math.min(title.length / 8, 15)
+    identity +
+    ((related || exact) && soundtrack ? 25 : 0) +
+    tracks -
+    (alternative ? 95 : 0) -
+    Math.min(title.length / 12, 8)
   )
 }
 function musicService(request = fetch) {
@@ -113,70 +149,8 @@ function musicService(request = fetch) {
     }
     return songs
   }
-  async function sample(id, range, signal) {
-    const track = await get('track/' + valid(id))
-    if (!track.preview) return new Response(null, { status: 404 })
-    const url = new URL(track.preview)
-    if (
-      url.protocol !== 'https:' ||
-      !url.hostname.endsWith('.dzcdn.net') ||
-      !url.hostname.includes('preview') ||
-      url.port
-    )
-      throw Error('Origen de audio desconocido')
-    const headers = {}
-    if (/^bytes=\d+-\d*$/.test(range)) headers.Range = range
-    const response = await request(url, {
-      headers,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
-      redirect: 'error',
-      cache: 'no-store',
-    })
-    if (
-      !response.ok ||
-      !response.headers.get('content-type')?.startsWith('audio/')
-    )
-      return new Response(null, { status: 404 })
-    const output = {
-      'Cache-Control': 'no-store',
-      'Content-Type': 'audio/mpeg',
-      'Accept-Ranges': 'bytes',
-    }
-    for (const key of ['content-length', 'content-range'])
-      if (response.headers.has(key)) output[key] = response.headers.get(key)
-    return new Response(response.body, {
-      status: response.status,
-      headers: output,
-    })
-  }
   // Selecciones editoriales para juegos con varias ediciones o álbumes de radio.
-  const signature = new Map([
-    ['cyberpunk 2077', 1144909952],
-    ['diablo iv', 3337002451],
-    ['diablo 4', 3337002451],
-    ['persona 3 reload', 2669657822],
-    ['baldurs gate 3', 2435633395],
-    ['minecraft', 3765726752],
-    ['hollow knight', 3495446561],
-    ['red dead redemption 2', 688442482],
-    ['red dead redemption ii', 688442482],
-    ['red dead redemption', 2023251507],
-    ['elden ring', 1892294737],
-    ['skyrim', 3627500332],
-    ['the elder scrolls v skyrim', 3627500332],
-    ['stardew valley', 132826014],
-    ['the witcher 3 wild hunt', 448311842],
-    ['grand theft auto v', 2023238017],
-    ['grand theft auto v legacy', 2023238017],
-    ['grand theft auto v enhanced', 2023238017],
-    ['the last of us', 67770820],
-    ['the last of us part i', 67770820],
-    ['dark souls iii', 3069125331],
-    ['dark souls 3', 3069125331],
-    ['hades', 1078756182],
-    ['hades ii', 3649264232],
-    ['undertale', 413934252],
-  ])
+  const signature = new Map(require('./editorial.json').themeMetadata)
   async function theme(title, exclude = []) {
     const q = normal(title).replace(
       / (?:ultimate edition|deluxe edition|game of the year edition)$/,
@@ -203,8 +177,6 @@ function musicService(request = fetch) {
         }
     }
 
-    const avoid =
-      /\b(?:tribute|covers?|karaoke|remix|lo fi|lofi|lullaby|piano version|fanmade|8 bit|metal version|instrumental version)\b/
     const albums = (
       await search(
         clean(title).replace(
@@ -213,36 +185,9 @@ function musicService(request = fetch) {
         ),
       )
     )
-      .filter((a) => {
-        const name = normal(a.title)
-        if (
-          avoid.test(name) ||
-          avoid.test(normal(a.artist)) ||
-          /\b(?:soundtrack type|type beat|inspired by|unofficial|fan made|reimagined|no copyright|arrangements?)\b/.test(
-            name + ' ' + normal(a.artist),
-          )
-        )
-          return false
-        const base = name
-          .replace(
-            /^(?:original |official )?(?:video game |game )?(?:soundtrack|score) (?:from |of |for )?/,
-            '',
-          )
-          .replace(/^(?:the music of|music from|music of|songs from) /, '')
-          .split(
-            / (?:original|official|sound ?track|ost|music from|game soundtrack|volume|vol)\b/,
-          )[0]
-        return (
-          (base === q ||
-            base === q + ' the game' ||
-            base === q + ' game' ||
-            base === q + ' video game' ||
-            base === q + ' the original' ||
-            base === q + ' original motion picture') &&
-          /sound ?track|\bost\b|original score|original game music|music from|volume alpha/.test(
-            name,
-          )
-        )
+      .filter((album) => {
+        const meta = albumIdentity(album, q)
+        return meta.exact && meta.soundtrack && !meta.alternative
       })
       .slice(0, 5)
     const results = await Promise.allSettled(
@@ -252,7 +197,7 @@ function musicService(request = fetch) {
             (t) =>
               !exclude.includes(t.id) &&
               t.available &&
-              !avoid.test(normal(t.title)),
+              !reinterpretation.test(normal(t.title)),
           )
           .map((t) => ({ ...t, album })),
       ),
@@ -270,6 +215,6 @@ function musicService(request = fetch) {
         .sort((a, b) => weight(b) - weight(a))[0] || null
     )
   }
-  return { search, tracks, sample, theme }
+  return { search, tracks, theme }
 }
 module.exports = { musicService, rank }

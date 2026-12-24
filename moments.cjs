@@ -18,6 +18,10 @@ function planner(random = Math.random) {
     wait = between(8, 24),
     stable = 0
   return {
+    interrupted() {
+      stable = 0
+      wait = between(8, 24)
+    },
     tick(elapsed, valid) {
       if (!valid || elapsed > 2200) {
         stable = 0
@@ -177,14 +181,16 @@ function library({ db, one, run, all, transaction, now }) {
         )
     })
   }
-  const snapshot = () => ({
+  const snapshot = (scope) => ({
     approved: all(
       'SELECT juego FROM clip_games JOIN juegos ON juegos.id=clip_games.juego AND juegos.exe=clip_games.exe',
     ).map((r) => r.juego),
-    clips:
-      all(`SELECT m.id,m.sesion,m.estado,m.fecha,m.ms,m.bytes,m.elegido,m.titulo,m.nota,m.recuerdo,coalesce(r.favorito,m.favorito) favorito,
+    clips: all(
+      `SELECT m.id,m.sesion,m.estado,m.fecha,m.ms,m.bytes,m.elegido,m.titulo,m.nota,m.recuerdo,coalesce(r.favorito,m.favorito) favorito,
     s.aventura,a.juego,s.inicio,c.closed FROM momentos m JOIN sesiones s ON s.id=m.sesion JOIN aventuras a ON a.id=s.aventura JOIN clip_runs c ON c.sesion=s.id
-    LEFT JOIN recuerdos r ON r.id=m.recuerdo WHERE (c.closed IS NOT NULL OR m.estado='saved') AND m.estado IN ('pending','saving','saved') ORDER BY m.fecha,m.id`),
+    LEFT JOIN recuerdos r ON r.id=m.recuerdo WHERE (c.closed IS NOT NULL OR m.estado='saved') AND m.estado IN ('pending','saving','saved') ${scope ? "AND (m.estado!='saved' OR a.juego=? OR m.recuerdo IN (SELECT value FROM json_each(?)))" : ''} ORDER BY m.fecha,m.id`,
+      ...(scope ? [scope.id ?? null, JSON.stringify(scope.memories)] : []),
+    ),
     issues: all('SELECT sesion,issue FROM clip_runs WHERE issue IS NOT NULL'),
     usage: one(
       "SELECT coalesce(sum(CASE WHEN estado='saved' THEN bytes ELSE 0 END),0) saved,coalesce(sum(CASE WHEN estado!='saved' THEN bytes ELSE 0 END),0) temp,coalesce(sum(thumb),0) thumbs FROM momentos",
@@ -280,10 +286,14 @@ function service(
     m.one(
       "SELECT coalesce(sum(bytes+thumb),0) n FROM momentos WHERE estado!='saved'",
     ).n
-  function snapshot() {
+  let storedMedia
+  function snapshot(scope) {
     const prefs = cfg()
     return {
-      ...m.snapshot(),
+      ...(scope && storedMedia?.key === scope.key
+        ? storedMedia.value
+        : (storedMedia = { key: scope?.key, value: m.snapshot(scope?.filter) })
+            .value),
       ...prefs,
       free: free(
         fs.existsSync(prefs.base) ? prefs.base : path.dirname(prefs.base),
@@ -434,8 +444,10 @@ function service(
   async function ingest(row) {
     try {
       const { ms, bytes, thumb } = await probe(row)
-      if (!closed && m.get(row.id)?.estado === 'recording')
+      if (!closed && m.get(row.id)?.estado === 'recording') {
         m.accept(row.id, ms, bytes, thumb, random)
+        return true
+      }
     } catch (e) {
       if (closed) return
       if (m.get(row.id)?.estado !== 'recording') return
@@ -704,18 +716,27 @@ function service(
         }
       } else if (!out || busy.cancel) {
         m.discard(row.id)
+        if (busy.cancel || current !== state) return
+        state.plan.interrupted?.()
         fail(
           id,
           'Fragmento interrumpido o ventana incompatible. Comprueba el foco y el modo ventana.',
         )
       } else {
-        await ingest(row)
+        const accepted = await ingest(row)
+        if (current !== state) return
+        if (!accepted) {
+          state.plan.interrupted?.()
+          return
+        }
         failed = 0
         problem = ''
       }
     } catch (e) {
       if (closed) return
       if (row) m.discard(row.id)
+      if (current !== state) return
+      if (!state.duration) state.plan.interrupted?.()
       fail(
         id,
         e.code ? 'No se puede escribir en la carpeta de clips.' : e.message,

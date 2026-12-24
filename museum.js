@@ -12,33 +12,13 @@ function roomPrefs(g) {
   return data.rooms.find((x) => x.juego === g.id)?.datos || {}
 }
 function classify(g) {
-  const t = g.titulo.toLowerCase(),
-    genre = [g.info.genero, g.info.styleTags, g.info.description]
-      .join(' ')
-      .toLowerCase()
-  if (
-    /cyberpunk|deus ex|watch dogs|ghostrunner|katana zero|synth|hotline|forza|need for speed|gta|grand theft/.test(
-      t,
-    )
-  )
-    return 'neon'
-  if (
-    /diablo|doom|dark souls|elden ring|bloodborne|resident evil|blasphemous|hades/.test(
-      t,
-    )
-  )
-    return 'ember'
-  if (/persona|hollow knight|kingdom hearts|final fantasy|shin megami/.test(t))
-    return 'luna'
-  if (
-    /baldur|witcher|skyrim|dragon age|divinity|hogwarts|elder scrolls/.test(t)
-  )
-    return 'archive'
-  if (
-    /minecraft|genshin|stardew|zelda|ori and|terraria|animal crossing/.test(t)
-  )
-    return 'wild'
-  if (/warframe|mass effect|starfield|destiny|no man/.test(t)) return 'astral'
+  const manual = roomPrefs(g).theme
+  if (Object.hasOwn(palettes, manual)) return manual
+  const genre = [g.info.genero, g.info.styleTags, g.info.description]
+    .join(' ')
+    .toLowerCase()
+  const profile = visualPreset(g)
+  if (profile) return profile.theme
   if (/cyberpunk|ne[oó]n|synthwave/.test(genre)) return 'neon'
   if (/espacial|space|galax|sci-fi/.test(genre)) return 'astral'
   if (/luna|moon|dream|sueño/.test(genre)) return 'luna'
@@ -75,7 +55,7 @@ function roomFor(g) {
           )
           .join('')
       : base
-  const steam = data.steam.find((x) => x.juego === g.id)?.datos.entries || []
+  const steam = trophies(g.id).filter((m) => m.source === 'steam')
   const done = steam.filter((t) => t.done)
   const history = data.eclipses.find((x) => x.juego === g.id)
   const awards = data.medals.filter(
@@ -139,6 +119,24 @@ function editRoom() {
   modal(
     'Personalizar vitrina',
     `<p>${esc(g.titulo)} · Los cambios solo se aplicarán a esta sala.</p>` +
+      select(
+        'theme',
+        'Ambiente',
+        optionsFor(
+          Object.keys(palettes).map((k) => [k, k]),
+          'Automático',
+        ),
+        p.theme,
+      ) +
+      select(
+        'localSong',
+        'Tema de Inicio y ficha',
+        optionsFor(
+          cards('cancion', g.id).map((c) => [c.id, c.datos.nombre]),
+          'Automático · archivos vinculados',
+        ),
+        p.localSong,
+      ) +
       input('epitaph', 'Frase de mi aventura', p.epitaph) +
       (r.highlights.length
         ? select(

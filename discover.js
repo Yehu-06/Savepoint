@@ -22,6 +22,21 @@ const explore = (() => {
     'Deseados',
     'Apartados',
   ]
+  const regionLabel = () =>
+    ({
+      ES: 'España',
+      GB: 'Reino Unido',
+      US: 'Estados Unidos',
+      FR: 'Francia',
+      DE: 'Alemania',
+    })[data.prefs.market] || 'España'
+  const currency = () => ({ GB: 'GBP', US: 'USD' })[data.prefs.market] || 'EUR'
+  const priceKey = (id) => [data.prefs.market || 'ES', currency(), id].join('/')
+  const validPrice = (x, id) =>
+    x &&
+    (x.product == null || x.product === id) &&
+    (x.region || 'ES') === (data.prefs.market || 'ES') &&
+    (x.currency || 'EUR') === currency()
   const euro = (n) =>
     n == null
       ? 'Sin precio'
@@ -29,14 +44,15 @@ const explore = (() => {
         ? 'Gratis'
         : (n / 100).toLocaleString('es-ES', {
             style: 'currency',
-            currency: 'EUR',
+            currency: currency(),
           })
   const art = (r) =>
     '<img alt="" loading="lazy" src="album://discover/' + r.id + '">'
   const offer = (r) =>
     r.offers.find(
       (x) =>
-        Date.now() - r.checked < 3600000 &&
+        validPrice(x, r.id) &&
+        Date.now() - (x.at ?? r.checked) < 3600000 &&
         (!x.expiry || x.expiry > Date.now()),
     )
   const action = (key, label, id, cls = '') =>
@@ -165,6 +181,25 @@ const explore = (() => {
     queueMicrotask(() => load())
     return '<section id="discover" class="todayPick"><div class="dsLoad" role="status">Buscando afinidades…</div></section>'
   }
+  // Rotate only nearby options so the first pick and the catalog ranking stay intact.
+  function alternate(rows) {
+    const repeats = (a, b) =>
+      (a.seriesId && a.seriesId === b.seriesId) ||
+      (a.studio && a.studio === b.studio)
+    for (let i = 1; i < rows.length; i++) {
+      const prev = rows[i - 1]
+      if (!repeats(prev, rows[i])) continue
+      for (let j = i + 1; j < Math.min(rows.length, i + 6); j++) {
+        const option = rows[j]
+        if (rows[i].score - option.score > 5) break
+        if (!repeats(prev, option) && (option.studio || option.seriesId)) {
+          for (let k = j; k > i; k--) rows[k] = rows[k - 1]
+          rows[i] = option
+          break
+        }
+      }
+    }
+  }
   function paintToday(dest) {
     const pool = result.rows.filter(
       (x) => !['played', 'hide'].includes(x.signal),
@@ -174,6 +209,7 @@ const explore = (() => {
     const rows = pool.filter(
       (x) => !todayGenre || x.genres.includes(todayGenre),
     )
+    alternate(rows)
     const index = todayIndex % Math.max(1, rows.length)
     const pick = rows[index]
     const online = !data.prefs.offline && !active()
@@ -200,7 +236,11 @@ const explore = (() => {
           ' de ' +
           rows.length +
           ' · ' +
-          (pick.match ? 'Según tu biblioteca' : 'Sugerencia para explorar') +
+          (pick.insight
+            ? esc(pick.insight)
+            : pick.match
+              ? 'Según tu biblioteca'
+              : 'Sugerencia para explorar') +
           '</span>'
         : '') +
       (rows.length > 1 ? action('next', 'Otra propuesta') : '') +
@@ -217,15 +257,19 @@ const explore = (() => {
     const missing = rows
       .filter(
         (r) =>
-          !offer(r) && Date.now() - (checkedPrices.get(r.id) || 0) > 600000,
+          !offer(r) &&
+          Date.now() - (checkedPrices.get(priceKey(r.id)) || 0) > 600000,
       )
       .slice(0, 12)
     if (!missing.length) return
-    for (const r of missing) checkedPrices.set(r.id, Date.now())
+    for (const r of missing) checkedPrices.set(priceKey(r.id), Date.now())
     const offers = await call('steamPrice', { ids: missing.map((r) => r.id) })
     for (const row of missing) {
       const o = offers?.[row.id]
-      if (!o) continue
+      if (!validPrice(o, row.id)) {
+        row.priceStatus = offers?.status?.[row.id]
+        continue
+      }
       row.offers = [o]
       row.checked = o.at
       const tag = container.querySelector(
@@ -332,7 +376,9 @@ const explore = (() => {
       (!data.games.length
         ? 'Empieza con las reseñas y se adapta a tus elecciones. '
         : '') +
-      'Precios de Steam para España. ' +
+      'Precios de Steam para ' +
+      regionLabel() +
+      '. ' +
       (result.times ? 'Duración de IGDB.' : '') +
       '</p></div>'
     if (!local && !busy)
@@ -398,7 +444,7 @@ const explore = (() => {
         e.target.type === 'checkbox' ? e.target.checked : e.target.value
     paint()
   })
-  async function displayInstant(id, url) {
+  async function displayInstant(id, url, automatic = false) {
     const box = $('#instantQuote')
     if (!box || box.dataset.game !== String(id)) return
     const output = box.querySelector('output')
@@ -407,7 +453,7 @@ const explore = (() => {
     controls.inert = true
     output.textContent = 'Buscando la ficha de PC…'
     try {
-      const value = await call('instantPrice', { id, url })
+      const value = await call('instantPrice', { id, url, automatic })
       if (!box.isConnected) return
       output.textContent = value
         ? (value.price === null ? 'Agotado' : euro(value.price)) +
@@ -452,7 +498,12 @@ const explore = (() => {
             esc(o.drm || 'Activación sin confirmar') +
             ' · ' +
             new Date(o.at).toLocaleString('es-ES')
-          : 'Precio no disponible') +
+          : r.priceStatus === 'error'
+            ? 'Consulta fallida'
+            : r.checked
+              ? 'Sin precio vigente · ' +
+                new Date(r.checked).toLocaleString('es-ES')
+              : 'Precio no disponible') +
         '</span>' +
         (o
           ? '<div>' +
@@ -473,6 +524,7 @@ const explore = (() => {
         r.score +
         '% de afinidad</b><p>' +
         esc(r.reason) +
+        (r.insight ? '</p><p class="dsInsight">' + esc(r.insight) : '') +
         '</p><small>' +
         meta(r) +
         '</small><p>' +
@@ -499,7 +551,7 @@ const explore = (() => {
             action('played', 'Ya lo he jugado', r.id)) +
         '</div>' +
         heading(
-          'Precio en España',
+          'Precio en ' + regionLabel(),
           '<div class="actions">' +
             action('db', 'Historial en SteamDB', r.id, 'link') +
             '</div>',
@@ -509,6 +561,7 @@ const explore = (() => {
         r.id +
         '"><b>Instant Gaming</b><output aria-live="polite"></output><details><summary>Vincular ficha</summary><label>URL española del mismo juego de PC<input type="url" autocomplete="off" maxlength="720" placeholder="https://www.instant-gaming.com/es/…"></label><p>Savepoint busca por nombre en el índice público y guarda el precio una hora. Puedes indicar otra ficha si falta una coincidencia. El precio publicado puede variar con los impuestos. Comprueba la región.</p><div class="actions">' +
         action('checkIG', 'Consultar precio', r.id) +
+        action('autoIG', 'Buscar automáticamente', r.id) +
         action('unlinkIG', 'Desvincular', r.id) +
         '</div></details></section>' +
         '<div class="dsExternal"><span>Consultar en otras tiendas</span>' +
@@ -527,11 +580,13 @@ const explore = (() => {
       }
       return displayInstant(id, input.value.trim())
     }
+    if (k === 'autoIG') return displayInstant(id, undefined, true)
     if (k === 'unlinkIG') return displayInstant(id, '')
     if (k === 'open') {
       r.offers = r.offers.filter(
         (o) =>
-          Date.now() - r.checked < 3600000 &&
+          validPrice(o, id) &&
+          Date.now() - (o.at ?? r.checked) < 3600000 &&
           (!o.expiry || o.expiry > Date.now()),
       )
       details(r)
@@ -540,13 +595,26 @@ const explore = (() => {
         call('steamPrice', { ids: [id] })
           .then((offers) => {
             const o = offers?.[id]
-            if (!o) return
+            if (!validPrice(o, id)) {
+              if (current?.isConnected && offers?.status?.[id]) {
+                r.priceStatus = offers.status[id]
+                $('.dsDeal span').textContent =
+                  r.priceStatus === 'error'
+                    ? 'Consulta fallida'
+                    : 'Sin oferta disponible'
+              }
+              return
+            }
             r.offers = [o]
             r.checked = o.at
             if (current?.isConnected) {
               const row = $('.dsDeal')
               if (row) {
-                row.querySelector('span').textContent = 'Steam · España'
+                row.querySelector('span').textContent =
+                  'Steam · ' +
+                  regionLabel() +
+                  ' · ' +
+                  new Date(o.at).toLocaleString('es-ES')
                 row.lastElementChild.textContent = euro(o.price)
               }
             }

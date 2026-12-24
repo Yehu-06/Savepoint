@@ -7,7 +7,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "Savepoint.cmd",
-    "test": "node --test test.cjs test-moments.cjs test-discover.cjs && Savepoint.cmd --prueba",
+    "test": "node --test test-universal.cjs test.cjs test-moments.cjs test-discover.cjs && Savepoint.cmd --prueba",
+    "test:universal": "Savepoint.cmd --prueba --universal",
     "test:catalog": "Savepoint.cmd --prueba --catalogo",
     "test:motion": "Savepoint.cmd --prueba --movimiento",
     "test:journey": "Savepoint.cmd --prueba --viajes",
@@ -45,6 +46,8 @@
       "ProcessWatch.exe"
     ],
     "files": [
+      "editorial.json",
+      "advances.cjs",
       "assets/**/*",
       "!assets/samurai.*",
       "!assets/soulstone.glb",
@@ -58,6 +61,7 @@
       "moments.css",
       "preload.cjs",
       "store.cjs",
+      "navigation.cjs",
       "capture.cjs",
       "steam.cjs",
       "catalog.cjs",
@@ -90,6 +94,7 @@
       "providers.cjs",
       "openid.cjs",
       "collection.js",
+      "medal-filter.js",
       "collection.css",
       "prizes.js",
       "notice.html",

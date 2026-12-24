@@ -1,12 +1,20 @@
 const test = require('node:test')
+function saveVerified(db, value) {
+  return db.saveSteam(1, {
+    ...value,
+    steamid: '12345678901234567',
+    appid: '1',
+    catalog: value.entries.map((x) => x.code),
+  })
+}
 test('Vitrina personal y primer Eclipse conservado tras una ampliación', (t) => {
   const { db, api } = example(t)
   api.exhibit({ juego: 1, datos: { theme: 'luna', story: 'Mi partida' } })
   assert.throws(() => api.exhibit({ juego: 1, datos: { photo: 999 } }), /foto/)
-  db.saveSteam(1, { entries: [{ done: false, code: 'A' }], date: 5 })
+  saveVerified(db, { entries: [{ done: false, code: 'A' }], date: 5 })
   assert.equal(db.snapshot().eclipses.length, 0)
-  db.saveSteam(1, { entries: [{ done: true, code: 'A', at: 10 }], date: 100 })
-  db.saveSteam(1, {
+  saveVerified(db, { entries: [{ done: true, code: 'A', at: 10 }], date: 100 })
+  saveVerified(db, {
     entries: [
       { done: true, code: 'A', at: 10 },
       { done: false, code: 'DLC' },
@@ -239,7 +247,7 @@ test('ordena ediciones, elimina duplicados y tolera proveedores desconectados', 
   const rows = await client.search('Prueba')
   assert.deepEqual(
     rows.items.map((x) => x.ref),
-    ['s12', 'w2', 's55'],
+    ['s12', 'w1', 'w2', 's55'],
   )
   const offline = await catalog(async () => {
     throw Error()
@@ -382,13 +390,13 @@ test('Revelar requiere premio y repetir conserva una sola distinción', (t) => {
   const { db, api } = example(t)
   const show = () => api.revealTrophy({ juego: 1, origen: 'steam' })
   assert.throws(show)
-  db.saveSteam(1, {
+  saveVerified(db, {
     entries: [{ done: true, code: 'A', at: 10, name: 'Final' }],
   })
   assert.equal(db.snapshot().reveals.length, 0)
   show()
   show()
-  db.saveSteam(1, {
+  saveVerified(db, {
     entries: [
       { done: true, code: 'A' },
       { done: false, code: 'B' },
@@ -402,7 +410,7 @@ test('Cerrar y abrir conserva tanto la revelación pendiente como la vista', (t)
   const file = path.join(folder(), 'premio.sqlite')
   let db = open(file)
   db.actions.game({ titulo: 'Juego', nombre: 'Aventura', info: {} })
-  db.saveSteam(1, {
+  saveVerified(db, {
     entries: [{ done: true, code: 'A', at: 10, name: 'Final' }],
   })
   db.close()
@@ -563,7 +571,7 @@ test('Sin catálogo no se concede Eclipse ni Plus', (t) => {
 test('Steam conserva fecha y rareza al ganar, excluye edición manual y aguanta un DLC', (t) => {
   const { db } = example(t)
   const save = (percent, done = true, extra = []) =>
-    db.saveSteam(1, {
+    saveVerified(db, {
       entries: [{ code: 'a', name: 'A', done, percent, at: 33 }, ...extra],
     })
   save(45, false)
@@ -913,10 +921,11 @@ test(
   },
 )
 
-test('Una cuenta incorpora toda la biblioteca, mezcla por AppID o título único y conserva el diario', async (t) => {
+test('Una cuenta incorpora toda la biblioteca, mezcla por AppID confirmado y conserva el diario', async (t) => {
   const { db, api } = example(t)
   const steamid = '76561198000000000',
     key = 'c'.repeat(32)
+  api.game({ id: 1, titulo: 'Juego', info: { appid: 1 } })
   api.memory({ aventura: 1, fecha: 100, nota: 'Nota original' })
   api.game({
     titulo: 'Mi nombre local',
@@ -1050,6 +1059,7 @@ test('Cerrar la cuenta cancela una descarga pendiente y el modo local conserva e
   const { db } = example(t)
   const steamid = '76561198000000000',
     key = 'b'.repeat(32)
+  db.actions.game({ id: 1, titulo: 'Juego', info: { appid: 1 } })
   let resolve
   const request = async (url) => {
     if (url.pathname.includes('GetPlayerSummaries'))
@@ -1099,6 +1109,7 @@ test('Borrado reversible, segunda sincronización y recuperación de vínculos',
     profile = { steamid: '76561198000000000' },
     list = [{ id: 12, name: 'Juego', minutes: 1 }]
   api.memory({ aventura: 1, fecha: 100, nota: 'Mi recuerdo' })
+  api.game({ id: 1, titulo: 'Juego', info: { appid: 12 } })
   db.link(1, 'game.exe')
   db.reconcileSteam(profile, list)
   db.cacheHero(1, 12, Buffer.from('abc'))
@@ -1121,6 +1132,7 @@ test('Steam recoge altas y minutos en segundo plano sin rescatar retirados', asy
   const { db } = example(t),
     steamid = '76561198000000000',
     games = [{ appid: 2, name: 'Juego' }]
+  db.actions.game({ id: 1, titulo: 'Juego', info: { appid: 2 } })
   const request = async (url) => ({
     ok: true,
     json: async () =>
@@ -1438,4 +1450,66 @@ test('La selección musical puede saltar una muestra fallida del mismo álbum', 
   }))
   assert.equal((await service.theme('Orbital', [8])).id, 9)
   assert.equal(await service.theme('Orbital', [8, 9]), null)
+})
+
+test('Steam externo sin exe exige dos señales de un único producto y respeta el cierre manual', (t) => {
+  const { db, advance } = example(t)
+  const changes = []
+  let enabled = false
+  const w = tracker(
+    db,
+    (id) => changes.push(id),
+    () => enabled,
+  )
+  const sample = () => w.sample([], [1])
+  sample()
+  sample()
+  assert.equal(db.active(), undefined)
+  enabled = true
+  sample()
+  w.sample([])
+  w.sample([], [1, 2])
+  sample()
+  assert.equal(db.active(), undefined)
+  sample()
+  const s = db.active()
+  assert.equal(s.aventura, db.launchPath(1))
+  assert.equal(db.moments.approved(1), undefined)
+  advance(40000)
+  w.sample([])
+  sample()
+  assert.equal(db.active().id, s.id)
+  w.sample([])
+  w.sample([])
+  assert.deepEqual(changes, [undefined, s.id])
+  assert.equal(db.snapshot().sessions[0].fin - s.inicio, 40000)
+  sample()
+  sample()
+  const a = db.active().aventura
+  w.ignore(a)
+  db.end(a)
+  sample()
+  sample()
+  assert.equal(db.active(), undefined)
+  w.sample([])
+  sample()
+  sample()
+  assert.ok(db.active()?.auto)
+})
+test('Steam excluye identificadores inválidos, duplicados, ignorados y no instalados', () => {
+  const { steamTargets } = require('./generated/tracker.cjs')
+  const rows = Array.from({ length: 1000 }, (_, i) => ({
+    id: i + 1,
+    code: String(900000 + i),
+    installed: true,
+  }))
+  rows[1].ignored = true
+  rows[2].installed = false
+  rows[3].code = rows[0].code
+  rows[4].code = '4294967296'
+  rows[5].code = '../x'
+  const targets = steamTargets(rows)
+  assert.equal(targets.size, 994)
+  assert.equal(targets.get('900999'), 1000)
+  assert.ok(!targets.has('900000'))
 })

@@ -145,6 +145,9 @@ aside hr,
 }
 #bar #search {
   width: min(30vw, 440px);
+}
+#bar #search,
+.previousBar .previousSearch {
   min-width: 100px;
   flex: 1;
   margin-right: auto;
@@ -667,16 +670,7 @@ body[data-page='game'] .tabs button.selected::after {
 .previousBar time {
   display: none;
 }
-.previousBar .previousSearch {
-  flex: 1;
-  min-width: 100px;
-  margin-right: auto;
-  background: #122235bb;
-  border: 1px solid var(--edge);
-  border-radius: 24px;
-  padding: 11px 20px;
-  font-size: 14px;
-}
+
 .previousBar button {
   white-space: nowrap;
   flex-shrink: 0;
@@ -1186,6 +1180,82 @@ body[data-page='home'] .scene small {
   border-radius: 7px;
 }
 
+.contentBreakdown {
+  margin: 14px 0 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--edge);
+  border-radius: var(--curve);
+  background: linear-gradient(110deg, #102637aa, #10192b66);
+}
+.contentBreakdown > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.contentBreakdown > div:first-child span,
+.contentBreakdown details,
+.contentChoices small {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.contentChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.contentChoices button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: baseline;
+  gap: 10px 6px;
+  padding: 14px;
+  background: #06102080;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.contentChoices button:hover,
+.contentChoices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #18333d;
+}
+.contentChoices strong {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.contentChoices progress {
+  appearance: none;
+  border: none;
+  grid-column: 1/-1;
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.contentChoices progress::-webkit-progress-bar {
+  background: var(--edge);
+  border-radius: 8px;
+}
+.contentChoices progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 8px;
+}
+.contentBreakdown summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.contentBreakdown details p {
+  max-width: 76ch;
+  margin: 8px 0 0;
+  line-height: 1.55;
+}
+
 .releaseGroup {
   border-top: 1px solid var(--edge);
   margin-top: 8px;
@@ -1197,4 +1267,56 @@ body[data-page='home'] .scene small {
 }
 .releaseGroup[open] summary {
   color: var(--accent, #8be9d8);
+}
+
+.dlcPanel {
+  padding-top: 10px;
+}
+.dlcPanel p,
+.dlcPanel small {
+  color: var(--muted, #afbfcd);
+  line-height: 1.55;
+}
+.dlcPanel h3 {
+  margin: 12px 0 0;
+}
+.dlcList {
+  max-height: 46vh;
+  overflow: auto;
+  margin-top: 12px;
+}
+.dlcRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 4px;
+  border-top: 1px solid #ffffff1a;
+}
+.dlcRow strong {
+  overflow-wrap: anywhere;
+}
+.dlcRow small {
+  display: block;
+  margin-top: 4px;
+}
+.dlcRow button {
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.dlcRow button[aria-pressed='true'] {
+  color: var(--accent, #8be9d8);
+  border-color: currentColor;
+}
+
+.dlcPanel input[type='search'] {
+  width: 100%;
+  min-width: 0;
+}
+.dlcPanel p {
+  max-width: none;
+  margin: 8px 0 16px;
+}
+.dlcPanel .dlcRow small {
+  letter-spacing: 0.04em;
 }

@@ -1,6 +1,7 @@
 const { spawn, execFileSync } = require('node:child_process'),
   path = require('node:path'),
   fs = require('node:fs')
+const interrupt = process.argv.includes('--interrupt')
 const root = fs.mkdtempSync(path.resolve('.prueba/movie-'))
 const target = path.join(root, 'Target.exe')
 execFileSync(
@@ -23,11 +24,6 @@ const svc = require('../moments.cjs').service(db, {
   base: root,
   helper,
   random: () => 0,
-  planFactory: () => {
-    const p = require('../moments.cjs').planner(() => 0)
-    for (let n = 0; n < 45; n++) p.tick(1000, true)
-    return p
-  },
   notify: (id) => console.log('closed', id),
   update: () => {},
 })
@@ -36,7 +32,29 @@ const watcher = tracker(db, () => {
   console.log('session', db.active())
   svc.sync()
 })
-const proc = spawn(target, [], { windowsHide: false })
+const proc = spawn(target, [], {
+  cwd: root,
+  windowsHide: false,
+  env: {
+    ...process.env,
+    TEST_CLIP_LIVE: '1',
+    TEST_INTERRUPT: interrupt ? '1' : '0',
+    TEST_DIARY: '0',
+    TEST_SWITCH: '0',
+  },
+})
+let interrupted, firstAt
+const observe = setInterval(() => {
+  if (!interrupt || interrupted) return
+  const row = db.moments.one("SELECT * FROM momentos WHERE estado='recording'")
+  if (!row) return
+  firstAt ??= Date.now()
+  if (Date.now() - firstAt >= 4000) {
+    interrupted = row
+    fs.writeFileSync(path.join(root, 'interrupt.flag'), 'pause')
+    console.log('Interrupción programada', row.id)
+  }
+}, 250)
 proc.stdout.pipe(process.stdout)
 const end = monitor(db.links(), watcher.sample, () =>
   console.log('monitor failed'),
@@ -55,13 +73,30 @@ const status = setInterval(
 setTimeout(() => {
   svc.permit(1, true)
   svc.settings({ enabled: true })
-}, 2500)
-setTimeout(() => {
-  clearInterval(status)
-  end()
-  const { clips, issues } = svc.snapshot()
-  console.log('captured', clips, issues, root)
-  svc.close()
-  db.close()
-  process.exitCode = clips.length === 1 ? 0 : 1
-}, 41000)
+}, 250)
+setTimeout(
+  () => {
+    clearInterval(status)
+    clearInterval(observe)
+    end()
+    const { clips, issues } = svc.snapshot()
+    console.log('captured', clips, issues, root)
+    const ok =
+      !db.active() &&
+      clips.length === 1 &&
+      clips[0].estado === 'pending' &&
+      clips[0].ms >= 15000 &&
+      clips[0].ms <= 30000 &&
+      (!interrupt ||
+        (interrupted &&
+          clips[0].id > interrupted.id &&
+          !db.moments.get(interrupted.id) &&
+          !fs.existsSync(
+            require('../moments.cjs').file(interrupted, 'temporales'),
+          )))
+    svc.close()
+    db.close()
+    process.exitCode = ok ? 0 : 1
+  },
+  interrupt ? 63000 : 46000,
+)

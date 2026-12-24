@@ -22,14 +22,22 @@
   console.log('Inicio', Date.now() - start)
   await waitFor(
     () => $('dialog').open && ($('form').elements.animo || reviewState),
-    90,
+    135,
     'Diario ausente',
   )
+  let selected
   if (reviewState) {
+    selected = reviewState.current.id
     console.log('Revisando clips', reviewState.list.length)
     await action('mc-star', reviewState.current.id)
     await action('mc-save')
-    if (!kept().length) throw Error('No se guardó el clip')
+    if (!kept().some((c) => c.id === selected && c.sesion === 1))
+      throw Error('No se guardó el clip')
+    const thumb = document.querySelector(
+      '.journalStrip img[src="album://still/' + selected + '"]',
+    )
+    if (!thumb) throw Error('Falta el clip en el diario')
+    await thumb.decode()
     console.log('Vídeo verificado')
   } else console.log('Sin vídeo', JSON.stringify(data.moments.issues))
   const s = data.sessions[0]
@@ -46,4 +54,24 @@
     'Sin recuerdo',
   )
   console.log('Diario verificado')
+  if (selected) {
+    await waitFor(() => !$('dialog').open, 5, 'No se cerró el diario')
+    await momentAction('album')
+    await momentAction('play', selected)
+    const player = $('#filmPlayer')
+    await waitFor(
+      () => player.currentTime > 0.15 && player.videoWidth > 0,
+      10,
+      'El vídeo del álbum no se reproduce',
+    )
+    if (!(player.duration >= 15 && player.duration <= 30))
+      throw Error('Duración de vídeo incorrecta')
+    console.log(
+      'Vídeo reproducido desde el álbum',
+      player.duration,
+      player.videoWidth,
+      player.videoHeight,
+    )
+    $('dialog').close()
+  }
 })()

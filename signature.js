@@ -1,11 +1,43 @@
 // Una firma estable para cada título, compartida por el acabado, el sonido y la secuencia.
+const visualPresets = [
+  {
+    aliases: ['hollow knight: silksong', 'silksong', 'silk song'],
+    theme: 'luna',
+    motif: 'silk',
+    pair: ['#ff3056', '#fff1e0'],
+  },
+  {
+    aliases: [
+      'grand theft auto v',
+      'gta v',
+      'gta 5',
+      'grand theft auto 5',
+      'grand theft auto v enhanced',
+      'grand theft auto v legacy',
+    ],
+    theme: 'neon',
+    motif: 'street',
+    pair: ['#89ebb1', '#509fff'],
+  },
+  {
+    aliases: ['cyberpunk 2077', 'cyberpunk 2077 ultimate edition'],
+    theme: 'neon',
+    motif: 'signal',
+    pair: ['#ffe12d', '#00efff'],
+  },
+]
+function visualPreset(g) {
+  return visualPresets.find((x) =>
+    x.aliases.includes(g.titulo.toLowerCase().replace(/[™®]/g, '').trim()),
+  )
+}
 function signatureFor(g, theme) {
   const title = g.titulo
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f™®]/g, '')
     .trim()
-  const seed = Array.from(title).reduce(
+  const seed = Array.from(String(g.id ?? title)).reduce(
     (a, c) => Math.imul(a ^ c.codePointAt(0), 16777619) >>> 0,
     2166136261,
   )
@@ -21,29 +53,40 @@ function signatureFor(g, theme) {
       ember: 'ember',
       astral: 'orbit',
     }[theme] || 'orbit'
-  if (/silksong|silk song/.test(title)) motif = 'silk'
-  else if (/grand theft auto|\bgta[ivx0-9]*\b/.test(title)) motif = 'street'
+  const preset = visualPreset(g)
+  if (preset) motif = preset.motif
   else if (/cyberpunk|synthwave|netrunner/.test(info)) motif = 'signal'
-  else if (/racing|rally|forza|carreras/.test(info)) motif = 'speed'
+  else if (/racing|rally|carreras/.test(info)) motif = 'speed'
   else if (/metroidvania|caballero|knight/.test(info)) motif = 'moon'
   else if (/nature|granja|farming|bosque/.test(info)) motif = 'leaf'
   else if (/dragon|dragón|gothic|infierno|hellfire/.test(info)) motif = 'ember'
   else if (/hechiz|magic|wizard|fantasy/.test(info)) motif = 'rune'
-  const pair =
-    motif === 'silk'
-      ? ['#ff3056', '#fff1e0']
-      : motif === 'street'
-        ? ['#89ebb1', '#509fff']
-        : /cyberpunk/.test(title)
-          ? ['#ffe12d', '#00efff']
-          : null
+  const pair = preset?.pair || null
   return { motif, seed, pair }
 }
 function repeatable(seed) {
   let x = seed
   return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296
 }
-if (typeof module !== 'undefined') module.exports = { signatureFor, repeatable }
+function libraryTheme(g, tracks, preference, favorite) {
+  const choices = tracks.filter((x) => x.tipo === 'cancion' && x.juego === g.id)
+  if (preference) return choices.find((x) => x.id === Number(preference))
+  const norm = (s) =>
+    String(s || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .trim()
+  if (favorite) {
+    const matches = choices.filter(
+      (x) => norm(x.datos.nombre) === norm(favorite.title),
+    )
+    return matches.length === 1 ? matches[0] : undefined
+  }
+  if (g.themeAlbum) return
+  return choices.length === 1 ? choices[0] : undefined
+}
+if (typeof module !== 'undefined')
+  module.exports = { signatureFor, repeatable, libraryTheme }
 
 let themeFade
 function fadeTheme(to, ms, done) {
@@ -62,9 +105,8 @@ function fadeTheme(to, ms, done) {
 let cardRequest
 const cardAudio = typeof Audio === 'undefined' ? null : new Audio()
 function canPlayTheme() {
-  const { offline, noHoverMusic, mute } = data.prefs
+  const { noHoverMusic, mute } = data.prefs
   return (
-    !offline &&
     !noHoverMusic &&
     !mute &&
     !active() &&
@@ -154,26 +196,22 @@ function requestTheme(g, item) {
       const favorite = data.favorites.find(
         (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
       )
-      const exclude = []
-      let played = false
-      for (let i = 0; i < 3 && valid(); i++) {
-        const track =
-          (i === 0 && !g.themeAlbum && favorite?.datos) ||
-          (await call('cardTheme', { id: g.id, query: g.titulo, exclude }))
-        if (!valid()) return
-        if (!track || exclude.includes(track.id)) break
-        state.title = track.title || g.titulo
-        cardAudio.volume = 0
-        cardAudio.src = 'album://sample/' + track.id
-        try {
-          await cardAudio.play()
-          played = true
-          break
-        } catch {
-          exclude.push(track.id)
-        }
+      const selected = roomPrefs(g).localSong
+      const local =
+        selected ||
+        (!favorite && g.themeAlbum
+          ? await call('localTheme', { id: g.id })
+          : null)
+      if (!valid()) return
+      const track = libraryTheme(g, data.cards, local, favorite?.datos)
+      if (!track) {
+        state.reason = 'Sin pista local inequívoca para esta edición'
+        return
       }
-      if (!played) throw Error('Muestra no disponible')
+      state.title = track.datos.nombre
+      cardAudio.volume = 0
+      cardAudio.src = 'album://music/' + track.id
+      await cardAudio.play()
       if (state !== cardRequest) return
       fadeTheme(0.32, 210)
       state.item?.classList.add('cardPlaying')

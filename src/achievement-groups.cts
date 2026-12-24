@@ -1,288 +1,512 @@
-// Verified against Terraria Wiki release sections and Steam Community API names.
-const known: Record<string, Record<string, string[]>> = {
-  '105600': {
-    '1.3.0.1': [
-      'TIMBER',
-      'NO_HOBO',
-      'OBTAIN_HAMMER',
-      'OOO_SHINY',
-      'HEART_BREAKER',
-      'HEAVY_METAL',
-      'I_AM_LOOT',
-      'STAR_POWER',
-      'HOLD_ON_TIGHT',
-      'EYE_ON_YOU',
-      'SMASHING_POPPET',
-      'WORM_FODDER',
-      'MASTERMIND',
-      'WHERES_MY_HONEY',
-      'STING_OPERATION',
-      'BONED',
-      'DUNGEON_HEIST',
-      'ITS_GETTING_HOT_IN_HERE',
-      'MINER_FOR_FIRE',
-      'STILL_HUNGRY',
-      'ITS_HARD',
-      'BEGONE_EVIL',
-      'EXTRA_SHINY',
-      'HEAD_IN_THE_CLOUDS',
-      'LIKE_A_BOSS',
-      'BUCKETS_OF_BOLTS',
-      'DRAX_ATTAX',
-      'PHOTOSYNTHESIS',
-      'GET_A_LIFE',
-      'THE_GREAT_SOUTHERN_PLANTKILL',
-      'TEMPLE_RAIDER',
-      'LIHZAHRDIAN_IDOL',
-      'ROBBING_THE_GRAVE',
-      'BIG_BOOTY',
-      'FISH_OUT_OF_WATER',
-      'OBSESSIVE_DEVOTION',
-      'STAR_DESTROYER',
-      'CHAMPION_OF_TERRARIA',
-      'BLOODBATH',
-      'SLIPPERY_SHINOBI',
-      'GOBLIN_PUNTER',
-      'WALK_THE_PLANK',
-      'KILL_THE_SUN',
-      'DO_YOU_WANT_TO_SLAY_A_SNOWMAN',
-      'TIN_FOIL_HATTER',
-      'BALEFUL_HARVEST',
-      'ICE_SCREAM',
-      'STICKY_SITUATION',
-      'REAL_ESTATE_AGENT',
-      'NOT_THE_BEES',
-      'JEEPERS_CREEPERS',
-      'FUNKYTOWN',
-      'INTO_ORBIT',
-      'ROCK_BOTTOM',
-      'MECHA_MAYHEM',
-      'GELATIN_WORLD_TOUR',
-      'FASHION_STATEMENT',
-      'VEHICULAR_MANSLAUGHTER',
-      'BULLDOZER',
-      'THERE_ARE_SOME_WHO_CALL_HIM',
-      'DECEIVER_OF_FOOLS',
-      'SWORD_OF_THE_HERO',
-      'LUCKY_BREAK',
-      'THROWING_LINES',
-      'DYE_HARD',
-      'SICK_THROW',
-      'FREQUENT_FLYER',
-      'THE_CAVALRY',
-      'COMPLETELY_AWESOME',
-      'TIL_DEATH',
-      'ARCHAEOLOGIST',
-      'PRETTY_IN_PINK',
-      'RAINBOWS_AND_UNICORNS',
-      'YOU_AND_WHAT_ARMY',
-      'PRISMANCER',
-      'IT_CAN_TALK',
-      'WATCH_YOUR_STEP',
-      'MARATHON_MEDALIST',
-      'GLORIOUS_GOLDEN_POLE',
-      'SERVANT_IN_TRAINING',
-      'GOOD_LITTLE_SLAVE',
-      'TROUT_MONKEY',
-      'FAST_AND_FISHIOUS',
-      'SUPREME_HELPER_MINION',
-      'TOPPED_OFF',
-      'SLAYER_OF_WORLDS',
-      'YOU_CAN_DO_IT',
-      'MATCHING_ATTIRE',
-    ],
-    '1.4.0.1': ['BENCHED'],
-    '1.4.1': [
-      'DEFEAT_EMPRESS_OF_LIGHT',
-      'DEFEAT_QUEEN_SLIME',
-      'DEFEAT_DREADNAUTILUS',
-      'DEFEAT_OLD_ONES_ARMY_TIER3',
-      'GET_ZENITH',
-      'GET_TERRASPARK_BOOTS',
-      'FLY_A_KITE_ON_A_WINDY_DAY',
-      'FOUND_GRAVEYARD',
-      'GO_LAVA_FISHING',
-      'TURN_GNOME_TO_STATUE',
-      'TALK_TO_NPC_AT_MAX_HAPPINESS',
-      'PET_THE_PET',
-      'FIND_A_FAIRY',
-      'THROW_A_PARTY',
-      'DIE_TO_DEAD_MANS_CHEST',
-    ],
-    '1.4.4': [
-      'DEFEAT_DEERCLOPS',
-      'GET_GOLDEN_DELIGHT',
-      'DRINK_BOTTLED_WATER_WHILE_DROWNING',
-      'GET_CELL_PHONE',
-      'GET_ANKH_SHIELD',
-      'GAIN_TORCH_GODS_FAVOR',
-      'PLAY_ON_A_SPECIAL_SEED',
-      'ALL_TOWN_SLIMES',
-      'TRANSMUTE_ITEM',
-      'PURIFY_ENTIRE_WORLD',
-      'TO_INFINITY_AND_BEYOND',
-    ],
-    '1.4.5.0': [
-      'BOOK_WORM',
-      'BOULDER_LORD',
-      'QUEEN_MACHINE',
-      'ROLLIN_IN_YOUR_GRAVE',
-      'FEAR_THE_SUN',
-      'ITS_SHALING_OUTSIDE',
-      'EXTRA_LIFE',
-      'GRAVE_MISTAKE',
-      'SPICY_LICKS',
-      'ORGANIZED_CHAOS',
-      'ON_FLEEK',
-      'FORTUNE_FAVORS_THE_BOULD',
-      'TRAINING_DAY',
-      'MINI_ME',
-      'TERRARIST',
-      'NEW_DIGS',
-      'MY_PEOPLE_NEED_ME',
-      'GOING_OLDSCHOOL',
-      'SEA_YOU_LATER',
-      'TRASH_COMPACTOR',
-      'CONSERVATIONIST',
-      'INTERDIMENSIONAL_RECYCLING',
-    ],
-  },
-  '1091500': {
-    'Juego base': [
-      'TheFool',
-      'TheLovers',
-      'TheHermit',
-      'TheWheelOfFortune',
-      'TheHightPriestess',
-      'TheWorld',
-      'TheDevil',
-      'TheStar',
-      'TheSun',
-      'Temperance',
-      'FollowingTheRiver',
-      'BornToBeWild',
-      'UnderPressure',
-      'QueenOfTheHighway',
-      'BushidoAndChill',
-      'NeverFadeAway',
-      'YipMan',
-      'IAmMaxTac',
-      'ThisIsPacifica',
-      'NoMansLand',
-      'LittleTokyo',
-      'LikeFatherLikeSon',
-      'TradeUnion',
-      'Bladerunner',
-      'Cyberjunkie',
-      'GunKata',
-      'MasterRunner',
-      'Specialist',
-      'Gunslinger',
-      'TwoHeadsOneBullet',
-      'ThatIsSoHardForTheKnees',
-      'Roleplayer',
-      'Gearhead',
-      'HandyMan',
-      'NotTheMobile',
-      'MaxPain',
-      'MustBeTheRats',
-      'VForVendetta',
-      'TrueSoldier',
-      'TrueWarrior',
-      'Denied',
-      'Fortuneteller',
-      'GetMeThereScottie',
-      'YouKnowWhoIAm',
-    ],
-    'DLC · Phantom Liberty': [
-      'KingOfTheCups',
-      'KingOfThePentacles',
-      'KingOfTheWands',
-      'KingOfTheSwords',
-      'TheTower',
-      'Kingmaker',
-      'AllThePresidentsMen',
-      'DirtyWork',
-      'HydraIsDead',
-      'EasyComeEasyGo',
-      'IHateSpider',
-      'RelicMaster',
-      'DogtownLaw',
-    ],
-  },
-}
-
+import { playstation, type PSCache, type PublicText } from './psray.cjs'
+import { known } from './group-evidence.cjs'
+export const kinds = [
+  'Juego base',
+  'DLC',
+  'Expansión',
+  'Actualización',
+  'Evento',
+  'Sin clasificar',
+]
 export function releaseGroups(appid: string, html = '') {
   const groups = new Map<string, string>()
   for (const [name, codes] of Object.entries(known[appid] || {}))
     for (const code of codes)
-      groups.set(code, name.startsWith('1.') ? 'Actualización ' + name : name)
-  if (groups.size || !html) return groups
-  // Parse only the public achievement group data. Never evaluate page scripts.
-  const text = html.replace(/\\"/g, '"')
-  const key = '"appid":' + appid + ',"language":"english","groups":'
-  const start = text.indexOf(key)
-  if (start < 0) return groups
-  const rows =
-    text.slice(start + key.length).split('],"achievements_count"')[0] || ''
-  const parts = rows.split(/(?=\{"id":\d+,"name":")/).slice(1)
-  for (const part of parts) {
-    const heading =
-      /^\{"id":\d+,"name":"([^"]{0,120})","archived":false,"ispublic":true,"developeronly":false,"dlcappid":(\d+),"order":\d+,"achievements":\[/.exec(
-        part,
+      groups.set(
+        code,
+        /^v?\d+(?:\.\d+)+$/i.test(name) ? 'Actualización ' + name : name,
       )
-    if (!heading) break
-    const label = Number(heading[2])
-      ? 'DLC · ' + (heading[1] || heading[2])
-      : heading[1] || 'Juego base'
-    for (const item of (part.split(']}')[0] || '').matchAll(
-      /"api_name":"([^"]{1,160})"/g,
-    ))
-      if (item[1]) groups.set(item[1], label)
-  }
-  if (new Set(groups.values()).size < 2) groups.clear()
+  for (const x of parseGroups(appid, html) || [])
+    if (x.kind !== 'Sin clasificar') groups.set(x.code, x.label)
   return groups
 }
-export async function inspect(appid: string, signal: AbortSignal) {
-  if (!/^[1-9]\d{0,9}$/.test(appid)) return
-  const fixed = releaseGroups(appid)
-  if (fixed.size) return { count: fixed.size, groups: [...fixed] }
-  const options = {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(8500)]),
-    redirect: 'error' as const,
+function record(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === 'object' && !Array.isArray(x)
+}
+
+export const revision = 5
+function json(raw: string): unknown {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
   }
-  const response = await fetch(
-    'https://store.steampowered.com/api/appdetails?appids=' +
-      appid +
-      '&cc=ES&filters=basic,achievements,categories',
-    options,
+}
+function validCode(x: unknown): x is string {
+  return typeof x === 'string' && !!x.trim() && x.length <= 160
+}
+function title(x: unknown) {
+  return typeof x === 'string' ? x.trim().slice(0, 120) : ''
+}
+function product(x: unknown) {
+  return typeof x === 'number' &&
+    Number.isSafeInteger(x) &&
+    x > 0 &&
+    x <= 4294967295
+    ? x
+    : null
+}
+function category(name: string, content: number | null, update = false) {
+  if (/\bexpansion\b|\bexpansión\b/i.test(name)) return 'Expansión'
+  if (content) return 'DLC'
+  if (/^(base|base game|juego base)$/i.test(name)) return 'Juego base'
+  if (/\b(event|evento|seasonal event)\b/i.test(name)) return 'Evento'
+  if (/\bDLC\b/i.test(name)) return 'DLC'
+  if (
+    update ||
+    /^(update|patch|version|actualización)\b|^v?\d+(\.\d+)+$/i.test(name)
   )
-  if (!response.ok) return
-  const body = (
-    (await response.json()) as Record<
-      string,
-      {
-        data?: {
-          steam_appid: number
-          type: string
-          achievements?: { total: number }
-          categories?: { id: number }[]
-        }
-      }
-    >
-  )[appid]?.data
-  if (body?.type !== 'game' || body.steam_appid !== Number(appid)) return
+    return 'Actualización'
+  return 'Sin clasificar'
+}
+function row(
+  code: string,
+  kind: string,
+  name: string,
+  content: number | null,
+  source: string,
+  version: string | null = null,
+) {
+  const detail = kind === 'Juego base' || name === kind ? '' : name || content
+  return {
+    code,
+    kind,
+    name,
+    content,
+    label: kind + (detail ? ' · ' + detail : ''),
+    version: version || name.match(/\b[vV]?(\d+(?:\.\d+)+)\b/)?.[1] || null,
+    source,
+    confidence:
+      kind === 'Sin clasificar'
+        ? 'insuficiente'
+        : source === 'Steam Hunters'
+          ? 'comunitaria'
+          : 'directa',
+    revision,
+  }
+}
+type Evidence = ReturnType<typeof row> & {
+  psSet?: number
+  psGroup?: string
+  psTrophy?: number
+}
+function steamPayload(appid: string, html: string) {
+  const script = html.match(
+    /<script\b[^>]*\bid="valve-ssr-data"[^>]*>([\s\S]*?)<\/script>/i,
+  )?.[1]
+  if (!script) return json(html)
+  const data = json(script)
+  if (
+    !record(data) ||
+    !record(data.renderContext) ||
+    typeof data.renderContext.queryData !== 'string'
+  )
+    return
+  const query = json(data.renderContext.queryData)
+  if (!record(query) || !Array.isArray(query.queries)) return
+  for (const q of query.queries) {
+    if (!record(q) || !record(q.state)) continue
+    const x = q.state.data
+    if (record(x) && String(x.appid) === appid && Array.isArray(x.groups))
+      return x
+  }
+  return undefined
+}
+export function parseGroups(
+  appid: string,
+  html: string,
+  texts?: Map<string, PublicText>,
+) {
+  return readGroups(appid, steamPayload(appid, html), texts)
+}
+function readGroups(
+  appid: string,
+  obj: unknown,
+  texts?: Map<string, PublicText>,
+) {
+  if (!record(obj) || String(obj.appid) !== appid || !Array.isArray(obj.groups))
+    return
+  const rows = new Map<string, Evidence>()
+  for (const g of obj.groups) {
+    if (!record(g) || !Array.isArray(g.achievements)) return
+    if (
+      g.archived !== false ||
+      g.ispublic !== true ||
+      g.developeronly !== false
+    )
+      continue
+    const name = title(g.name),
+      content = product(g.dlcappid)
+    if (content && String(content) === appid) return
+    const kind =
+      typeof g.kind === 'string' && kinds.includes(g.kind) && !content
+        ? g.kind
+        : category(name, content)
+    for (const a of g.achievements) {
+      if (!record(a) || !validCode(a.api_name)) return
+      if (a.archived === true) continue
+      const item = row(
+        a.api_name,
+        kind,
+        name,
+        content,
+        'Steam',
+        title(g.version),
+      )
+      if (rows.has(item.code)) return
+      if (typeof a.name === 'string' && typeof a.description === 'string')
+        texts?.set(item.code, { name: a.name, description: a.description })
+      rows.set(item.code, item)
+    }
+  }
+  return [...rows.values()]
+}
+// The endpoint lists selected content only. Omitted codes have no implied group.
+export function supplemental(
+  appid: string,
+  data: unknown,
+  catalog: Set<string>,
+) {
+  if (
+    !record(data) ||
+    !Array.isArray(data.groups) ||
+    (data.appId !== undefined && String(data.appId) !== appid)
+  )
+    return
+  const rows = new Map<string, Evidence>()
+  if (!data.groups.length) return rows
+  if (data.groupBy !== 'dlcandupdate' && data.groupBy !== 'dlc') return
+  for (const group of data.groups) {
+    if (!record(group) || !Array.isArray(group.achievementApiNames)) return
+    if (
+      group.archived === true ||
+      group.isArchived === true ||
+      group.isPublic === false
+    )
+      continue
+    const content = product(group.dlcAppId)
+    if ((group.dlcAppId != null && !content) || String(content) === appid)
+      continue
+    const name = title(group.dlcAppName) || title(group.name)
+    if (
+      !content &&
+      (!name || data.groupBy !== 'dlcandupdate' || group.dlcAppName)
+    )
+      continue
+    const kind = category(name, content, true)
+    for (const code of group.achievementApiNames) {
+      if (!validCode(code) || !catalog.has(code)) continue
+      const previous = rows.get(code)
+      const item = row(code, kind, name, content, 'Steam Hunters')
+      rows.set(
+        code,
+        previous &&
+          (previous.kind === 'Sin clasificar' ||
+            previous.label !== item.label ||
+            previous.content !== content)
+          ? row(code, 'Sin clasificar', '', null, 'Steam Hunters')
+          : item,
+      )
+    }
+  }
+  return rows
+}
+async function limited(page: Response) {
+  const reader = page.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let bytes = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    bytes += value.length
+    if (bytes > 5000000) {
+      await reader.cancel()
+      return ''
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks).toString()
+}
+
+const limits = new WeakMap<AbortSignal, Map<string, number>>()
+async function get(url: string, signal: AbortSignal, community = false) {
+  const host = new URL(url).hostname
+  const cooldown = limits.get(signal) ?? new Map<string, number>()
+  limits.set(signal, cooldown)
+  if (signal.aborted || (community && Date.now() < (cooldown.get(host) || 0)))
+    return
+  try {
+    const page = await fetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8500)]),
+      redirect: 'error',
+    })
+    if (
+      community &&
+      (page.status === 429 || page.status === 403 || page.status >= 500)
+    ) {
+      const seconds = Number(page.headers.get('retry-after'))
+      cooldown.set(
+        host,
+        Date.now() + 1000 * Math.max(300, Math.min(seconds || 0, 86400)),
+      )
+    }
+    if (!page.ok || Number(page.headers.get('content-length')) > 5000000) {
+      await page.body?.cancel()
+      return
+    }
+    return await limited(page)
+  } catch {
+    return
+  }
+}
+
+type Detail = {
+  id: number
+  at: number
+  expansion: boolean
+  parent: string
+  attempted?: number
+}
+async function enrich(
+  appid: string,
+  matches: Map<string, Evidence>,
+  signal: AbortSignal,
+  prior: Detail[],
+) {
+  const ids = new Set(
+    [...matches.values()].flatMap((m) => (m.content ? [m.content] : [])),
+  )
+  const details = new Map(
+    prior.filter((d) => ids.has(d.id)).map((d) => [d.id, d]),
+  )
+  let budget = 2,
+    remaining = false
+  const last = (id: number) =>
+    details.get(id)?.attempted ?? details.get(id)?.at ?? 0
+  const rejected: string[] = []
+  for (const id of [...ids].sort((a, b) => last(a) - last(b))) {
+    const cached = details.get(id)
+    if (
+      cached?.parent &&
+      Date.now() >= cached.at &&
+      Date.now() - cached.at < 30 * 86400000
+    )
+      continue
+    if (budget-- <= 0 || signal.aborted) {
+      remaining = true
+      break
+    }
+    const doc = json(
+      (await get(
+        'https://store.steampowered.com/api/appdetails?appids=' +
+          id +
+          '&cc=ES&l=english&filters=basic',
+        signal,
+      )) || '',
+    )
+    const result = record(doc) ? doc[id] : null
+    const dlc = record(result) && result.success !== false ? result.data : null
+    if (
+      !record(dlc) ||
+      dlc.steam_appid !== id ||
+      dlc.type !== 'dlc' ||
+      !record(dlc.fullgame) ||
+      !product(Number(dlc.fullgame.appid))
+    ) {
+      remaining = true
+      details.set(id, {
+        ...(cached || { id, at: 0, expansion: false, parent: '' }),
+        attempted: Date.now(),
+      })
+      continue
+    }
+    const description = [dlc.short_description, dlc.about_the_game]
+      .filter((x) => typeof x === 'string')
+      .join(' ')
+      .replace(/<[^>]*>/g, ' ')
+    const expansion =
+      /\b(?:the expansion (?:packs|adds|includes|introduces)|(?:is|as) (?:a|an|the) (?:[\w-]+ ){0,4}expansion\b|expansion (?:pack )?for\b)/i.test(
+        description,
+      )
+    details.set(id, {
+      id,
+      at: Date.now(),
+      expansion,
+      parent: String(dlc.fullgame.appid),
+    })
+  }
+  for (const [code, item] of matches) {
+    if (!item.content) continue
+    const info = details.get(item.content)
+    if (!info?.parent) {
+      if (item.source === 'Steam Hunters') matches.delete(code)
+      continue
+    }
+    if (info.parent !== appid) {
+      rejected.push(code)
+      matches.delete(code)
+      continue
+    }
+    if (info.expansion && item.kind === 'DLC') {
+      matches.set(code, {
+        ...item,
+        kind: 'Expansión',
+        label: item.label.replace(/^DLC/, 'Expansión'),
+        source: item.source + ' + Tienda Steam',
+        confidence: item.confidence + ' · descripción del editor',
+      })
+    }
+  }
+  return { details: [...details.values()], remaining, rejected }
+}
+export async function inspect(
+  appid: string,
+  signal: AbortSignal,
+  codes: string[] = [],
+  prior: Detail[] = [],
+  previous?: PSCache,
+) {
+  if (!/^[1-9]\d{0,9}$/.test(appid) || signal.aborted) return
+  const catalog = new Set(codes.filter(validCode))
+  const raw = json(
+    (await get(
+      'https://store.steampowered.com/api/appdetails?appids=' +
+        appid +
+        '&cc=ES&filters=basic,achievements,categories,release_date',
+      signal,
+    )) || '',
+  )
+  const entry = record(raw) ? raw[appid] : undefined
+  const body =
+    record(entry) && entry.success !== false && record(entry.data)
+      ? entry.data
+      : undefined
+  if (body && (body.type !== 'game' || body.steam_appid !== Number(appid)))
+    return
+  if (signal.aborted) return
+  const total = record(body?.achievements) ? body.achievements.total : null
   const count =
-    Number(body.achievements?.total) ||
-    (body.categories?.some((c) => c.id === 22) ? 1 : 0)
-  if (!count) return { count: 0, groups: [] }
-  const page = await fetch(
-    'https://steamcommunity.com/stats/' + appid + '/achievements/?l=english',
-    options,
-  ).catch(() => null)
-  const groups =
-    page?.ok && Number(page.headers.get('content-length')) < 5000000
-      ? releaseGroups(appid, await page.text())
-      : new Map<string, string>()
-  return { count, groups: [...groups] }
+    typeof total === 'number' && Number.isSafeInteger(total) && total >= 0
+      ? total
+      : null
+  const present =
+    Array.isArray(body?.categories) &&
+    body.categories.some((c) => record(c) && c.id === 22)
+  const texts = new Map<string, PublicText>()
+  const payload = steamPayload(
+    appid,
+    (await get(
+      'https://steamcommunity.com/achievements/' + appid + '?l=english',
+      signal,
+    )) || '',
+  )
+  const steam = readGroups(appid, payload, texts)
+  // A missing store total alone is also common on incomplete and unreleased pages.
+  if (
+    !catalog.size &&
+    !present &&
+    (count === 0 || body?.achievements === undefined) &&
+    record(entry) &&
+    entry.success === true &&
+    body &&
+    record(body.release_date) &&
+    body.release_date.coming_soon === false &&
+    Array.isArray(body.categories) &&
+    body.categories.length > 0 &&
+    body.categories.every((c) => record(c) && product(c.id) !== null) &&
+    steam?.length === 0 &&
+    record(payload) &&
+    Array.isArray(payload.groups) &&
+    payload.groups.length === 0 &&
+    payload.schema_hash === 0 &&
+    payload.schema_version === 0 &&
+    !releaseGroups(appid).size &&
+    !signal.aborted
+  )
+    return {
+      count: 0,
+      status: 'absent',
+      groups: [],
+      checked: true,
+      absenceSource: 'Tienda Steam + esquema de la Comunidad Steam',
+    }
+  if (!body && !catalog.size && !steam?.length) return
+  const active = catalog.size ? catalog : new Set(steam?.map((m) => m.code))
+  const matches = new Map(
+    steam
+      ?.filter((m) => active.has(m.code) && m.kind !== 'Sin clasificar')
+      .map((m) => [m.code, m]),
+  )
+  let retry = false
+  if (active.size > matches.size && !signal.aborted) {
+    const payload = json(
+      (await get(
+        'https://steamhunters.com/api/GetAchievementGroups/v1?appId=' + appid,
+        signal,
+        true,
+      )) || '',
+    )
+    const extra = supplemental(appid, payload, active)
+    retry = !extra || !steam?.length
+    for (const [code, item] of extra || [])
+      if (!matches.has(code)) matches.set(code, item)
+  }
+  let ps: PSCache | undefined
+  if (
+    active.size > matches.size &&
+    !signal.aborted &&
+    body?.name &&
+    typeof body.name === 'string' &&
+    steam?.length
+  ) {
+    for (const code of texts.keys()) if (!active.has(code)) texts.delete(code)
+    try {
+      ps = await playstation(
+        body.name,
+        texts,
+        async (url) => json((await get(url, signal, true)) || ''),
+        previous,
+      )
+      const guides = releaseGroups(appid)
+      for (const pair of ps.pairs) {
+        const { code, group, name } = pair
+        if (matches.has(code) || guides.has(code) || !active.has(code)) continue
+        const kind = group === 'default' ? 'Juego base' : category(name, null)
+        if (kind === 'Sin clasificar' && !name) continue
+        const item = row(
+          code,
+          kind,
+          name,
+          null,
+          'PlayStation · PSRay (' + ps.platform + ')',
+        )
+        matches.set(code, {
+          ...item,
+          confidence: 'coincidencia de nombre y descripción',
+          psSet: ps.set,
+          psGroup: group,
+          psTrophy: pair.trophy,
+        })
+      }
+    } catch {
+      retry = true
+    }
+  } else if (previous && active.size > matches.size) retry = true
+  const details = await enrich(appid, matches, signal, prior)
+  if (details.remaining) retry = true
+  const evidence = matches.size ? [...matches.values()] : undefined
+  return {
+    count: catalog.size || steam?.length || count || null,
+    status: present || count || active.size ? 'present' : 'pending',
+    groups: evidence?.map((x) => [x.code, x.label]) || [],
+    evidence,
+    ...details,
+    ...(ps ? { ps } : {}),
+    checked:
+      active.size > 0 &&
+      !retry &&
+      (!!catalog.size || !count || active.size >= count),
+    retry,
+  }
 }

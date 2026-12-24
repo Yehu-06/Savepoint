@@ -139,3 +139,75 @@ En un perfil temporal se pulsó Jugar en Biblioteca, se lanzó una ventana WinFo
 Se verificaron los metadatos de seis productos de Instant Gaming para PC, incluidos GOG.com, Rockstar y dos fichas regionales distintas de Elden Ring. La consulta de Steam ES devolvió precios por lote para dos títulos. El catálogo musical puede seguir sin disponer de una coincidencia fiable. La clasificación de actualizaciones y DLC depende de los grupos de Steam o de un mapa revisado. Se comprobaron los 137 códigos de Terraria y 57 de Cyberpunk 2077.
 
 Validación final con --prueba --sesion --captura en desarrollo. En la última ejecución se abrió la sesión en 622 ms desde el clic. El ejecutable de ensayo se cerró a los 60 segundos y quedó una única sesión de 63 369 ms. Se revisó un clip sorpresa capturado de la ventana real, se seleccionó, se guardó en el álbum y se comprobó el diario en SQLite. El MP4 guardado ocupó 2 689 376 bytes. WindowClip probe validó 20 000 ms y devolvió 0. La captura depende de que Windows mantenga el foco en la ventana autorizada.
+
+## Cierre de B01 y prueba conjunta con C07
+
+Se sustituyó la reconstrucción global por una lectura con resúmenes y cambios por revisión. Los detalles de logros y clips se piden por juego. El historial de cada aventura avanza en páginas de 50 sesiones y la colección global en páginas de 40 trofeos. El índice de logros se prepara bajo demanda. La carga inicial agregada de 1.000 productos con 20.000 logros pasó de 3.122.160 a 606.461 bytes en la prueba P6. El tiempo de preparación en frío fue similar.
+
+Pasaron el análisis de tipos, la compilación, 106 pruebas Node, el arranque en modo de ensayo, la prueba de 1.000 juegos y la comparación de recomendaciones incrementales. Las pruebas de B01 cubrieron también la interfaz, movimiento, música simulada, vitrinas, recorridos, catálogo y revisión de clips. El primer intento de recompilar durante la medición encontró ProcessWatch.exe en uso. Se esperó a que terminara el ensayo y se repitió la compilación con éxito.
+
+La medición aislada con 30 fichas y la ventana oculta registró 936 ms de arranque sin juego y 629 ms con el ejecutable de prueba vinculado. La detección coincidió en ambos casos. Fueron ejecuciones individuales, sin comparación causal entre ellas. La interfaz mantuvo cero animaciones activas en segundo plano. Ver [resultados y límites](docs/RESULTADO_UNIVERSALIDAD.md).
+
+## Clasificación automática de logros · revisión 3
+
+La cola procesa todos los productos Steam al agregarlos, actualizar el catálogo o caducar la consulta. También revisa cachés antiguas. Se corrigió la lectura de Steam y se añadió la agrupación de Steam Hunters y la verificación de expansiones con la tienda. La clasificación personal funciona también en retos locales. Véanse [pruebas y cobertura por juego](docs/RESULTADO_UNIVERSALIDAD.md).
+
+Pasaron 110 pruebas Node, tipos, compilación, interfaz, universalidad, vitrinas y recorridos. El paquete separado en dist/universal-grupos contiene los módulos comprobados. El ejecutable desempaquetado terminó con código 0 en modo --prueba. Instalador sin firma, SHA-256 7D22AAB8F0F48FA3F12AF7067BD337D1DA30359235970A538C56BD37F25768D7. No se instaló sobre la copia personal.
+
+## Grupos de PlayStation para el catálogo de Steam · revisión 4
+
+Se integró PSRay como respaldo sin cuenta de PSN. Se comprobaron nueve títulos en memoria con catálogos públicos y progreso de ensayo. Ver [cobertura y límites](docs/RESULTADO_UNIVERSALIDAD.md). Pasaron typecheck, compilación, 112 pruebas Node, el arranque en modo de prueba y los recorridos test:universal, test:museum y test:journey.
+
+El paquete de dist/grupos-playstation contiene los módulos de clasificación verificados en app.asar. Savepoint.exe --prueba terminó con código 0. El instalador sin firma tiene SHA-256 2D0B0F4D57C37FAF54680D80AECEBCEED901C9844C981B19737A1D3D15FB3EF3. No se instaló sobre la copia del usuario.
+
+## Limpieza de entregas y primera mejora de búsqueda musical
+
+Se trasladaron a la Papelera 13.578.856.501 bytes de compilaciones anteriores, revisiones visuales, paquetes de revisión de 0.11.2, la demostración antigua y cachés gráficas del perfil de pruebas. Se verificó la huella del instalador en dist/grupos-playstation. Esta entrega se conserva sin cambios. Las nuevas demostraciones se generan en dist/preview. Se validó la generación en memoria.
+
+El buscador y el filtro de álbumes comparan títulos completos. Las secuelas, adaptaciones y versiones pierden prioridad frente a una coincidencia exacta de banda sonora. Se probaron nueve títulos con metadatos sintéticos, incluidos los cinco de la matriz, una ficha manual, otro nombre nuevo y escritura no latina. La selección no depende de DLC ni logros. Pasaron typecheck, compilación, 114 pruebas Node y test:music con reproductor simulado. No se consultó el catálogo musical real ni se evaluó audio. Los cambios de búsqueda están en el código, pendientes de la próxima distribución.
+
+## DLC y expansiones de Steam
+
+Desde la ficha de un juego vinculado, Más acciones → DLC y expansiones permite buscar, revisar los archivos detectados y guardar marcas personales. Se consultó el catálogo de Terraria (2 contenidos), Cyberpunk 2077 (3), Elden Ring (3), Hollow Knight (2), Persona 5 Royal (0) y Project Zomboid (0). Las cifras incluyen extras como bandas sonoras y reflejan la consulta a la tienda española, sin atribuirlos al usuario. Los siete manifiestos locales se pudieron interpretar, ninguno con dlcappid directo. SteamCMD devolvió una asociación de depósito para la consulta pública de Cyberpunk 2077. Falta contrastar una instalación real de DLC de propiedad conocida con la cuenta del usuario.
+
+Pasaron typecheck, compilación, 117 pruebas Node, arranque de ensayo, test:universal, test:music simulado y test:journey. Se probaron depósitos sintéticos, caché caducada, fallo de red, productos cruzados, alta desconocida, juego manual sin Steam y persistencia de marcas. Se inspeccionó la captura real de la interfaz con 45 contenidos de ensayo y se corrigió el ancho del buscador. Se conservó la entrega anterior. El instalador sin firma de dist/contenido-steam incluye la mejora musical previa. SHA-256 9EADECEB1D64391151630275F64F9C918A90E6E39C46AF16F11870CDC44109FF. Módulos verificados en app.asar y ejecutable desempaquetado con --prueba y salida 0.
+
+## Recomendaciones personales y precios de Instant Gaming
+
+Se integraron impresiones del diario, días de juego y prioridad de las notas explícitas. Se verificaron el motivo de la recomendación y la variedad de estudios con Electron, incluido el recorrido de prueba con catálogo real. En memoria se comprobaron Terraria, Cyberpunk 2077, Elden Ring, Hollow Knight, Persona 5 Royal, ejemplos sin DLC y sin logros, un alta manual y un nombre generado. Estas pruebas de preferencias usan valoraciones sintéticas. No se consultó el diario personal.
+
+Con 1.000 juegos y 20.000 sesiones simuladas en SQLite, mediana de 30,60 ms para obtener el perfil en siete lecturas. El ensayo separado scripts/affinity-bench.cjs midió medianas de 34,54 ms para cálculo completo y 6,29 ms para el incremental en diez lotes. Coincidieron los resultados.
+
+Se comprobó la búsqueda de Instant Gaming con seis títulos del índice español de pruebas. Cinco precios confirmados y un producto agotado. Las pruebas de interfaz comprobaron también la desvinculación, la recuperación automática y el rechazo de un origen distinto. La edición y la disponibilidad de los productos pueden cambiar. No se hicieron compras.
+
+Pasaron typecheck, compilación, 124 pruebas Node, arranque de ensayo, test:universal, test:catalog y el recorrido --descubrir. Paquete sin firma en dist/afinidad-precios, SHA-256 B5835196656BDD492233512E27969DEBABD5CB9ABF9E7402BC2342475F542DB1. Se comprobó el contenido de app.asar y el ejecutable extraído terminó con código 0 en modo --prueba.
+
+## 24 de diciembre de 2026 · Portadas y panorámicas de Steam
+
+Se corrigió la entrada en cola de los juegos importados sin fila de arte y la persistencia de portadas. Electron decodificó siete portadas de 600 × 900 y siete fondos de 1920 × 620 de Steam para Terraria, Cyberpunk 2077, Elden Ring, Hollow Knight, Persona 5 Royal, Project Zomboid y Stardew Valley. Se revisó la captura de la ficha de Project Zomboid en un perfil de ensayo y se abrió su portada local con la red desactivada en preferencias.
+
+Pruebas aisladas con 1.000 productos desconocidos, reapertura, aplazamiento, descarga simultánea, baja, datos dañados y conservación de selecciones manuales. En otra ejecución con 132 pares de datos sintéticos de 1 MiB codificado por imagen, ambas cuotas retiraron los más antiguos sin tocar los manuales. Media de 1,10 ms por consulta de cola en 1.000 consultas en memoria. Pasaron typecheck, compilación, 126 pruebas Node, arranque de ensayo, test:universal, test:catalog, test:museum y test:journey. Se repitieron las 126 pruebas tras optimizar la consulta de tamaño con octet_length.
+
+Paquete sin firma dist/arte-steam/Savepoint-0.25.0-Windows.exe, SHA-256 7AEFE3DB3ECDED408497E288353FE953F3BC83AEECEF8584BC62C3A464FF227C. Se verificaron los módulos de app.asar y el ejecutable extraído terminó con código 0 en modo --prueba. No se instaló ni se abrió el perfil personal. Quedan sin medir la sincronización prolongada de una cuenta real grande y la cobertura para productos retirados. La obtención de imágenes no consulta el estado de DLC ni logros. No se verificó la ausencia de esos datos en las fichas reales.
+
+## 24 de diciembre de 2026 · Seguimiento externo y clips sorpresa
+
+Se amplió ProcessWatch para consultar los productos de Steam instalados y se añadió confirmación de dos lecturas para iniciar sin ruta vinculada. Se aplaza la presentación del diario durante el bloqueo o suspensión. Tras un fragmento interrumpido la espera vuelve al intervalo inicial. El ensayo --sesion --captura ahora falla explícitamente si falta el vídeo guardado.
+
+Pasaron typecheck, compilación, 129 pruebas Node, Electron, test:universal y --prueba --momentos. Se probaron 1.000 identificadores simulados, ambigüedad, exclusiones, señal intermitente, pausa manual y reintento con foco estable. La prueba de Jugar con un ejecutable de ensayo mostró la sesión en 207 ms, guardó una única sesión de 33 234 ms y verificó el diario en SQLite. El ensayo externo automatic-live.cjs --without-focus detectó una sesión de 30 120 ms y rechazó imagen y vídeo fuera de foco. El recorrido con seis copias de un MP4 de ensayo de 16,3 segundos comprobó reproducción, búsqueda, borrador, límite de selección y guardado de dos clips en el álbum y el diario.
+
+Pendiente de validación positiva en un escritorio interactivo. Dos ejecuciones de --sesion --captura guardaron el diario sin vídeo. La segunda confirmó que la ventana de ensayo permaneció sin foco y devolvió el fallo esperado por ausencia de clip. No se verificaron la captura nueva en primer plano, la suspensión física, una cuenta real de Steam ni los juegos concretos de la matriz en ejecución. No se abrió la biblioteca personal.
+
+Paquete sin firma dist/sesiones-steam/Savepoint-0.25.0-Windows.exe, SHA-256 27D2E609F5F3BA3C739525F5A31A2CC94615CBB5C5646BB2ADD06D63DCD6BB6E. Se contrastaron los módulos de app.asar y los binarios ProcessWatch y WindowClip. El ejecutable desempaquetado terminó --prueba con salida 0. No se instaló.
+
+## 24 de diciembre de 2026 · Captura integrada con foco confirmado
+
+Se completó la validación pendiente en la ventana de ensayo de Windows. La sesión apareció a los 202 ms del clic y duró 63 295 ms. Se revisó un clip nuevo de 19 segundos, se eligió, se comprobó su miniatura en el diario, se guardó una nota con valoración y se reprodujo el clip desde el álbum. WindowClip verificó por separado el archivo final de 2 615 145 bytes. Se revisó la miniatura. El ensayo normal de scripts/clip-live.cjs y la variante --interrupt terminaron con un candidato válido de 16 segundos cada uno. La variante con interrupción comprobó que desaparecieron el primer registro y su archivo y que el segundo intento se ofreció para revisión.
+
+Pasaron las 129 pruebas Node, el formato de los scripts y git diff --check. Solo se modificaron pruebas y documentación. Se conserva el paquete de dist/sesiones-steam. Estas comprobaciones no acreditan el comportamiento dentro de juegos comerciales, con varios monitores o en pantalla completa exclusiva. Véase CLIPS.md.
+
+## 24 de diciembre de 2026 · Logros por contenido
+
+[Informe de la revisión 5](docs/LOGROS_REVISION_5.md). Vitrinas incorpora filtros por tipo de contenido, progreso, fuentes y criterio de Eclipse. Se verificaron 401 logros públicos con desbloqueos simulados. 245 asignaciones procedían de consultas dinámicas y 132 de guías previas. En Hollow Knight quedaron pendientes 24. Project Zomboid pasó de pendiente a ausencia confirmada. La prueba de una ficha desconocida con retos manuales alcanzó Eclipse tras confirmar la ausencia, lo conservó durante un fallo y dejó de contar los retos locales al recibir un catálogo oficial.
+
+Pasaron typecheck, compilación, 131 pruebas Node, Electron, test:universal, test:museum y test:journey. Se revisó visualmente el panel con los seis grupos. Se repitieron los ensayos salvo test:journey tras reforzar la conservación de Eclipse durante un fallo. Se comprobó el paquete de Windows sin firma dist/logros-contenido/Savepoint-0.25.0-Windows.exe, SHA-256 B2569F601AB627208829D20AEFBEDD4B56B7494F98E654CDAEA2C1E3E4A38ED6. Módulos y auxiliares contrastados. El ejecutable desempaquetado terminó --prueba con código 0. No se instaló ni se abrió la cuenta personal.

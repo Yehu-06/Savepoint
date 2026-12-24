@@ -63,13 +63,44 @@ const paths = (id) => data.paths.filter((a) => a.juego === id)
 const cards = (kind, id) =>
   data.cards.filter((c) => c.tipo === kind && (!id || c.juego === id))
 const active = () => data.sessions.find((s) => s.fin == null)
+let sessionWindow
+const sessionById = (id) =>
+  (page === 'game' &&
+    sessionWindow?.version === data.historyVersion &&
+    by(sessionWindow.rows, id)) ||
+  by(data.events || [], id) ||
+  by(data.sessions, id)
+const pathTime = (id) => data.head.find((s) => s.aventura === id)?.elapsed || 0
+const pathCount = (id) =>
+  data.head.find((s) => s.aventura === id)?.sessionCount || 0
+async function readSessions(append = false) {
+  const target = pathId,
+    version = data.historyVersion
+  const rows = append && sessionWindow?.id === target ? sessionWindow.rows : []
+  const cursor = rows.at(-1)
+  const slice = await call('sessionPage', {
+    id: target,
+    time: cursor?.inicio,
+    before: cursor?.id,
+  })
+  if (target !== pathId || version !== data.historyVersion) return
+  sessionWindow = {
+    id: target,
+    version,
+    rows: rows.concat(slice.slice(0, 50)),
+    more: slice.length > 50,
+  }
+}
 const sessions = (id) => data.sessions.filter((s) => s.aventura === id)
 const memories = (id) => data.memories.filter((m) => m.aventura === id)
 const total = (list) =>
   list.reduce((sum, s) => sum + (s.fin == null ? 0 : s.fin - s.inicio), 0)
 const gameTime = (g) =>
-  total(data.sessions.filter((s) => pathFor(s.aventura).juego === g.id)) +
-  Number(g.info.horas || 0) * 3600000
+  Math.max(
+    0,
+    Number(g.info.steamMinutes || 0) * 60000,
+    (g.diaryMs || 0) + Math.max(0, Number(g.info.horas || 0)) * 3600000,
+  )
 const when = (t) =>
   new Date(t).toLocaleDateString('es-ES', {
     day: 'numeric',
@@ -111,14 +142,127 @@ function notify(message) {
   toastTimer = setTimeout(() => ($('#toast').hidden = true), 4200)
 }
 async function call(action, payload) {
-  const result = await bridge.call(action, payload)
+  const prior = action === 'state' ? data : null
+  const view =
+    payload?.view ??
+    (page === 'awards' && roomId
+      ? 'summary'
+      : ['awards', 'album', 'stats', 'history', 'game', 'music'].includes(page)
+        ? page
+        : 'summary')
+  const detailId =
+    payload?.id ??
+    (page === 'awards' && view === 'summary'
+      ? roomId
+      : view === 'game'
+        ? gameId
+        : 0)
+  const summary = view !== 'awards'
+  const result = await bridge.call(
+    action,
+    action === 'state'
+      ? {
+          revision: prior?.revision,
+          summary,
+          id: detailId || undefined,
+          view,
+          limit:
+            view === 'history'
+              ? page === 'history'
+                ? historyMap
+                  ? 1000000
+                  : storyLimit
+                : 60
+              : undefined,
+          storyGame:
+            view === 'history' && page === 'history'
+              ? storyGame || undefined
+              : undefined,
+        }
+      : payload,
+  )
   if (result.error) throw Error(result.error)
+  if (action === 'state') {
+    const next = result.data
+    next.view = view
+    next.summary = summary
+    next.detailId = detailId
+    if (prior) {
+      if (data?.revision > next.revision) return data
+      for (const [key, value] of Object.entries(next)) {
+        if (!Array.isArray(value?.changes) || !Array.isArray(prior[key]))
+          continue
+        if (!value.order && !value.changes.length) {
+          next[key] = prior[key]
+          continue
+        }
+        const rows = new Map(prior[key].map((x) => [x.id, x]))
+        for (const row of value.changes) rows.set(row.id, row)
+        next[key] = value.order
+          ? value.order.map((id) => rows.get(id))
+          : [...rows.values()]
+      }
+      if (next.moments.clips?.changes) {
+        const clips = new Map(prior.moments.clips.map((c) => [c.id, c]))
+        for (const c of next.moments.clips.changes) clips.set(c.id, c)
+        next.moments.clips = next.moments.clips.order.map((id) => clips.get(id))
+      }
+      next.moments.clips ??= prior.moments.clips
+    }
+    next.head = next.sessions
+    if (prior?.paths === next.paths && prior.sessions === next.sessions) {
+      next.diary = prior.diary
+    } else {
+      const owners = new Map(next.paths.map((a) => [a.id, a.juego]))
+      const seen = new Set()
+      next.diary = new Map()
+      for (const s of next.sessions) {
+        if (seen.has(s.aventura)) continue
+        seen.add(s.aventura)
+        const id = owners.get(s.aventura)
+        const entry = next.diary.get(id) || { diaryMs: 0, sessionCount: 0 }
+        entry.diaryMs += s.elapsed
+        entry.sessionCount += s.sessionCount
+        next.diary.set(id, entry)
+      }
+    }
+    if (next.games !== prior?.games || next.diary !== prior?.diary)
+      next.games = next.games.map((g) => {
+        const { diaryMs = 0, sessionCount = 0 } = next.diary.get(g.id) || {}
+        return g.diaryMs === diaryMs && g.sessionCount === sessionCount
+          ? g
+          : { ...g, diaryMs, sessionCount }
+      })
+    if (view === 'awards') {
+      const signature = JSON.stringify([filters, next.prefs.spoilers])
+      next.archive =
+        prior?.archive?.version === next.archiveVersion &&
+        prior.archive.signature === signature
+          ? prior.archive
+          : {
+              ...(await call('archivePage', { filters, offset: 0 })),
+              signature,
+            }
+    }
+    if (view === 'album')
+      await enrichMedals(next.medals.filter((m) => m.done).slice(0, 20))
+    if (data?.revision > next.revision) return data
+  }
   return result.data
+}
+async function enrichMedals(rows) {
+  const missing = rows.filter((m) => m.picture === undefined)
+  for (let i = 0; i < missing.length; i += 40) {
+    const part = missing.slice(i, i + 40)
+    const details = await call('medalPage', { ids: part.map((m) => m.id) })
+    const map = new Map(details.map((m) => [m.id, m]))
+    for (const m of part) Object.assign(m, map.get(m.id))
+  }
 }
 let queuedEclipse
 function presentEarned() {
   if (
-    queuedReview ||
+    queuedReview.size ||
     !queuedEclipse ||
     document.hidden ||
     active() ||
@@ -133,12 +277,20 @@ function presentEarned() {
   if (g && !roomFor(g).seen && animated() && !roomPrefs(g).light) {
     roomId = g.id
     go('awards')
+    refresh().catch((e) => notify(e.message))
   }
 }
 window.addEventListener('focus', presentEarned)
 async function refresh() {
   const prior = data
   data = await call('state')
+  if (
+    page === 'game' &&
+    tab === 'times' &&
+    sessionWindow?.version !== data.historyVersion
+  )
+    await readSessions()
+  if (!prior) for (const id of pendingReviews()) queuedReview.add(id)
   audio.muted = previewAudio.muted = !!data.prefs.mute
   if (prior) {
     const fresh = data.medals.find(
@@ -158,7 +310,9 @@ async function refresh() {
   presentEarned()
 }
 let homeReturn
+let navigationRevision = 0
 function go(next) {
+  navigationRevision++
   const opening = page === 'home' && next === 'game' && homeReturn
   const returning = page === 'game' && next === 'home' && homeReturn
   const oldHeader = opening && $('.homeScene')
@@ -217,6 +371,27 @@ function go(next) {
     ;(target || $('#search')).focus({ preventScroll: true })
   }
   revealMenu(back || returning ? 'return' : next, prior)
+}
+async function openGame(id, a) {
+  // Keep the click gesture and the cover transition synchronous.
+  visit(id, a)
+  const ticket = navigationRevision
+  const next = await call('state', { view: 'game', id })
+  if (
+    ticket !== navigationRevision ||
+    page !== 'game' ||
+    gameId !== id ||
+    next.detailId !== id
+  )
+    return
+  data = next
+  if (tab === 'times') return
+  const body = $('#content .tabBody')
+  if (!body) return
+  const template = document.createElement('template')
+  template.innerHTML = detail()
+  const fresh = template.content.querySelector('.tabBody')
+  if (fresh && !body.isEqualNode(fresh)) body.replaceWith(fresh)
 }
 function visit(id, a) {
   carryPreview(id)
@@ -286,10 +461,11 @@ function library() {
 }
 function steamPanel(id) {
   const stats = data.steam.find((x) => x.juego === id)?.datos
-  const done = stats?.entries.filter((x) => x.done) || []
+  const entries = trophies(id).filter((m) => m.source === 'steam')
+  const done = entries.filter((x) => x.done)
   const summary = stats
-    ? `<p>${done.length} de ${stats.entries.length} · Actualizado el ${esc(new Date(stats.date).toLocaleString('es-ES'))}</p>
- <details><summary>Ver logros de la cuenta</summary>${stats.entries.map((x) => `<p>${x.done ? '✓' : '○'} ${esc(x.done || !data.prefs.spoilers ? x.name : 'Logro oculto')} ${x.done && x.at ? ' · ' + when(x.at) : ''}</p>`).join('')}</details>`
+    ? `<p>${done.length} de ${entries.length} · Actualizado el ${esc(new Date(stats.date).toLocaleString('es-ES'))}</p>
+ <details><summary>Ver logros de la cuenta</summary>${entries.map((x) => `<p>${x.done ? '✓' : '○'} ${esc(x.done || !data.prefs.spoilers ? x.name : 'Logro oculto')} ${x.done && x.at ? ' · ' + when(x.at) : ''}</p>`).join('')}</details>`
     : ''
   return (
     heading('Logros de Steam') +
@@ -318,7 +494,11 @@ function detail() {
         ? heading('Recuerdos anteriores', filmButton) + album(entries.slice(1))
         : filmButton)
   } else if (tab === 'times') {
-    content = heading('Historial de sesiones') + sessionRows(sessions(a.id))
+    content =
+      heading('Historial de sesiones') +
+      sessionRows(
+        sessionWindow?.id === a.id ? sessionWindow.rows : sessions(a.id),
+      )
   } else if (tab === 'profile') {
     content =
       heading(
@@ -329,10 +509,10 @@ function detail() {
           '</div>',
       ) +
       `<article class="pad"><div class="actions">${fields(i, ['tienda', 'genero', 'coleccion', 'tier', 'compra'])}
-   ${i.nota ? esc(i.nota) + '/10' : ''} ${i.precio ? esc(i.precio) + ' €' : ''} · ${duration(gameTime(g))}</div><p>${esc([i.studio, i.year].filter(Boolean).join(' · '))}</p><p>${esc(i.description)}</p><p>${esc(i.comentario)}</p><p>${esc(i.favoritos)}</p></article>` +
+   ${i.nota ? esc(i.nota) + '/10' : ''} ${i.precio ? esc(i.precio) + ' €' : ''} · ${duration(gameTime(g))} estimados · Diario ${duration(g.diaryMs)} · Steam ${duration((g.info.steamMinutes || 0) * 60000)} · Previas ${duration((g.info.horas || 0) * 3600000)}</div><p>${esc([i.studio, i.year].filter(Boolean).join(' · '))}</p><p>${esc(i.description)}</p><p>${esc(i.comentario)}</p><p>${esc(i.favoritos)}</p></article>` +
       heading('Seguimiento automático') +
       `<article class="pad"><p>${esc(g.exe || 'Elige el ejecutable del juego. Mientras Savepoint esté abierto, registrará el tiempo desde la detección hasta el cierre.')}</p>
-   <p>${esc(g.launch?.folder || '')} · ${esc(g.launch?.mode || (i.appid ? 'steam' : 'local'))}</p><div class="actions">${btn('launchSetup', 'Configurar inicio', 'settings', g.id)}${btn('chooseFolder', 'Carpeta del juego', 'folder-open', g.id)}${btn('link', 'Vincular .exe', 'link', g.id)}${g.exe ? btn('unlink', 'Desvincular', 'x', g.id) : ''}</div></article>` +
+   <p>${esc(g.launch?.folder || '')} · ${esc(g.platform.mode)}</p><div class="actions">${btn('launchSetup', 'Configurar inicio', 'settings', g.id)}${btn('chooseFolder', 'Carpeta del juego', 'folder-open', g.id)}${btn('link', 'Vincular .exe', 'link', g.id)}${g.exe ? btn('unlink', 'Desvincular', 'x', g.id) : ''}</div></article>` +
       gameClips(g) +
       (kept().some((c) => c.juego === g.id)
         ? heading('Clips de todas las aventuras') +
@@ -342,7 +522,7 @@ function detail() {
       grid(
         paths(g.id),
         (p) =>
-          `<article class="pad"><h3>${esc(p.nombre)}</h3><p>${duration(total(sessions(p.id)))} · ${memories(p.id).length} recuerdos</p>${fields(p.info, ['personaje', 'clase', 'build', 'estado'])}<p>${esc(p.info.detalles)}</p>${btn('openPath', 'Abrir', 'chevron-right', p.id)}</article>`,
+          `<article class="pad"><h3>${esc(p.nombre)}</h3><p>${duration(pathTime(p.id))} · ${memories(p.id).length} recuerdos</p>${fields(p.info, ['personaje', 'clase', 'build', 'estado'])}<p>${esc(p.info.detalles)}</p>${btn('openPath', 'Abrir', 'chevron-right', p.id)}</article>`,
       )
   } else {
     content =
@@ -365,16 +545,20 @@ function detail() {
     '</div>'
   )
 }
-function sessionRows(list) {
+function sessionRows(list, offset = 0) {
   return list.length
     ? list
+        .slice(offset, offset + 50)
         .map(
           (
             s,
           ) => `<article class="row line"><div><strong>${esc(game(pathFor(s.aventura).juego).titulo)} · ${esc(pathFor(s.aventura).nombre)}</strong><p>${when(s.inicio)} · ${local(s.inicio).slice(11, 16)} · ${s.auto ? 'Automática' : 'Manual'} ${s.revisar ? ' · Revisar cierre inesperado' : ''}</p></div>
  ${sessionClips(s)}${s.fin == null ? 'En curso' : clock(s.fin - s.inicio) + btn('sessionDiary', 'Diario', 'images', s.id) + btn('session', 'Corregir', 'pencil', s.id)}</article>`,
         )
-        .join('')
+        .join('') +
+        (list.length > offset + 50 || (page === 'game' && sessionWindow?.more)
+          ? btn('nextSessions', 'Ver anteriores', 'chevron-right', offset + 50)
+          : '')
     : empty('Todavía no hay sesiones')
 }
 function cardGrid(list) {
@@ -487,7 +671,7 @@ function ranks() {
 }
 function calendar() {
   const days = new Map()
-  for (const s of data.sessions) {
+  for (const s of data.events || data.sessions) {
     if (s.fin == null) continue
     let start = s.inicio
     while (start < s.fin) {
@@ -530,7 +714,7 @@ function showDay(id) {
   start.setHours(0, 0, 0, 0)
   const end = new Date(start)
   end.setDate(end.getDate() + 1)
-  const items = data.sessions.filter(
+  const items = (data.events || data.sessions).filter(
     (s) => s.inicio < +end && (s.fin ?? Date.now()) > +start,
   )
   const notes = data.memories.filter((m) => m.fecha >= +start && m.fecha < +end)
@@ -554,7 +738,7 @@ function showDay(id) {
 function stats() {
   const games = [...data.games].sort((a, b) => gameTime(b) - gameTime(a))
   const cost = games.reduce((sum, g) => sum + Number(g.info.precio || 0), 0)
-  const log = data.sessions.filter((s) => s.fin != null)
+  const log = (data.events || data.sessions).filter((s) => s.fin != null)
   const t = games.reduce((sum, g) => sum + gameTime(g), 0)
   const visits = new Map()
   for (const s of log) {
@@ -590,7 +774,7 @@ function stats() {
       )
       .join('') +
     heading('Historial de sesiones') +
-    sessionRows(data.sessions)
+    sessionRows(data.events || data.sessions)
   )
 }
 let mood = '',
@@ -608,12 +792,9 @@ function candidates() {
   )
   if (!minutesFree) return pool
   const fit = pool.filter((g) => {
-    const history = data.sessions.filter(
-      (s) => s.fin && pathFor(s.aventura)?.juego === g.id,
-    )
     return (
-      history.length &&
-      total(history) / history.length <= Number(minutesFree) * 60000
+      g.sessionCount &&
+      g.diaryMs / g.sessionCount <= Number(minutesFree) * 60000
     )
   })
   return fit.length ? fit : pool
@@ -636,13 +817,8 @@ function choose() {
     ...new Set(data.games.map((g) => g.info.genero).filter(Boolean)),
   ]
   const sample = candidates()
-  const history = choice
-    ? data.sessions.filter(
-        (s) => s.fin && pathFor(s.aventura)?.juego === choice.id,
-      )
-    : []
-  const estimate = history.length
-    ? Math.round(total(history) / history.length / 60000)
+  const estimate = choice?.sessionCount
+    ? Math.round(choice.diaryMs / choice.sessionCount / 60000)
     : null
   return (
     tabs +
@@ -736,9 +912,32 @@ function settings() {
     clipOptions() +
     heading('Cuenta de Steam') +
     steamAccountPanel() +
+    (data.matches || [])
+      .map(
+        ({ game, ids }) =>
+          '<section class="panel"><strong>Steam · ' +
+          esc(game.name) +
+          ' #' +
+          game.id +
+          '</strong>' +
+          ids
+            .map((x) =>
+              btn(
+                'matchConfirm',
+                'Vincular a ficha ' + x,
+                'link',
+                game.id + '-' + x,
+              ),
+            )
+            .join('') +
+          btn('matchSeparate', 'Separar', 'plus', game.id) +
+          btn('matchIgnore', 'Ignorar', 'x', game.id) +
+          '</section>',
+      )
+      .join('') +
     (data.removedGames?.length
       ? heading('Juegos borrados') +
-        '<article class="pad"><p>Estos juegos quedan fuera de la sincronización. Puedes recuperarlos con sus recuerdos y partidas.</p>' +
+        '<article class="pad"><p>Estos juegos quedan fuera de la sincronización y no influyen en las recomendaciones. Puedes recuperarlos con sus recuerdos y partidas.</p>' +
         data.removedGames
           .map(
             (g) =>
@@ -779,11 +978,23 @@ function settings() {
  ${check('quiet', 'Modo disfrutar · ocultar trofeos y retos', data.prefs.quiet)}
  ${check('autoGoals', 'Crear retos automáticamente si hay una guía de Savepoint · sin eventos opcionales', data.prefs.autoGoals)}
  ${check('spoilers', 'Ocultar detalles de todos los logros pendientes', data.prefs.spoilers)}
+${select(
+  'market',
+  'Región de precios de Steam',
+  [
+    ['ES', 'España · EUR'],
+    ['FR', 'Francia · EUR'],
+    ['DE', 'Alemania · EUR'],
+    ['GB', 'Reino Unido · GBP'],
+    ['US', 'Estados Unidos · USD'],
+  ],
+  data.prefs.market || 'ES',
+)}
  ${select('limit', 'Pausar capturas automáticas si el álbum alcanza (MB)', [128, 256, 512, 1024, 2048], data.prefs.limit || 512)}
  <p>Con una sesión activa siempre se minimiza a la bandeja. Para salir del todo, usa el icono junto al reloj.</p></article>` +
     heading('Datos y privacidad') +
     `<article class="pad"><p>${esc(data.file)}</p><p>La copia incluye fotos y notas. La música y los ejecutables se vinculan por ruta. Conserva los archivos originales.</p>
- <div class="actions">${btn('backup', 'Guardar copia de seguridad', 'download')}${btn('location', 'Cambiar carpeta de biblioteca', 'folder-open')}</div></article>` +
+ <div class="actions">${btn('backup', 'Guardar solo SQLite', 'download')}${btn('portable', 'Exportar con clips y miniaturas', 'folder-open')}${btn('location', 'Cambiar carpeta de biblioteca', 'folder-open')}</div></article>` +
     heading('Juegos vinculados') +
     `<p>Solo se consultan procesos para juegos vinculados. Se mide el tiempo abierto, incluidos menús y pausas. Puedes corregirlo en Sesiones.</p>` +
     data.games
@@ -1036,7 +1247,7 @@ function removeButton(kind, id) {
   return id ? btn('remove-' + kind, 'Eliminar', 'trash-2', id, 'danger') : ''
 }
 function sessionDiary(id) {
-  const s = by(data.sessions, id)
+  const s = sessionById(id)
   if (!s?.fin || $('dialog').open) return
   const a = pathFor(s.aventura),
     g = game(a.juego)
@@ -1068,7 +1279,9 @@ function sessionDiary(id) {
         ? '<p>Clips sorpresa sin activar para este juego. Puedes autorizarlos en Ficha → Configurar clips.</p>'
         : data.moments.replay
           ? '<p>Modo repetición activo. Para recibir propuestas automáticas, elige Clips sorpresa.</p>'
-          : '') +
+          : !clipsSaved.length && data.moments.approved.includes(g.id)
+            ? '<p>Sin clips guardados. Se requieren foco estable, una espera aleatoria y al menos 15 segundos de vídeo válido.</p>'
+            : '') +
       select('animo', '¿Qué tal la sesión?', [
         '',
         'Genial',
@@ -1086,6 +1299,7 @@ function sessionDiary(id) {
     async (v) => {
       await call('journal', {
         id,
+        animo: v.animo,
         nota: [v.animo, v.nota].filter(Boolean).join('\n'),
         photos: v.photos,
         foto: v.foto,
@@ -1146,7 +1360,7 @@ function film(id) {
       slideFrame = undefined
       $('#frame').innerHTML =
         heading(a.nombre) +
-        `<p>${duration(total(sessions(id)))} · ${photos.length} fotos · ${sessions(id).length} sesiones</p>` +
+        `<p>${duration(pathTime(id))} · ${photos.length} fotos · ${pathCount(id)} sesiones</p>` +
         btn('film', 'Volver a ver', 'play', id)
       return
     }
@@ -1282,9 +1496,33 @@ async function action(key, id) {
     clipMode = false
     go('album')
     $('nav [data-act=album]').focus({ preventScroll: true })
+    const ticket = navigationRevision
+    const next = await call('state', { view: 'album' })
+    if (ticket === navigationRevision && page === 'album') {
+      data = next
+      draw()
+      $('nav [data-act=album]').focus({ preventScroll: true })
+    }
     return
   }
+  if (key === 'gameContent') return showDlc(id)
   if (key === 'moreGame') return openContext()
+  if (key === 'nextSessions') {
+    if (page === 'game' && sessionWindow?.rows.length <= id)
+      await readSessions(true)
+    const list =
+      page === 'game' ? sessionWindow.rows : data.events || data.sessions
+    const next = $('[data-act=nextSessions]')
+    if (next) next.outerHTML = sessionRows(list, id)
+    return
+  }
+  if (key === 'libraryPage') {
+    clearTimeout(shelfTimer)
+    shelfId = id
+    $('#results').innerHTML = libraryList()
+    $('.bookcase [data-id="' + id + '"]')?.focus()
+    return
+  }
   if (key.startsWith('shelf-') || key === 'fold') {
     if (key === 'fold')
       localStorage.setItem(
@@ -1297,6 +1535,15 @@ async function action(key, id) {
     return
   }
   if (key === 'awards' || key === 'gallery') resetCollection()
+  if (key === 'home' && data.view !== 'summary')
+    data = await call('state', { view: 'summary', id: 0 })
+  if (key === 'gallery') data = await call('state', { id, view: 'summary' })
+  if (['awards', 'album', 'stats', 'history', 'music'].includes(key))
+    data = await call('state', { view: key })
+  if (key === 'pr-info') {
+    const m = by(data.medals, id)
+    if (m) await enrichMedals([m])
+  }
   if (key === 'awards') roomId = 0
   if (key === 'gallery') {
     call('achievementGroups', { id }).catch(() => {})
@@ -1317,7 +1564,9 @@ async function action(key, id) {
   }
   if (key === 'roomEdit') return editRoom()
 
-  if (key === 'roomReturn') return visit(roomId)
+  if (key === 'roomReturn') {
+    return openGame(roomId)
+  }
   if (key.startsWith('pr-')) return collectionAction(key.slice(3), id)
   if (key === 'roomSpin') return ceremony()
   if (key === 'roomSkip') return finishReveal()
@@ -1327,6 +1576,7 @@ async function action(key, id) {
   if (key === 'intro') return showIntro(true)
   if (Object.hasOwn(pages, key) || key === 'settings') return go(key)
   if (key.startsWith('tab-')) {
+    if (key === 'tab-times') await readSessions()
     tab = key.slice(4)
     const template = document.createElement('template')
     template.innerHTML = detail()
@@ -1437,16 +1687,29 @@ async function action(key, id) {
       data = await call('state')
       go('library')
       return notify('Juego retirado. Puedes recuperarlo en Ajustes.')
+    case 'matchConfirm':
+    case 'matchIgnore':
+    case 'matchSeparate': {
+      const [product, target] = String(id).split('-').map(Number)
+      await call('resolveMatch', {
+        id: product,
+        target,
+        choice: key.slice(5).toLowerCase(),
+      })
+      return refresh()
+    }
     case 'recoverGame':
       await call('restoreGame', { id })
       await refresh()
       return notify('Juego restaurado')
     case 'showMap':
       historyMap = !historyMap
+      data = await call('state')
       mapTrail.length = 0
       return draw()
     case 'moreStory':
       storyLimit += 60
+      data = await call('state')
       return draw()
     case 'mapBack':
       focusGame = mapTrail.pop()
@@ -1461,9 +1724,9 @@ async function action(key, id) {
     case 'cancel':
       return $('dialog').close()
     case 'open':
-      return visit(id)
+      return openGame(id)
     case 'openPath':
-      return visit(pathFor(id).juego, id)
+      return openGame(pathFor(id).juego, id)
     case 'add':
       return searchModal()
     case 'manual': {
@@ -1537,7 +1800,7 @@ async function action(key, id) {
     case 'sessionDiary':
       return reviewSession(id)
     case 'session':
-      return session(by(data.sessions, id))
+      return session(sessionById(id))
     case 'card': {
       const c = by(data.cards, id)
       return editCard(c.tipo, c.juego, c)
@@ -1547,24 +1810,14 @@ async function action(key, id) {
     case 'playGame':
     case 'launchSetup': {
       const g = game(id)
-      const mode = g.launch?.mode || (g.info.appid ? 'steam' : 'local')
+      const mode = g.platform.mode
       if (key === 'playGame' && (mode !== 'local' || g.exe)) {
         await call('playGame', { id })
         return refresh()
       }
       return modal(
         'Iniciar · ' + esc(g.titulo),
-        select(
-          'mode',
-          'Plataforma',
-          [
-            ['local', 'Ejecutable local'],
-            ['steam', 'Steam'],
-            ['epic', 'Epic Games'],
-            ['gog', 'GOG Galaxy'],
-          ],
-          mode,
-        ) +
+        select('mode', 'Plataforma', data.adapters, mode) +
           input(
             'code',
             'Identificador del juego',
@@ -1604,6 +1857,11 @@ async function action(key, id) {
       break
     case 'location':
       return call('location')
+    case 'portable': {
+      const path = await call('portable')
+      if (path) notify('Exportación verificada en ' + path)
+      return
+    }
     case 'backup':
       if (await call('backup')) notify('Copia de seguridad guardada')
       return
@@ -1631,9 +1889,12 @@ async function action(key, id) {
 document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-act]')
   if (button)
-    action(button.dataset.act, Number(button.dataset.id)).catch((err) =>
-      notify(err.message),
-    )
+    action(
+      button.dataset.act,
+      button.dataset.act === 'matchConfirm'
+        ? button.dataset.id
+        : Number(button.dataset.id),
+    ).catch((err) => notify(err.message))
 })
 $('form').onsubmit = async (e) => {
   e.preventDefault()
@@ -1706,6 +1967,7 @@ document.addEventListener('change', async (e) => {
     if (el.id === 'storyGame') storyGame = +el.value
     if (el.id === 'castGame') castGame = +el.value
     storyLimit = 60
+    if (page === 'history') data = await call('state')
     draw()
     document.getElementById(el.id)?.focus({ preventScroll: true })
     return
@@ -1734,7 +1996,7 @@ document.addEventListener('change', async (e) => {
     el.closest('#content') &&
     (el.type === 'checkbox' ||
       el.name === 'limit' ||
-      ['motion', 'photoKey', 'clipKey'].includes(el.name))
+      ['motion', 'photoKey', 'clipKey', 'market'].includes(el.name))
   ) {
     if (
       (el.name === 'photoKey' &&
@@ -1747,7 +2009,7 @@ document.addEventListener('change', async (e) => {
     }
     await call('prefs', {
       ...data.prefs,
-      [el.name]: ['motion', 'photoKey', 'clipKey'].includes(el.name)
+      [el.name]: ['motion', 'photoKey', 'clipKey', 'market'].includes(el.name)
         ? el.value
         : el.name === 'limit'
           ? +el.value
@@ -1868,6 +2130,7 @@ const ready = (async () => {
   ])
   featuredSet = catalog.items
   data = state
+  for (const id of pendingReviews()) queuedReview.add(id)
   audio.muted = previewAudio.muted = !!data.prefs.mute
   draw()
   presentEarned()

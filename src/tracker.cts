@@ -12,16 +12,43 @@ export interface SessionStore {
   links(): Link[]
   active(): { aventura: number; auto: number; id?: number } | undefined
   target(id: number): { id: number } | undefined
+  launchPath(id: number): number | undefined
   lastAdventure(id: number): number | undefined
   start(id: number, auto: boolean): void
   end(id: number): void
 }
+export function steamTargets(
+  rows: Iterable<{
+    id: number
+    code: string
+    installed: boolean
+    ignored?: boolean
+  }>,
+) {
+  const targets = new Map<string, number>()
+  const ambiguous = new Set<string>()
+  for (const row of rows) {
+    if (
+      !row.installed ||
+      row.ignored ||
+      !/^[1-9]\d{0,9}$/.test(row.code) ||
+      Number(row.code) > 4294967295
+    )
+      continue
+    if (targets.has(row.code)) ambiguous.add(row.code)
+    targets.set(row.code, row.id)
+  }
+  for (const code of ambiguous) targets.delete(code)
+  return targets
+}
+
 export function tracker(
   db: SessionStore,
   changed: (ended?: number) => void,
   enabled = () => true,
 ) {
   const ignored = new Set<number>()
+  let candidate: number | undefined
   let misses = 0
   let pending: number | undefined
   function sample(paths: string[], runningIds: number[] = []) {
@@ -34,6 +61,7 @@ export function tracker(
     const active = db.active()
     if (!active?.auto) pending = undefined
     if (active) {
+      candidate = undefined
       if (!active.auto) return
       const target = db.target(active.aventura)
       if (target && ids.has(target.id)) {
@@ -47,10 +75,23 @@ export function tracker(
       }
       return
     }
-    if (!enabled()) return
-    const game = running.find((g) => !ignored.has(g.id))
-    if (game) {
-      db.start(game.elegida ?? db.lastAdventure(game.id) ?? game.aventura, true)
+    const [id] = ids
+    if (!enabled() || ids.size !== 1 || id === undefined || ignored.has(id)) {
+      candidate = undefined
+      return
+    }
+    const game = running.find((g) => g.id === id)
+    // An external Steam flag needs confirmation. A known executable is sufficient.
+    if (!game && candidate !== id) {
+      candidate = id
+      return
+    }
+    const adventure = game
+      ? (game.elegida ?? db.lastAdventure(id) ?? game.aventura)
+      : db.launchPath(id)
+    candidate = undefined
+    if (adventure) {
+      db.start(adventure, true)
       misses = 0
       changed()
     }
@@ -67,6 +108,7 @@ export function tracker(
     },
     waiting: (id: number) => pending === id,
     reset() {
+      candidate = undefined
       pending = undefined
       misses = 0
     },
@@ -83,9 +125,9 @@ export function monitor(
   receive: (paths: string[]) => void,
   failed: () => void,
   roots: string[] = [],
-  steamId?: string,
+  steamIds: string[] = [],
 ) {
-  if (!links.length && !roots.length && !steamId) return undefined
+  if (!links.length && !roots.length && !steamIds.length) return undefined
   const base = path
     .dirname(__dirname)
     .replace(/app\.asar$/i, 'app.asar.unpacked')
@@ -131,7 +173,7 @@ export function monitor(
   proc.stdin.end(
     [
       ...new Set(links.map((g) => path.parse(g.exe).name)),
-      ...(steamId ? ['#' + steamId] : []),
+      ...steamIds.map((code) => '#' + code),
       ...roots.map((root) => '@' + root),
     ]
       .map((name) => Buffer.from(name).toString('base64'))

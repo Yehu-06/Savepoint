@@ -3,30 +3,19 @@ const allowed = new Set([
   'upload.wikimedia.org',
   'store-images.s-microsoft.com',
   'shared.fastly.steamstatic.com',
+  'store.akamai.steamstatic.com',
   'shared.akamai.steamstatic.com',
   'cdn.cloudflare.steamstatic.com',
   'cdn.akamai.steamstatic.com',
 ])
-const curated = [
-  [1091500, 'Cyberpunk 2077'],
-  [2161700, 'Persona 3 Reload'],
-  [1086940, 'Baldur’s Gate 3'],
-  [230410, 'Warframe'],
-  [1245620, 'Elden Ring'],
-  [367520, 'Hollow Knight'],
-  [2358720, 'Black Myth: Wukong'],
-  [413150, 'Stardew Valley'],
-]
-const xbox = [
-  ['9NXP44L49SHJ', 'Minecraft'],
-  ['9N7TFFRRZCC9', 'Genshin Impact'],
-]
+const { curated } = require('./editorial.json')
+const { xbox } = require('./editorial.json')
 const clean = (s) => String(s).replace(/[™®]/g, '').trim()
 const norm = (s) =>
   clean(s)
     .normalize('NFD')
     .toLowerCase()
-    .replace(/[^a-z0-9\u3040-\u9fff]/g, '')
+    .replace(/[^\p{L}\p{N}]/gu, '')
 function safeImage(url) {
   try {
     const u = new URL(url)
@@ -41,7 +30,7 @@ function safeImage(url) {
     return ''
   }
 }
-function catalog(request = fetch) {
+function catalog(request = fetch, measure) {
   const entries = new Map(),
     searches = new Map(),
     thumbs = new Map()
@@ -63,6 +52,7 @@ function catalog(request = fetch) {
       keep(entries, row.ref, row, 400)
       return {
         ref: row.ref,
+        kind: row.kind,
         name: row.name,
         source: row.source,
         year: row.year || '',
@@ -88,8 +78,10 @@ function catalog(request = fetch) {
       !res.ok ||
       !res.headers.get('content-type')?.includes(type) ||
       Number(res.headers.get('content-length')) > limit
-    )
+    ) {
+      await res.body?.cancel()
       throw Error('Respuesta no válida')
+    }
     let size = 0
     const chunks = []
     for await (const b of res.body) {
@@ -110,7 +102,7 @@ function catalog(request = fetch) {
     )
     return j.items
       .filter((x) => x.type === 'app' && Number.isSafeInteger(x.id) && x.name)
-      .map((x) => steam(x.id, x.name, x.tiny_image))
+      .map((x) => ({ ...steam(x.id, x.name, x.tiny_image), kind: x.type }))
   }
   async function wiki(q, signal) {
     const j = await json(
@@ -185,8 +177,8 @@ function catalog(request = fetch) {
               : 3
     const unique = new Map()
     for (const r of rows.sort((a, b) => score(a) - score(b)))
-      if (!unique.has(norm(r.name))) unique.set(norm(r.name), r)
-    const list = [...unique.values()].slice(0, 16)
+      if (!unique.has(r.ref)) unique.set(r.ref, r)
+    const list = [...unique.values()]
     if (results.every((r) => r.status === 'fulfilled'))
       keep(searches, key, list, 50)
     return {
@@ -247,27 +239,18 @@ function catalog(request = fetch) {
       ])
       return { ...base, poster, hero }
     }
-    const id = item.id
-    const extra = json(
-      'https://store.steampowered.com/api/appdetails?appids=' +
-        id +
-        '&l=spanish&cc=ES',
-      AbortSignal.timeout(5000),
-    )
-      .then((r) => r[id]?.data)
-      .catch(() => null)
+    const id = Number(item.id)
+    const extra = steamMeta(id)
     const [meta, poster, hero] = await Promise.all([
       extra,
-      image(asset(id, 'library_600x900'), item.thumb, asset(id, 'header')),
-      image(asset(id, 'library_hero')),
+      steamArt(id, false, extra),
+      steamArt(id, true, extra),
     ])
     return {
       ...base,
       appid: id,
       poster,
-      hero:
-        hero ||
-        (await image(meta?.screenshots?.[0]?.path_full, meta?.background_raw)),
+      hero,
       genre: meta?.genres?.[0]?.description,
       styleTags: meta?.genres?.slice(0, 6).map((g) => g.description),
       year: meta?.release_date?.date?.match(/\d{4}/)?.[0],
@@ -275,36 +258,94 @@ function catalog(request = fetch) {
       description: meta?.short_description?.slice(0, 500),
     }
   }
+  const metadata = new Map()
+  function steamMeta(id) {
+    if (!metadata.has(id))
+      metadata.set(
+        id,
+        json(
+          'https://store.steampowered.com/api/appdetails?appids=' +
+            id +
+            '&l=spanish&cc=ES',
+          AbortSignal.timeout(4200),
+        )
+          .then((r) =>
+            r[id]?.success && Number(r[id].data?.steam_appid) === id
+              ? r[id].data
+              : null,
+          )
+          .catch(() => null)
+          .finally(() => metadata.delete(id)),
+      )
+    return metadata.get(id)
+  }
   const loading = new Map()
-  async function steamArt(id, wide = false) {
+  async function steamArt(id, wide = false, detailsRequest) {
     if (!Number.isSafeInteger(id) || id < 1) return
     const key = (wide ? 'hero-' : 'cover-') + id
     async function download() {
-      if (!wide) return image(asset(id, 'library_600x900'), asset(id, 'header'))
-      const hero = await image(asset(id, 'library_hero'))
-      if (hero) return hero
-      const meta = await json(
-        'https://store.steampowered.com/api/appdetails?appids=' +
-          id +
-          '&l=spanish&cc=ES',
-        AbortSignal.timeout(4200),
+      const seen = new Set()
+      async function pick(...urls) {
+        for (const url of urls) {
+          const valid = safeImage(url)
+          if (!valid || seen.has(valid)) continue
+          const u = new URL(valid)
+          if (
+            !u.hostname.endsWith('.steamstatic.com') ||
+            (![
+              '/steam/apps/' + id + '/',
+              '/store_item_assets/steam/apps/' + id + '/',
+            ].some((path) => u.pathname.startsWith(path)) &&
+              u.pathname !== '/images/storepagebackground/app/' + id)
+          )
+            continue
+          seen.add(valid)
+          const b = await image(valid)
+          if (!b?.length) continue
+          try {
+            if (measure) {
+              const { width: w, height: h } = measure(b)
+              if (!(
+                w >= 240 &&
+                h >= 180 &&
+                (wide ? w / h >= 1.35 && w >= 450 : h > w || w >= 450)
+              ))
+                continue
+            }
+            return b
+          } catch {}
+        }
+      }
+      const preferred = asset(id, wide ? 'library_hero' : 'library_600x900')
+      const original = await pick(
+        wide ? undefined : asset(id, 'library_600x900_2x'),
+        preferred,
+        preferred.replace('shared.fastly.', 'shared.akamai.'),
       )
-        .then((r) => r[id]?.data)
-        .catch(() => null)
-      return image(
-        meta?.screenshots?.[0]?.path_full,
-        meta?.background_raw,
+      if (original) return original
+      const meta = await (detailsRequest || steamMeta(id))
+      return pick(
+        ...(wide
+          ? [meta?.screenshots?.[0]?.path_full, meta?.background_raw]
+          : []),
         meta?.header_image,
         asset(id, 'header'),
       )
     }
-    if (thumbs.has(key)) return thumbs.get(key)
+    const cached = thumbs.get(key)
+    if (cached && cached.until > Date.now()) return cached.bytes
     if (!loading.has(key))
       loading.set(
         key,
         download()
           .then((bytes) => {
-            if (bytes && bytes.length < 1500000) keep(thumbs, key, bytes, 48)
+            if (!bytes || bytes.length < 1500000)
+              keep(
+                thumbs,
+                key,
+                { bytes, until: Date.now() + (bytes ? 3600000 : 60000) },
+                48,
+              )
             return bytes
           })
           .finally(() => loading.delete(key)),

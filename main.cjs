@@ -13,7 +13,7 @@ const {
 const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const fs = require('node:fs')
-const { tracker, monitor } = require('./generated/tracker.cjs')
+const { tracker, monitor, steamTargets } = require('./generated/tracker.cjs')
 const { accepts } = require('./generated/ipc.cjs')
 const test = process.argv.includes('--prueba')
 const liveTrial = test && !app.isPackaged && process.argv.includes('--sesion')
@@ -83,11 +83,21 @@ async function launch() {
         file,
     )
   db = require('./store.cjs')(test ? ':memory:' : file)
+  const delayedDiary = new Set()
+  function resumeDiaries() {
+    if (screenLocked || suspended) return
+    for (const id of delayedDiary) closeDiary(id)
+    delayedDiary.clear()
+  }
   async function closeDiary(id) {
     if (liveTrial) console.log('fin del proceso', id)
     if ((test && !liveTrial) || !id) return
     await moments.finishing(id)
     if (quitting || !win || win.isDestroyed()) return
+    if (screenLocked || suspended) {
+      delayedDiary.add(id)
+      return
+    }
     if (!db.active()) show()
     win.webContents.send('moments-ready', id)
   }
@@ -113,6 +123,7 @@ async function launch() {
     powerMonitor.on('unlock-screen', () => {
       screenLocked = false
       moments.lock(suspended)
+      resumeDiaries()
     })
     powerMonitor.on('suspend', () => {
       suspended = true
@@ -122,6 +133,7 @@ async function launch() {
       const session = db.active()
       if (session) {
         db.end(session.aventura)
+        delayedDiary.add(session.id)
         syncShortcut()
         update('Sesión guardada antes de la suspensión.')
       }
@@ -130,18 +142,43 @@ async function launch() {
       suspended = false
       moments.lock(screenLocked)
       restart()
+      resumeDiaries()
     })
     app.once('will-quit', () => {
       scan++
       clearTimeout(retry)
     })
   }
-  const catalog = require('./catalog.cjs').catalog()
+  const catalog = require('./catalog.cjs').catalog(fetch, (b) =>
+    nativeImage.createFromBuffer(b).getSize(),
+  )
+  const artPaused = () => quitting || db.preferences().offline || !!db.active()
+  const artWaiters = []
+  let artRunning = 0
+  async function fetchArt(id, product, wide) {
+    if (artRunning >= 4)
+      await new Promise((resolve) => artWaiters.push(resolve))
+    else artRunning++
+    try {
+      if (artPaused() || db.removed(id)) return
+      const art = jpeg(await catalog.steamArt(product, wide), wide ? 1920 : 820)
+      if (!art || artPaused() || db.removed(id)) return
+      if (art.length < 3500000) {
+        const size = nativeImage.createFromBuffer(art).getSize()
+        if (wide) db.cacheHero(id, product, art, size)
+        else db.cacheCover(id, product, art, size)
+      }
+      return art
+    } finally {
+      if (artWaiters.length) artWaiters.shift()()
+      else artRunning--
+    }
+  }
   const provider = require('./discover.cjs')
   const artDir = path.join(app.getPath('userData'), 'discover-art')
   discover = provider.discovery(
     db.discovery,
-    provider.providers(keys),
+    provider.providers({ ...keys, region: () => db.preferences().market }),
     async (r) => {
       const f = path.join(artDir, r.id + '.jpg')
       try {
@@ -198,10 +235,18 @@ async function launch() {
     scan = 0,
     retry,
     detected = null
-  function platform(g) {
-    if (g.launch?.mode) return g.launch
-    if (g.info.appid) return { mode: 'steam', code: String(g.info.appid) }
-    return { mode: 'local', code: '' }
+  const platform = launchers.platform
+  let directoryCache,
+    directoryAt = 0
+  function manifests() {
+    if (!directoryCache || Date.now() - directoryAt > 30000) {
+      directoryAt = Date.now()
+      directoryCache = launchers.installations().catch((e) => {
+        directoryCache = null
+        throw e
+      })
+    }
+    return directoryCache
   }
   function announceMedia(message) {
     if (!test && db.preferences().notifyMedia !== false) {
@@ -236,40 +281,48 @@ async function launch() {
     waitLaunch,
     refreshing = false,
     lastScan = 0
-  async function inspectGames(games) {
+  const gogPaths = launchers.lookupCache(launchers.gogFolder)
+  const checkFiles = launchers.lookupCache(launchers.containsGame)
+  async function inspectGames(games, urgent = false) {
     const dirs = games.some((g) => ['steam', 'epic'].includes(platform(g).mode))
-      ? await launchers.installations()
+      ? urgent && directoryCache
+        ? await directoryCache
+        : await manifests()
       : new Map()
     const result = new Map()
-    for (const g of games) {
-      if (quitting) return result
-      const spec = platform(g)
-      const exe =
-        g.exe &&
-        launchers.validGame(g.exe) &&
-        (await fs.promises.stat(g.exe).catch(() => null))?.isFile()
-          ? g.exe
-          : null
-      let dir = g.launch?.folder || dirs.get(spec.mode + ':' + spec.code)
-      if (!dir && spec.mode === 'gog')
-        dir = await launchers.gogFolder(spec.code)
-      if (
-        !dir ||
-        !launchers.validFolder(dir) ||
-        !(await fs.promises.stat(dir).catch(() => null))?.isDirectory()
-      )
-        dir = null
-      const installed = spec.mode === 'local' ? !!exe : !!(dir || exe)
-      result.set(g.id, {
-        exe,
-        dir,
-        status: installed
-          ? 'installed'
-          : spec.mode === 'local' && !g.exe
-            ? 'setup'
-            : 'missing',
-      })
-    }
+    await launchers.inspectBatch(
+      games,
+      async (g) => {
+        const spec = platform(g)
+        const exe =
+          g.exe &&
+          launchers.validGame(g.exe) &&
+          (await fs.promises.stat(g.exe).catch(() => null))?.isFile()
+            ? g.exe
+            : null
+        const indexed = dirs.get(spec.mode + ':' + spec.code)
+        let dir = g.launch?.folder || indexed
+        if (!dir && spec.mode === 'gog') dir = await gogPaths(spec.code)
+        if (
+          !dir ||
+          !launchers.validFolder(dir) ||
+          !(await fs.promises.stat(dir).catch(() => null))?.isDirectory()
+        )
+          dir = null
+        const confirmed = !!(
+          dir &&
+          (dir === indexed || (!g.launch?.folder && spec.mode === 'gog')) &&
+          (exe ||
+            (await (urgent ? launchers.containsGame(dir) : checkFiles(dir))))
+        )
+        result.set(g.id, {
+          exe,
+          dir,
+          status: launchers.status(spec.mode, !!exe, !!dir, confirmed, !!g.exe),
+        })
+      },
+      () => quitting,
+    )
     return result
   }
   function stopLaunch() {
@@ -302,7 +355,12 @@ async function launch() {
     const games = db.registrations()
     const links = db.links().filter((g) => launchers.validGame(g.exe))
     const focus = launching
-    const steamId = focus?.mode === 'steam' ? focus.code : undefined
+    const steamGames = games.flatMap((g) => {
+      const spec = platform(g)
+      return spec.mode === 'steam'
+        ? [{ id: g.id, code: spec.code, ignored: g.launch?.ignore }]
+        : []
+    })
     const roots = new Map()
     const pending = new Map()
     function failed() {
@@ -315,6 +373,14 @@ async function launch() {
     function listen() {
       stop?.()
       if (db.preferences().detect === false && !focus) return
+      const targets = focus
+        ? new Map(focus.mode === 'steam' ? [[focus.code, focus.id]] : [])
+        : steamTargets(
+            steamGames.map((g) => ({
+              ...g,
+              installed: installs.get(g.id)?.status === 'installed',
+            })),
+          )
       stop = monitor(
         links,
         (paths) => {
@@ -324,7 +390,11 @@ async function launch() {
             if (!g) continue
             const matches = paths.filter(
               (exe) =>
-                exe.toLowerCase().startsWith(root) && launchers.validGame(exe),
+                exe.toLowerCase().startsWith(root) &&
+                launchers.unambiguous(
+                  exe,
+                  focus?.id === g.id || g.launch?.folder === path.dirname(exe),
+                ),
             )
             if (matches.length !== 1) continue
             const file = matches[0]
@@ -339,7 +409,7 @@ async function launch() {
               continue
             if (g.exe && g.exe.toLowerCase() !== file.toLowerCase())
               db.moments.permit(g.id, false)
-            db.link(g.id, file)
+            db.link(g.id, file, true)
             if (db.active() && db.target(db.active().aventura)?.id === g.id)
               syncShortcut()
             roots.delete(root)
@@ -356,19 +426,23 @@ async function launch() {
               paths.some((p) => p.toLowerCase() === g.exe.toLowerCase()) &&
               launchers.validGame(g.exe),
           )
-          if (detected !== found?.id) {
-            detected = found?.id
+          const steamRunning = paths
+            .filter((p) => p.startsWith('#'))
+            .map((p) => targets.get(p.slice(1)))
+            .filter(Boolean)
+          const detectedId =
+            found?.id ??
+            (steamRunning.length === 1 ? steamRunning[0] : undefined)
+          if (detected !== detectedId) {
+            detected = detectedId
             trayMenu()
           }
-          watcher.sample(
-            paths.filter(launchers.validGame),
-            steamId && paths.includes('#' + steamId) ? [focus.id] : [],
-          )
+          watcher.sample(paths.filter(launchers.validGame), steamRunning)
           if (focus && !watcher.waiting(focus.id)) clearTimeout(waitLaunch)
         },
         failed,
         [...roots.keys()],
-        steamId,
+        [...targets.keys()],
       )
     }
     listen()
@@ -382,11 +456,12 @@ async function launch() {
       lastScan = Date.now()
       for (const game of games) {
         const { dir, exe } = next.get(game.id)
-        if (exe || game.launch?.ignore || !dir) continue
+        if (game.launch?.ignore || !dir || (exe && focus?.id !== game.id))
+          continue
         const root = path.resolve(dir).toLowerCase() + path.sep
         roots.set(root, roots.has(root) ? null : game)
       }
-      if (roots.size) listen()
+      if (roots.size || (changed && steamGames.length)) listen()
       if (changed) update()
     })().catch(failed)
   }
@@ -495,33 +570,27 @@ async function launch() {
         { headers: { 'Content-Type': 'image/png' } },
       )
     }
-    if (url.hostname === 'sample') {
-      try {
-        return await music.sample(
-          id,
-          request.headers.get('range'),
-          request.signal,
-        )
-      } catch {
-        return new Response(null, { status: 503 })
-      }
-    }
     if (url.hostname === 'steamart' || url.hostname === 'steamhero') {
       const wide = url.hostname === 'steamhero'
       try {
-        const { info } = db.ledger.game(id)
-        if (info.steamOwner && !db.preferences().offline && !db.active()) {
-          const art = jpeg(
-            await catalog.steamArt(Number(info.appid), wide),
-            wide ? 1920 : 520,
-          )
-          if (wide && art && art.length < 3500000)
-            db.cacheHero(id, info.appid, art)
+        const product = wide
+          ? db.heroProduct(id)
+          : Number(db.ledger.game(id).info.appid)
+        const local = db.image(wide ? 'backdrop' : 'game', id)
+        if (local)
+          return new Response(Buffer.from(local.split(',')[1], 'base64'), {
+            headers: {
+              'Content-Type': 'image/jpeg',
+              'Cache-Control': 'no-store',
+            },
+          })
+        if (product && !artPaused()) {
+          const art = await fetchArt(id, product, wide)
           if (art)
             return new Response(art, {
               headers: {
                 'Content-Type': 'image/jpeg',
-                'Cache-Control': 'private, max-age=86400',
+                'Cache-Control': 'no-store',
               },
             })
         }
@@ -663,6 +732,7 @@ async function launch() {
       offscreen:
         test &&
         (process.argv.includes('--descubrir') ||
+          process.argv.includes('--universal') ||
           process.argv.includes('--momentos') ||
           process.argv.includes('--movimiento') ||
           process.argv.includes('--museo')),
@@ -673,6 +743,7 @@ async function launch() {
   if (
     test &&
     (process.argv.includes('--descubrir') ||
+      process.argv.includes('--universal') ||
       process.argv.includes('--momentos') ||
       process.argv.includes('--movimiento') ||
       process.argv.includes('--museo'))
@@ -765,40 +836,56 @@ async function launch() {
   const checkingPrices = new Set()
   const achController = new AbortController()
   app.once('will-quit', () => achController.abort())
-  const checkingGroups = new Set()
-  async function checkGroups(id) {
-    if (
-      test ||
-      db.active() ||
-      db.preferences().offline ||
-      checkingGroups.has(id)
-    )
-      return
-    const code = String(db.ledger.game(id).info.appid || '')
-    const key = 'release-' + code
-    if (!code || Date.now() - db.ledger.meta(key)?.at < 86400000) return
-    checkingGroups.add(id)
-    try {
-      const data = await require('./generated/achievement-groups.cjs').inspect(
-        code,
+  const checkGroups = test
+    ? async () => {}
+    : require('./generated/group-queue.cjs').inspector(
+        db,
         achController.signal,
+        update,
       )
-      if (!data || quitting) return
-      db.ledger.set(key, { ...data, at: Date.now() })
-      if (!data.count) db.ledger.detect(id)
-      update()
-    } finally {
-      checkingGroups.delete(id)
-    }
+  if (!test) {
+    let loadingArt = false
+    const artTimer = setInterval(async () => {
+      if (loadingArt || quitting || db.active() || db.preferences().offline)
+        return
+      const item = db.artRequest()
+      if (!item) return
+      const product = Number(item.ref.slice(1))
+      loadingArt = true
+      try {
+        const art = await fetchArt(item.juego, product, true)
+        if (artPaused()) return
+        if (!art || art.length >= 3500000) db.deferArt(item.juego, item.ref)
+        if (
+          db.coverDue(item.juego) &&
+          Number(db.ledger.game(item.juego).info.appid) === product
+        )
+          await fetchArt(item.juego, product, false)
+        if (!quitting) update()
+      } catch {
+        if (!quitting) db.deferArt(item.juego, item.ref)
+      } finally {
+        loadingArt = false
+      }
+    }, 15000)
+    app.once('will-quit', () => clearInterval(artTimer))
+    const inspectionTimer = setInterval(() => {
+      if (!quitting) checkGroups().catch(() => {})
+    }, 5000)
+    app.once('will-quit', () => clearInterval(inspectionTimer))
   }
   const priceIndex = require('./generated/instant-index.cjs').productIndex(
     path.join(app.getPath('userData'), 'instant-products-v2.txt'),
     () => quitting || db.preferences().offline || !!db.active(),
   )
   app.once('will-quit', () => priceIndex.close())
-  async function instantPrice(id, url) {
+  async function instantPrice(id, url, automatic = false) {
     const row = discover.lookup(id)
     if (!row) throw Error('Juego desconocido.')
+    if ((db.preferences().market || 'ES') !== 'ES')
+      throw Error(
+        'Instant Gaming se verifica para España. Cambia la región en Ajustes.',
+      )
     const key = 'price-ig-' + id
     const saved = db.ledger.meta(key)
     if (checkingPrices.has(id)) throw Error('Consulta en curso.')
@@ -806,12 +893,17 @@ async function launch() {
       db.ledger.set(key, { disabled: true })
       return null
     }
-    const { quote, productURL } = require('./generated/instant.cjs')
-    const product = url ? productURL(url) : saved?.url
-    if (saved?.disabled && !url) return null
+    const {
+      quote,
+      productURL,
+      resolveOffer,
+    } = require('./generated/instant.cjs')
+    const product = automatic ? undefined : url ? productURL(url) : saved?.url
+    if (saved?.disabled && !url && !automatic) return null
     if (
       saved?.url &&
       saved.url === product &&
+      (!url || saved.manual) &&
       saved.name === row.name &&
       Date.now() - saved.checked < 3600000
     )
@@ -820,23 +912,31 @@ async function launch() {
       throw Error('Consulta en pausa durante una partida o en modo local.')
     checkingPrices.add(id)
     try {
-      const candidates = product ? [product] : await priceIndex.find(row.name)
-      let answer, lastError
-      for (const matched of candidates) {
-        if (quitting || db.preferences().offline || db.active()) return null
-        try {
-          const checked = await quote(matched, row.name)
-          answer = checked
-          if (checked.price !== null) break
-        } catch (e) {
-          lastError = e
-        }
-      }
+      const manual = !automatic && (!!url || !!saved?.manual)
+      const answer = await resolveOffer(
+        product,
+        manual,
+        () => priceIndex.find(row.name),
+        (url) => quote(url, row.name),
+        () => quitting || db.preferences().offline || !!db.active(),
+      )
       if (!answer) {
-        if (lastError) throw lastError
+        if (automatic && saved?.manual)
+          throw Error(
+            'Sin coincidencia automática. Se conserva tu ficha manual.',
+          )
+        if (automatic && !quitting && !db.preferences().offline && !db.active())
+          db.ledger.set(key, null)
         return null
       }
-      const result = { ...answer, name: row.name }
+      const result = {
+        ...answer,
+        name: row.name,
+        manual,
+        region: 'ES',
+        currency: 'EUR',
+        product: id,
+      }
       if (
         !quitting &&
         !db.preferences().offline &&
@@ -848,7 +948,76 @@ async function launch() {
       checkingPrices.delete(id)
     }
   }
+  const dlc = require('./generated/dlc.cjs')
+  const pendingDlc = new Map()
+  async function gameContent(id) {
+    const appid = db.steamProduct(id)
+    if (!appid)
+      throw Error('Vincula el juego con Steam para ver sus contenidos.')
+    if (pendingDlc.has(appid)) return pendingDlc.get(appid)
+    const task = (async () => {
+      const folder = test
+        ? undefined
+        : (await manifests()).get('steam:' + appid)
+      const local = await dlc.local(appid, folder)
+      const key = 'dlc-' + appid
+      let cache = db.ledger.meta(key)
+      const offline = test || db.preferences().offline
+      if (!offline && !quitting) {
+        const fresh = await dlc.refresh(
+          appid,
+          !!local,
+          achController.signal,
+          cache,
+        )
+        if (quitting || db.steamProduct(id) !== appid)
+          throw Error('La ficha ha cambiado.')
+        if (
+          fresh &&
+          !db.preferences().offline &&
+          (fresh.at !== cache?.at || fresh.mappedAt !== cache?.mappedAt)
+        ) {
+          db.ledger.set(key, fresh)
+          cache = fresh
+        }
+      }
+      if (quitting || db.steamProduct(id) !== appid)
+        throw Error('La ficha ha cambiado.')
+      const owned = new Set(
+        (db.ledger.meta('owned') || []).map((x) => String(x.id)),
+      )
+      const marked = new Set(db.ledger.meta('dlc-personal-' + appid) || [])
+      return {
+        at: cache?.at || null,
+        offline,
+        local: !!local,
+        items: dlc.combine(cache, local, owned, marked),
+      }
+    })()
+    pendingDlc.set(appid, task)
+    try {
+      return await task
+    } finally {
+      pendingDlc.delete(appid)
+    }
+  }
+  const decorated = new WeakMap()
+  let mediaSelection
+  let lastState,
+    revision = 0
   async function handle(action, p = {}) {
+    if (action === 'gameContent') return gameContent(p.id)
+    if (action === 'markContent') return db.markContent(p.id, p.extra, p.marked)
+    if (action === 'overview') return db.overview()
+    if (action === 'archivePage') return db.archivePage(p)
+    if (action === 'medalPage') return db.medalPage(p.ids)
+    if (action === 'sessionPage') return db.sessionPage(p.id, p.time, p.before)
+    if (action === 'medalDetails') return db.medalDetails(p.id)
+    if (action === 'historyPage')
+      return db.historyPage(
+        p.id,
+        Number.isSafeInteger(p.before) ? p.before : null,
+      )
     if (action === 'themeAlbum') {
       db.ledger.game(p.id)
       db.ledger.set('theme-albums', {
@@ -858,11 +1027,17 @@ async function launch() {
       return
     }
     if (action === 'achievementGroups') return checkGroups(p.id)
-    if (action === 'steamPrice')
-      return !db.active() && !db.preferences().offline
-        ? discover.refreshOffers(p.ids)
-        : null
-    if (action === 'instantPrice') return instantPrice(p.id, p.url)
+    if (action === 'steamPrice') {
+      if (db.active() || db.preferences().offline) return null
+      const offers = await discover.refreshOffers(p.ids)
+      return {
+        ...offers,
+        status: Object.fromEntries(
+          p.ids.map((id) => [id, discover.lookup(id)?.priceStatus]),
+        ),
+      }
+    }
+    if (action === 'instantPrice') return instantPrice(p.id, p.url, p.automatic)
     if (test && action === 'discoverTest')
       return process.argv.includes('--descubrir')
     if (action === 'discover') return discover.list(p.focus)
@@ -896,7 +1071,7 @@ async function launch() {
           if (refreshing) throw Error('Ya se está iniciando un juego.')
           refreshing = true
           try {
-            const info = (await inspectGames([g])).get(g.id)
+            const info = (await inspectGames([g], true)).get(g.id)
             if (info?.status !== 'installed') {
               restart()
               throw Error(
@@ -949,7 +1124,9 @@ async function launch() {
           db.configure(g.id, { ...spec, folder, ignore: false })
         } else {
           const next = launchers.config(p.mode, p.code)
-          db.configure(g.id, { ...next, folder: spec.folder })
+          if (spec.mode !== next.mode || spec.code !== next.code) {
+            db.changeInstallation(g.id, next)
+          } else db.configure(g.id, { ...next, folder: spec.folder })
         }
         restart()
         return
@@ -991,6 +1168,30 @@ async function launch() {
     }
     if (action === 'trophyModel')
       return fs.promises.readFile(path.join(__dirname, 'assets', 'eclipse.glb'))
+    if (action === 'localTheme') {
+      if (
+        db.removed(p.id) ||
+        db.preferences().mute ||
+        db.preferences().noHoverMusic
+      )
+        return null
+      const rows = db.songs(p.id).filter((row) => fs.existsSync(row.ruta))
+      const picked = db.localPreference(p.id)
+      if (picked)
+        return rows.find((row) => row.id === Number(picked))?.id || null
+      const album = db.ledger.meta('theme-albums')?.[p.id]
+      if (!album || db.preferences().offline || !rows.length) return null
+      const tracks = await music.tracks(album).catch(() => [])
+      for (const t of tracks.sort((a, b) => b.popularity - a.popularity)) {
+        const matches = rows.filter(
+          (x) =>
+            x.nombre.normalize('NFKC').toLowerCase() ===
+            t.title.normalize('NFKC').toLowerCase(),
+        )
+        if (matches.length === 1) return matches[0].id
+      }
+      return null
+    }
     if (action === 'cardTheme') {
       const album = p.id && db.ledger.meta('theme-albums')?.[p.id]
       if (album) {
@@ -1019,12 +1220,18 @@ async function launch() {
       if (p === 57)
         for (let id = 3; id <= 6; id++)
           db.saveSteam(id, {
+            catalog: ['all'],
+            steamid: '10000000000000000',
+            appid: String(id),
             date: Date.now(),
             entries: [
               { code: 'all', name: 'Final', done: true, at: Date.now() },
             ],
           })
       db.saveSteam(1, {
+        catalog: Array.from({ length: 57 }, (_, i) => 'test' + i),
+        steamid: '10000000000000000',
+        appid: '1',
         date: Date.now(),
         entries: Array.from({ length: 57 }, (_, i) => ({
           code: 'test' + i,
@@ -1041,7 +1248,30 @@ async function launch() {
       return process.argv.includes('--movimiento')
     if (test && action === 'journeyTest')
       return process.argv.includes('--viajes')
+    if (test && action === 'trialTracks' && process.argv.includes('--musica')) {
+      for (const row of db.registrations())
+        db.song(row.id, '', 'Archivo ' + row.id)
+      return
+    }
     if (test && action === 'soundTest') return process.argv.includes('--musica')
+    if (universal && action === 'trialProgress') {
+      const stats = db.steamData(2)
+      stats.entries[5].done = true
+      stats.entries[5].at = Date.now()
+      return db.saveSteam(2, {
+        ...stats,
+        catalog: stats.entries.map((m) => m.code),
+      })
+    }
+    if (universal && action === 'search' && p.query === 'Книга')
+      return {
+        items: Array.from({ length: 20 }, (_, i) => ({
+          name: 'Книга',
+          source: 'Ensayo',
+          kind: i === 19 ? 'DLC' : 'Juego',
+          ref: 'w' + (999900 + i),
+        })),
+      }
     if (action === 'search') return catalog.search(p.query)
     if (action === 'details') {
       const match = /^s(\d+)$/.exec(p.ref)
@@ -1147,6 +1377,8 @@ async function launch() {
             'today',
             'discover',
             'offers',
+            'dlc',
+            'achievementContent',
             'clipInbox',
             'clipReview',
             'clipSmall',
@@ -1240,9 +1472,9 @@ async function launch() {
     if (action === 'advances') {
       if (p.unlink) return services.link(p.id, null)
       const r = await dialog.showOpenDialog(win, {
-        title: 'Minecraft Java · saves / mundo / advancements / UUID.json',
+        title: require('./advances.cjs').title,
         properties: ['openFile'],
-        filters: [{ name: 'Avances de Minecraft Java', extensions: ['json'] }],
+        filters: require('./advances.cjs').filters,
       })
       if (!r.canceled) return services.link(p.id, r.filePaths[0])
       return
@@ -1269,19 +1501,54 @@ async function launch() {
       return
     }
     if (action === 'state') {
-      const state = db.snapshot(),
-        momentsState = moments.snapshot()
-      for (const g of state.games)
-        g.install =
+      const start = universal && !lastState ? performance.now() : null
+      const state = db.navigation(p)
+      const fullMedia = ['stats', 'album'].includes(p.view)
+      const filter = fullMedia
+        ? null
+        : { id: p.view === 'game' ? p.id : null, memories: [] }
+      const key = [state.mediaVersion, fullMedia ? 'all' : filter.id || 0].join(
+        '/',
+      )
+      if (mediaSelection?.key !== key) {
+        if (filter) {
+          const today = new Date()
+          filter.memories = state.memories.slice(0, 4).map((m) => m.id)
+          for (const m of state.memories) {
+            if (filter.memories.length >= 7) break
+            const date = new Date(m.fecha)
+            if (
+              date.getMonth() === today.getMonth() &&
+              date.getDate() === today.getDate() &&
+              date.getFullYear() < today.getFullYear()
+            )
+              filter.memories.push(m.id)
+          }
+        }
+        mediaSelection = { key, filter }
+      }
+      const momentsState = moments.snapshot(mediaSelection)
+      const hidden = new Set(state.removedGames.map((g) => g.id))
+      if (hidden.size)
+        momentsState.clips = momentsState.clips.filter(
+          (c) => !hidden.has(c.juego),
+        )
+      const games = state.games.map((g) => {
+        const install =
           test && !liveTrial
             ? 'setup'
             : installs.get(g.id)?.status || 'checking'
-      const hidden = new Set(state.removedGames.map((g) => g.id))
-      momentsState.clips = momentsState.clips.filter(
-        (c) => !hidden.has(c.juego),
-      )
-      return {
+        const prev = decorated.get(g)
+        if (prev?.install === install) return prev
+        const row = { ...g, install, platform: platform(g) }
+        decorated.set(g, row)
+        return row
+      })
+      const response = {
         ...state,
+        games,
+        adapters: Object.entries(launchers.adapters),
+        mediaKey: key,
         moments: momentsState,
         file,
         monitorError,
@@ -1290,6 +1557,76 @@ async function launch() {
         steamStatus: steam.status(),
         notices: alerts.prefs(),
       }
+      const result = { ...response }
+      if (lastState && p?.revision === revision) {
+        for (const [key, rows] of Object.entries(response)) {
+          if (Array.isArray(rows) && rows === lastState[key]) {
+            result[key] = { changes: [], order: null }
+            continue
+          }
+          if (
+            Array.isArray(rows) &&
+            Array.isArray(lastState[key]) &&
+            rows.length === lastState[key].length &&
+            rows.every((r, i) => r === lastState[key][i])
+          ) {
+            result[key] = { changes: [], order: null }
+            continue
+          }
+          if (
+            !Array.isArray(rows) ||
+            !rows.every((x) => Number.isSafeInteger(x?.id)) ||
+            !lastState[key]
+          )
+            continue
+          const old = new Map(lastState[key].map((x) => [x?.id, x]))
+          if (old.size !== lastState[key].length) continue
+          const changes = [],
+            order = []
+          for (const row of rows) {
+            order.push(row.id)
+            if (!require('node:util').isDeepStrictEqual(row, old.get(row.id)))
+              changes.push(row)
+          }
+          if (new Set(order).size !== order.length) continue
+          result[key] = {
+            changes,
+            order:
+              old.size === rows.length &&
+              rows.every((r, i) => r.id === lastState[key][i].id)
+                ? null
+                : order,
+          }
+        }
+        result.moments = { ...momentsState }
+        const before = lastState.moments.clips,
+          after = momentsState.clips
+        if (before === after) delete result.moments.clips
+        else {
+          const old = new Map(before.map((c) => [c.id, c]))
+          const changes = after.filter(
+            (c) => !require('node:util').isDeepStrictEqual(old.get(c.id), c),
+          )
+          if (
+            !changes.length &&
+            after.length === before.length &&
+            after.every((c, i) => c.id === before[i].id)
+          )
+            delete result.moments.clips
+          else result.moments.clips = { changes, order: after.map((c) => c.id) }
+        }
+      }
+      if (start !== null)
+        console.log(
+          'Primer estado aislado',
+          Math.round(performance.now() - start),
+          'ms de proceso principal',
+          Buffer.byteLength(JSON.stringify(response)),
+          'bytes',
+        )
+      lastState = response
+      result.revision = ++revision
+      return result
     }
     if (action === 'location' && !test) {
       if (db.active())
@@ -1321,6 +1658,21 @@ async function launch() {
       fs.renameSync(temp, location)
       app.quit()
       return
+    }
+    if (action === 'portable') {
+      const dest = await dialog.showOpenDialog(win, {
+        title: 'Exportar biblioteca, clips y miniaturas',
+        properties: ['openDirectory'],
+      })
+      if (dest.canceled) return false
+      if (exporting || db.active())
+        throw Error('Termina la sesión o copia en curso.')
+      exporting = db.portable(dest.filePaths[0])
+      try {
+        return await exporting
+      } finally {
+        exporting = undefined
+      }
     }
     if (action === 'backup') {
       const result = await dialog.showSaveDialog(win, {
@@ -1394,7 +1746,9 @@ async function launch() {
       !p.offline &&
       steam.online()
     const result = action === 'prefs' ? applyPrefs(p) : db.actions[action](p)
-    if (action === 'game') restart()
+    if (action === 'game' || action === 'resolveMatch') restart()
+    if (action === 'resolveMatch' && steam.online())
+      steam.checkLibrary(true).catch(() => {})
     if (resumeSteam)
       steam.refresh().catch(() => update('No se pudo actualizar Steam.'))
     if (action === 'journal' && result) services.memory(result)
@@ -1424,6 +1778,10 @@ async function launch() {
     ) {
       db.end(s.aventura)
       stopLaunch()
+      restart()
+      syncShortcut()
+      closeDiary(s.id)
+      return
     }
     if (old.detect !== p.detect) restart()
     syncShortcut()
@@ -1483,7 +1841,17 @@ async function launch() {
     }
     restart()
   }
+  const universal =
+    test && !app.isPackaged && process.argv.includes('--universal')
+  if (universal) require('./scripts/universal-fixture.cjs')(db)
   await win.loadFile('index.html')
+  if (universal) {
+    await win.webContents.executeJavaScript(
+      fs.readFileSync(path.join(__dirname, 'scripts/universal-ui.js'), 'utf8'),
+    )
+    app.quit()
+    return
+  }
   if (liveTrial) {
     win.webContents.on('render-process-gone', (_event, info) =>
       console.log('renderer', info),
@@ -1495,6 +1863,16 @@ async function launch() {
     if (!db.snapshot().memories.some((m) => m.sesion === 1))
       throw Error('Falta el diario')
     console.log('Diario guardado en SQLite')
+    if (process.argv.includes('--captura')) {
+      const saved = db.moments.one(
+        "SELECT ms,bytes FROM momentos WHERE sesion=1 AND estado='saved' AND recuerdo IS NOT NULL",
+      )
+      if (!saved || saved.ms < 15000 || !saved.bytes)
+        throw Error(
+          'La prueba de captura terminó sin un vídeo válido en el álbum.',
+        )
+      console.log('Clip guardado', saved.ms, 'ms', saved.bytes, 'bytes')
+    }
     app.quit()
     return
   }

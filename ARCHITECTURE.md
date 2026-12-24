@@ -111,3 +111,75 @@ El cierre espera a que termine el último fragmento y activa la revisión o el d
 La vista de trofeos comprueba que el catálogo vigente esté completo y conserva las fechas históricas. Un AppID sin logros sincronizados requiere comprobar el catálogo público antes de conceder Eclipse local. La detección de grupos lee los identificadores públicos de Steam y solo asigna grupos reconocidos. Referencias de [Terraria](https://terraria.wiki.gg/wiki/Achievements), [logros de Steam de Terraria](https://steamcommunity.com/stats/105600/achievements/), [Cyberpunk 2077](https://steamcommunity.com/stats/1091500/achievements/) y [Phantom Liberty](https://www.trueachievements.com/game/Cyberpunk-2077/dlc/Phantom-Liberty).
 
 Descubrir muestra doce fichas por tanda y consulta conjuntamente hasta doce precios de Steam ES pendientes. El índice local v2 de Instant Gaming admite varias plataformas de PC y verifica hasta cuatro candidatos por título. Comprueba nombre, activación, región declarada, divisa y disponibilidad de la ficha antes de mostrarla.
+
+## B01 · Lectura por juego y por revisión
+
+La navegación de Electron utiliza `db.navigation()`. Las lecturas de diagnóstico mediante `db.snapshot()` permanecen disponibles para pruebas y compatibilidad. La primera petición obtiene datos de navegación de cada ficha, el tiempo acumulado y el último registro por aventura, las sesiones que necesitan atención y una selección de recuerdos recientes, aniversarios e imágenes. Los clips pendientes siguen visibles para poder terminar una revisión. El progreso agregado de SQLite excluye códigos retirados y objetivos archivados. La ficha solicita sus medallas y su diario. La apertura visual conserva el gesto del clic aunque la respuesta siga en tránsito.
+
+`navigation.cjs` crea disparadores y una tabla TEMP en la conexión de trabajo. Las invalidaciones se revierten junto con la escritura. Un latido que solo modifica pulso no invalida el historial. Las escrituras de progreso identifican el juego afectado. Las proyecciones auxiliares se guardan por tabla y se renuevan al cambiar sus dependencias. Se invalida la caché completa en cambios de identidad de cuenta, exclusiones o escrituras externas detectadas por `PRAGMA data_version`. Las conexiones se cierran con la base y no hay migración de esquema para B01. Al añadir tablas o nuevas claves de trophy_meta, revisar las dependencias de lectura y probar una escritura, una retirada y un rollback.
+
+El proceso principal mantiene una revisión de referencia. Si el cliente comparte esa revisión, recibe cambios por ID y, si hace falta, el orden nuevo. Si está desfasado, recibe la proyección solicitada completa para evitar combinar revisiones incompatibles. La ficha usa páginas de 50 sesiones con cursor de fecha e ID. La colección global calcula estadísticas y mantiene el índice compacto en el proceso principal bajo demanda. La consulta de detalles tiene un máximo de 40 filas por página y aplica los mismos filtros que la vitrina.
+
+Las consultas globales siguen teniendo un coste. Estadísticas requiere los intervalos de las sesiones, el álbum completo requiere sus recuerdos y clips y el primer acceso al archivo global construye su índice. Un filtro nuevo puede recorrer ese índice. El intercambio de diferencias reduce el tráfico de la interfaz, sin garantizar coste constante para todas las operaciones.
+
+## Descubrir y afinidad incremental
+
+Cada instancia de Descubrir mantiene dos clasificadores independientes en memoria para candidatos y selección editorial. Cada uno conserva solo la última consulta. Si coinciden el historial ponderado y el foco, reutiliza el índice y las puntuaciones de candidatos con los mismos atributos. Al cambiar las reglas de afinidad, revisar también la clave de candidato. Los pesos temporales se actualizan al consultar tras un minuto o un retroceso del reloj. Se revisan siempre la propiedad, los nombres duplicados, las ofertas y el orden global. Un cambio de preferencias que afecte al historial exige recalcular las afinidades.
+
+## Clasificación automática de logros por contenido
+
+La identidad se obtiene de productos y del catálogo sincronizado. El proceso principal llama al inspector de src/group-queue.cts cada cinco segundos y al entrar en la vitrina. Procesa una ficha por turno. Omite juegos eliminados, pausas sin conexión y partidas activas. La tabla temporal group_due guarda únicamente las fechas y la revisión del proveedor. Se reconstruye desde trophy_meta y se actualiza mediante disparadores locales. No hay migración de la biblioteca.
+
+La revisión 3 de src/achievement-groups.cts lee los grupos públicos de Steam Community y cruza códigos exactos con el catálogo activo. Si quedan huecos, consulta GetAchievementGroups de Steam Hunters únicamente por AppID. La relación de un DLC con el juego se contrasta con fullgame.appid cuando existe ficha. Se comprueban hasta dos fichas por turno y se reutiliza el resultado durante 30 días. Las descripciones explícitas del editor pueden precisar una expansión. Se conserva la fuente y el nivel de confianza. Las dos guías históricas de src/group-evidence.cts solo aportan respaldo y las correcciones personales prevalecen.
+
+Una consulta completa se renueva en 24 horas. Los fallos de consulta y el enriquecimiento pendiente se reintentan en una hora. Un cambio de catálogo adelanta la revisión y descarta las respuestas anteriores en curso. Los logros sin grupo explícito quedan sin clasificar. Las fichas manuales sin identificador externo conservan sus retos locales y admiten correcciones. La clasificación no concede logros ni cambia los requisitos de Eclipse.
+
+## Cruce de grupos con PlayStation · revisión 4
+
+El inspector lee nombres y descripciones públicos de Steam en inglés antes de consultar [PSRay](https://psray.net/docs/api?lang=en) cuando quedan huecos. src/psray.cts usa los dos recursos públicos de búsqueda y detalle de trofeos. Solo comunica el nombre de la tienda de Steam y el ID del conjunto público. Descarta los datos de jugadores y no requiere una cuenta de PSN. El límite de respuesta es de 5 MB por consulta con un plazo de 8,5 segundos. Cada inspector aplica las pausas de los proveedores por separado.
+
+Se elige un candidato por título, cercanía de tamaño y plataforma. Se validan identidad NPWR, plataforma, idioma, grupos y total. El cruce exige una pareja única de nombre y descripción en los dos catálogos. Se normalizan signos y fórmulas explícitas de obtención de todos los logros. El mínimo es tres parejas y el 50 % del catálogo menor. Para buscar una remasterización por título sin sufijo se exige el 95 % del catálogo mayor. Un platino nunca añade filas al catálogo de Steam.
+
+Los grupos de Steam, los de Steam Hunters y las guías locales retienen prioridad frente a PSRay. Solo el grupo default se interpreta como juego base. Si el título de un grupo adicional no identifica el tipo de contenido, la interfaz conserva el nombre bajo Sin clasificar. Las correcciones personales prevalecen siempre. Se registra el conjunto, la plataforma, el grupo y el trofeo para cada cruce aplicado.
+
+La caché de equivalencias usa una huella de los nombres, descripciones y códigos públicos. Dura 30 días con coincidencias y 7 sin ellas y se invalida si cambia el catálogo. Las respuestas fallidas entran en la ruta de reintento y conservan la evidencia anterior. No se inicia un barrido independiente de PSRay.
+
+## Contenido adicional de Steam
+
+La acción gameContent resuelve el AppID desde productos en el proceso principal. Solo se consulta al abrir Más acciones → DLC y expansiones. src/dlc.cts valida el catálogo español de Steam (dlcforapp) y reutiliza sus nombres e identificadores durante 24 horas. Si el manifiesto local está disponible y hay contenido, consulta la [API pública de SteamCMD](https://www.steamcmd.net/) por AppID para relacionar depósitos y DLC durante siete días. Las respuestas están limitadas a 6 MB, sin redirecciones, con seis segundos por solicitud. El modo sin conexión conserva el catálogo local.
+
+InstalledDepots solo aporta evidencia de archivos de un DLC si existe una relación explícita con su AppID. Se ignoran paquetes compartidos sin atribución y paquetes en preparación. DisabledDLC tiene prioridad como indicación de desactivación. Los datos se leen desde las bibliotecas de Steam detectadas, sin exponer rutas al renderizador.
+
+El campo listed representa la aparición del AppID en la última biblioteca sincronizada. Las marcas personales se guardan aparte en trophy_meta por producto y se validan en el proceso principal. Ninguna señal modifica el progreso, los requisitos de Eclipse ni la instalación. [CheckAppOwnership](https://partner.steamgames.com/doc/webapi/ISteamUser?l=english#CheckAppOwnership) exige credenciales de editor, por lo que la integración no acredita licencias permanentes ni detecta todas las compras.
+
+## Afinidad y diario de sesiones
+
+Descubrir y Jugar hoy comparten el perfil de discovery.profile. Una consulta agrupa sesiones cerradas por juego, con todos sus recorridos. Se omiten aperturas menores de dos minutos salvo valoración explícita. Los días distintos usan la fecha local. El tiempo de juego combina el diario y las horas previas sin duplicar la estimación de Steam. La impresión media de las ocho últimas sesiones puntuadas se suaviza con dos valores neutros. La consulta no lee los textos de los recuerdos. No se envían puntuaciones ni impresiones al catálogo.
+
+La nota global inferior a cinco y el abandono explícito producen pesos negativos. Los favoritos, la finalización, la frecuencia, el tiempo y las impresiones positivas refuerzan la evidencia. La ficha y Jugar hoy explican las señales disponibles del juego más afín. Otra propuesta mantiene el primer puesto y puede adelantar una alternativa de otro estudio o saga entre las próximas cinco posiciones si su afinidad se diferencia en cinco puntos como máximo. La ordenación de Descubrir se conserva.
+
+## Consulta de precios de Instant Gaming
+
+El índice considera variantes de apóstrofos y del signo &. Las páginas deben coincidir en título normalizado, edición y plataforma de PC. Se valida el sufijo completo de la URL para evitar confundir un nombre con el DRM o aceptar regiones incompatibles. Un error de descarga sin índice local se comunica como indisponibilidad. Una ficha automática caducada o agotada permite consultar alternativas con un máximo de cuatro fichas distintas en total. Las elecciones manuales se mantienen hasta una acción explícita. Buscar automáticamente permite volver al índice desde el editor.
+
+## Arte de biblioteca de Steam
+
+El catálogo resuelve portadas y fondos por AppID. Prioriza la portada de doble resolución y el panorama de biblioteca. Valida el origen, la ruta, la identidad de la ficha y las dimensiones tras decodificar con Electron. Si falla el arte principal, prueba otra distribución de Steam y los recursos de la ficha. Las peticiones concurrentes del mismo formato y producto comparten trabajo. El resultado en memoria caduca en una hora y los fallos en un minuto.
+
+El protocolo de álbum prefiere la copia local. Las descargas de la biblioteca y la cola comparten cuatro plazas. La cola consulta cada 15 segundos un candidato pendiente, caducado o importado sin fondo. Se pausa en modo sin conexión y durante las partidas. Los fondos fallidos se reintentan pasada una hora. En cada renovación se comprueba también la portada del mismo producto. Una portada ausente puede descargarse al mostrar su tarjeta.
+
+Las portadas automáticas usan juegos.portada y una marca autoCover por juego en trophy_meta. La edición manual retira la marca en la misma transacción. Las cuotas de 96 MiB de portadas y 128 MiB de fondos cuentan los datos codificados y solo afectan a imágenes automáticas. Al retirar un fondo por cuota se conserva la referencia con fecha renovada para evitar volver a descargarlo inmediatamente en segundo plano. La ficha puede recuperarlo bajo demanda. Sin migración de esquema.
+
+## Sesiones abiertas desde Steam y reintentos de clips
+
+ProcessWatch recibe los AppID instalados de la biblioteca visible, excluye asociaciones ambiguas y omite los productos con detección desactivada. Limita la observación de procesos a la sesión de Windows del proceso principal. Solo consulta las marcas Running de Steam si encuentra el cliente en esa sesión. La lectura del registro es local y no requiere credenciales. Si faltan esas marcas sigue disponible la detección por ruta.
+
+El seguimiento distingue las aperturas desde Jugar, la detección del ejecutable y la señal externa de Steam. Jugar inicia el registro tras aceptar el lanzamiento. Una ruta conocida identifica la sesión en una lectura. Si solo se dispone de Steam se esperan dos lecturas consecutivas con el mismo juego sin ambigüedad. La señal y la ruta se deduplican por juego local. Se cierra tras dos ausencias consecutivas. El registro de tiempo no concede permisos de vídeo. Una suspensión cierra la sesión y aplaza el diario hasta la reanudación con el escritorio desbloqueado.
+
+Los clips sorpresa exigen autorización para el ejecutable y foco estable. Un fragmento interrumpido vuelve a sortear la espera inicial de 8 a 24 segundos de tiempo elegible. Los fallos del grabador mantienen además la pausa progresiva. Una tarea cancelada de la sesión anterior no debe imponer esa pausa a la nueva.
+
+## Clasificación de logros · revisión 5
+
+La cola vuelve a evaluar las entradas antiguas. Solo se confirma la ausencia de logros si la tienda identifica un juego publicado sin indicios de logros y la Comunidad Steam devuelve un esquema vacío del mismo producto con versión y hash cero. El catálogo sincronizado y la guía verificada impiden deducir ausencia. Si falla la renovación se conserva la procedencia anterior para mantener un Eclipse local ya obtenido. Una primera consulta fallida no permite concederlo. La aparición de un catálogo oficial sustituye el criterio local.
+
+La comprobación de contenido atiende dos productos por turno. Se consultan antes los que no han tenido oportunidad y se rotan los fallidos. Un producto padre incompatible invalida también la etiqueta anterior en caché. Los filtros de la vitrina se aplican al catálogo de la ficha y las cifras de cada grupo mantienen el total completo aunque se busque un logro. Véase [informe de cobertura](docs/LOGROS_REVISION_5.md).

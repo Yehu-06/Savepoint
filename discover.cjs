@@ -1,18 +1,9 @@
-const { affinity, shortlist } = require('./affinity.cjs')
+const { createRanker, shortlist } = require('./affinity.cjs')
 const { safeImage } = require('./catalog.cjs')
 
-const seed = [
-  367520, 1145360, 1030300, 413150, 1245620, 1091500, 1086940, 230410, 646570,
-  504230, 105600, 753640, 220, 620, 881100, 588650, 1593500, 2161700, 632470,
-  268910, 1057090, 292030, 242760, 1966720, 400, 814380, 108600, 570, 960090,
-  2231380, 440, 812140, 2050650, 427520, 1794680, 219150, 391540, 1062520,
-  1174180, 557340, 205100, 1092790, 1203620, 1623730, 1172470, 275850, 1426210,
-  892970, 526870, 2073850, 264710, 289070, 2358720, 311690, 480490, 294100,
-  1817070, 1284210, 2379780, 1282100, 1240440, 252490, 1599020, 1151640, 221100,
-  976730, 990080, 1172620, 322330, 1054490, 1817230,
-]
+const { seed } = require('./editorial.json')
 const hour = 3600000
-function storage({ db, run, one, all, unpack }) {
+function storage({ db, run, one, all, unpack, removedIds = () => new Set() }) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS discovery(id INTEGER PRIMARY KEY, payload TEXT NOT NULL, signal TEXT)',
   )
@@ -30,16 +21,48 @@ function storage({ db, run, one, all, unpack }) {
       ),
     mark: (id, s) =>
       run('UPDATE discovery SET signal=? WHERE id=?', s || null, id),
-    profile: () =>
-      unpack(
+    profile: () => {
+      const hidden = removedIds()
+      return unpack(
         all(
-          `SELECT j.id,j.titulo,j.info,COALESCE(SUM(s.fin-s.inicio),0) ms,MAX(s.inicio) last FROM juegos j LEFT JOIN aventuras a ON a.juego=j.id LEFT JOIN sesiones s ON s.aventura=a.id GROUP BY j.id`,
+          `WITH played AS (
+           SELECT a.juego,s.id,s.inicio,max(0,s.fin-s.inicio) elapsed,
+           CASE d.animo WHEN 'Genial' THEN 2 WHEN 'Bien' THEN 1 WHEN 'Normal' THEN 0
+           WHEN 'Regular' THEN -1 WHEN 'Mal' THEN -2 END mood
+           FROM sesiones s JOIN aventuras a ON a.id=s.aventura
+           LEFT JOIN diario d ON d.sesion=s.id
+           WHERE s.fin IS NOT NULL AND s.fin>=s.inicio
+          ), activity AS (
+           SELECT juego,sum(elapsed) ms,max(inicio) last,
+           count(DISTINCT date(inicio/1000,'unixepoch','localtime')) playDays
+           FROM played WHERE elapsed>=120000 OR mood IS NOT NULL GROUP BY juego
+          ), reviews AS (
+           SELECT juego,mood,row_number() OVER(PARTITION BY juego ORDER BY inicio DESC,id DESC) n
+           FROM played WHERE mood IS NOT NULL
+          ), feedback AS (
+           SELECT juego,count(*) rated,sum(mood) points,sum(mood>0) enjoyed FROM reviews WHERE n<=8 GROUP BY juego
+          )
+          SELECT j.id,j.titulo,j.info,coalesce(a.ms,0) ms,a.last,coalesce(a.playDays,0) playDays,
+          coalesce(f.rated,0) rated,coalesce(f.points,0) points,coalesce(f.enjoyed,0) enjoyed
+          FROM juegos j LEFT JOIN activity a ON a.juego=j.id LEFT JOIN feedback f ON f.juego=j.id ORDER BY j.id`,
         ),
-      ),
+      ).filter((g) => !hidden.has(g.id))
+    },
   }
 }
 const validId = (n) => Number.isSafeInteger(n) && n > 0
-function providers({ client, secret, request = fetch } = {}) {
+function market(code) {
+  const currencies = { ES: 'EUR', FR: 'EUR', DE: 'EUR', GB: 'GBP', US: 'USD' }
+  const region = Object.hasOwn(currencies, code) ? code : 'ES'
+  return { region, currency: currencies[region] }
+}
+function providers({
+  client,
+  secret,
+  request = fetch,
+  region = () => 'ES',
+} = {}) {
+  const marketNow = () => market(region())
   let next = 0,
     token,
     until = 0,
@@ -74,7 +97,9 @@ function providers({ client, secret, request = fetch } = {}) {
   }
   async function featured() {
     const f = await json(
-      'https://store.steampowered.com/api/featuredcategories?cc=ES&l=spanish',
+      'https://store.steampowered.com/api/featuredcategories?cc=' +
+        marketNow().region +
+        '&l=spanish',
     )
     return ['specials', 'top_sellers', 'new_releases']
       .flatMap((k) => f[k]?.items || [])
@@ -83,20 +108,32 @@ function providers({ client, secret, request = fetch } = {}) {
   }
   async function priceBatch(ids) {
     if (!ids.length || ids.length > 12 || !ids.every(validId)) return {}
+    const place = marketNow()
     const reply = await json(
       'https://store.steampowered.com/api/appdetails?appids=' +
         ids.join(',') +
-        '&cc=ES&filters=price_overview',
+        '&cc=' +
+        place.region +
+        '&filters=price_overview',
     )
     return Object.fromEntries(
-      ids.map((id) => [id, priceValue(id, reply[id]?.data?.price_overview)]),
+      ids.map((id) => [
+        id,
+        priceValue(id, reply[id]?.data?.price_overview, place),
+      ]),
     )
   }
-  function priceValue(id, p) {
-    if (p?.currency !== 'EUR' || !Number.isSafeInteger(p.final) || p.final < 0)
+  function priceValue(id, p, place) {
+    if (
+      p?.currency !== place.currency ||
+      !Number.isSafeInteger(p.final) ||
+      p.final < 0
+    )
       return
     return {
       name: 'Steam',
+      ...place,
+      product: id,
       price: p.final,
       original: p.initial,
       cut: p.discount_percent,
@@ -106,10 +143,13 @@ function providers({ client, secret, request = fetch } = {}) {
     }
   }
   async function game(id) {
+    const place = marketNow()
     const r = await json(
       'https://store.steampowered.com/api/appdetails?appids=' +
         id +
-        '&cc=ES&l=spanish',
+        '&cc=' +
+        place.region +
+        '&l=spanish',
     )
     const g = r[id]?.data
     if (
@@ -123,7 +163,7 @@ function providers({ client, secret, request = fetch } = {}) {
     const p = g.price_overview,
       price = g.is_free
         ? 0
-        : p?.currency === 'EUR' && Number.isInteger(p.final)
+        : p?.currency === place.currency && Number.isInteger(p.final)
           ? p.final
           : null
     const summary = await json(
@@ -158,6 +198,8 @@ function providers({ client, secret, request = fetch } = {}) {
           : [
               {
                 name: 'Steam',
+                ...place,
+                product: id,
                 price,
                 original: g.is_free ? 0 : p.initial,
                 cut: g.is_free ? 0 : p.discount_percent,
@@ -212,6 +254,7 @@ function providers({ client, secret, request = fetch } = {}) {
     featured,
     game,
     priceBatch,
+    marketNow,
 
     times: client && secret && times,
     close() {
@@ -221,6 +264,8 @@ function providers({ client, secret, request = fetch } = {}) {
   }
 }
 function discovery(store, api, art) {
+  const rank = createRanker()
+  const rankSeed = createRanker()
   let queue = [],
     pending,
     featured = [],
@@ -235,7 +280,7 @@ function discovery(store, api, art) {
       signals = Object.fromEntries(rows.map((r) => [r.id, r.signal]))
     cache.clear()
     for (const r of rows) cache.set(r.id, r)
-    const ranked = affinity(rows, store.profile(), signals, focus)
+    const ranked = rank(rows, store.profile(), signals, focus)
     return {
       focusName: cache.get(focus)?.name,
       rows: ranked.map((r) => ({
@@ -244,7 +289,11 @@ function discovery(store, api, art) {
           .filter(
             (d) =>
               d.name === 'Steam' &&
-              Date.now() - r.checked < hour &&
+              (d.product == null || d.product === r.id) &&
+              (!api.marketNow ||
+                ((d.region || 'ES') === api.marketNow().region &&
+                  (d.currency || 'EUR') === api.marketNow().currency)) &&
+              Date.now() - (d.at ?? r.checked) < hour &&
               (!d.expiry || d.expiry > Date.now()),
           )
           .sort((a, b) => a.price - b.price)
@@ -268,13 +317,14 @@ function discovery(store, api, art) {
     const rowsOnDisk = store.rows(),
       profile = store.profile()
     const signals = Object.fromEntries(rowsOnDisk.map((r) => [r.id, r.signal]))
-    const ranked = shortlist(seed, profile, signals, focus)
+    const ranked = shortlist(seed, profile, signals, focus, rankSeed)
     const owned = new Set(profile.map((g) => Number(g.info.appid)))
     const stale = rowsOnDisk.filter((r) => Date.now() - r.checked >= hour)
     const wishes = stale.filter((r) => r.signal === 'wish').map((r) => r.id)
     queue = [
       ...new Set([
         ...wishes,
+        ...featured.filter((id) => !cache.has(id)).slice(0, 1),
         ...ranked.flatMap((id, i) =>
           i % 3 === 2 ? [id, featured[Math.floor(i / 3)]] : [id],
         ),
@@ -348,14 +398,40 @@ function discovery(store, api, art) {
     async refreshOffers(ids) {
       const known = [...new Set(ids)].filter((id) => cache.has(id))
       if (!known.length || closed) return {}
-      const offers = await api.priceBatch(known).catch(() => ({}))
+      const place = api.marketNow?.()
+      const offers = await api.priceBatch(known).catch(() => null)
+      if (place && api.marketNow().region !== place.region) return {}
       if (closed) return {}
       const values = {}
       for (const id of known) {
         const row = cache.get(id),
-          offer = offers[id]
-        if (!row || !offer) continue
-        const fresh = { ...row, checked: offer.at, offers: [offer] }
+          offer = offers?.[id]
+        if (!row) continue
+        const others = row.offers
+          .filter(
+            (d) =>
+              d.name === 'Steam' &&
+              (d.region || 'ES') !== (place?.region || 'ES') &&
+              Date.now() - (d.at ?? row.checked) < hour,
+          )
+          .map((d) => ({ ...d, at: d.at ?? row.checked }))
+        if (!offer) {
+          const stale = {
+            ...row,
+            offers: offers ? others : row.offers,
+            priceStatus: offers ? 'missing' : 'error',
+            attempted: Date.now(),
+          }
+          cache.set(id, stale)
+          store.put(stale)
+          continue
+        }
+        const fresh = {
+          ...row,
+          priceStatus: offer.price === 0 ? 'free' : 'priced',
+          checked: offer.at,
+          offers: [offer, ...others],
+        }
         cache.set(id, fresh)
         store.put(fresh)
         const { url, ...value } = offer
@@ -398,4 +474,4 @@ function discovery(store, api, art) {
     },
   }
 }
-module.exports = { providers, storage, discovery }
+module.exports = { market, providers, storage, discovery }

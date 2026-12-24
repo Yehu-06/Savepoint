@@ -447,7 +447,7 @@ function chooseJourney() {
     <button class="journeyOpen" type="button" data-act="chooseAdventure" data-id="${a.id}">${image}
     <span><small>${last ? when(last.inicio) : 'NUEVA AVENTURA'}${a.id === pathId ? ' · ACTUAL' : ''}</small>
     <strong>${esc(a.nombre)}</strong><span>${esc([info.personaje, info.clase, info.estado].filter(Boolean).join(' · '))}</span>
-    <time>${duration(total(sessions(a.id)))} · ${memories(a.id).length} recuerdos</time></span>${icon('chevron-right')}</button>
+    <time>${duration(pathTime(a.id))} · ${memories(a.id).length} recuerdos</time></span>${icon('chevron-right')}</button>
     ${btn('pinJourney', g.elegida === a.id ? 'Quitar como predeterminada' : 'Fijar para el registro automático', 'pin', a.id, g.elegida === a.id ? 'on' : 'link')}
     </article>`
     })
@@ -656,6 +656,7 @@ function storyView() {
   const events = []
   const games = new Map(data.games.map((g) => [g.id, g]))
   const adventures = new Map(data.paths.map((a) => [a.id, a]))
+  const consumed = new Map()
   function add(kind, row, date, title, action) {
     const a = adventures.get(row.aventura || row.adventure),
       g = games.get(row.juego || a?.juego)
@@ -666,9 +667,12 @@ function storyView() {
       (storyType && kind !== storyType)
     )
       return
+    // Sessions, memories and medals already arrive ordered by descending timestamp.
+    if (kind !== 'letter' && (consumed.get(kind) || 0) > storyLimit) return
+    consumed.set(kind, (consumed.get(kind) || 0) + 1)
     events.push({ kind, row, date, title, action, a, g })
   }
-  for (const s of data.sessions)
+  for (const s of data.events || data.sessions)
     add(
       'session',
       s,
