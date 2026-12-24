@@ -154,14 +154,26 @@ function requestTheme(g, item) {
       const favorite = data.favorites.find(
         (x) => x.juego === g.id && x.pista === +roomPrefs(g).song,
       )
-      const track =
-        favorite?.datos || (await call('cardTheme', { query: g.titulo }))
-      if (!valid()) return
-      if (!track) return stopCardMusic()
-      state.title = track.title || g.titulo
-      cardAudio.volume = 0
-      cardAudio.src = 'album://sample/' + track.id
-      await cardAudio.play()
+      const exclude = []
+      let played = false
+      for (let i = 0; i < 3 && valid(); i++) {
+        const track =
+          (i === 0 && !g.themeAlbum && favorite?.datos) ||
+          (await call('cardTheme', { id: g.id, query: g.titulo, exclude }))
+        if (!valid()) return
+        if (!track || exclude.includes(track.id)) break
+        state.title = track.title || g.titulo
+        cardAudio.volume = 0
+        cardAudio.src = 'album://sample/' + track.id
+        try {
+          await cardAudio.play()
+          played = true
+          break
+        } catch {
+          exclude.push(track.id)
+        }
+      }
+      if (!played) throw Error('Muestra no disponible')
       if (state !== cardRequest) return
       fadeTheme(0.32, 210)
       state.item?.classList.add('cardPlaying')

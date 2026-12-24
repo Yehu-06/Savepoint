@@ -21,13 +21,15 @@ internal static class ProcessWatch {
     static void Main() {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var roots=new List<string>();
+        uint steamId=0;
         string line;
         while ((line = Console.ReadLine()) != null)
         {
             string item=Encoding.UTF8.GetString(Convert.FromBase64String(line));
-            if(item.StartsWith("@"))roots.Add(item.Substring(1));else names.Add(item);
+            if(item.StartsWith("#"))uint.TryParse(item.Substring(1),out steamId);
+            else if(item.StartsWith("@"))roots.Add(item.Substring(1));else names.Add(item);
         }
-        if (names.Count == 0 && roots.Count==0) return;
+        if (names.Count == 0 && roots.Count==0 && steamId==0) return;
         using (var parent = Process.GetProcessById(int.Parse(Environment.GetEnvironmentVariable("SAVEPOINT_PID")))) {
             do {
                 var paths = new HashSet<string>();
@@ -56,6 +58,12 @@ internal static class ProcessWatch {
                         } finally { CloseHandle(handle); }
                     } catch (System.ComponentModel.Win32Exception) {} catch (InvalidOperationException) { /* Process already exited. */ }
                 }
+                if(steamId>0)try{
+                    using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\Apps\"+steamId)){
+                        if(key!=null && Object.Equals(key.GetValue("Running"),1))
+                            paths.Add(Convert.ToBase64String(Encoding.UTF8.GetBytes("#"+steamId)));
+                    }
+                }catch(UnauthorizedAccessException){}catch(System.IO.IOException){}
                 Console.WriteLine(string.Join(",", paths));
             } while (!parent.WaitForExit(3000));
         }

@@ -152,13 +152,21 @@
     $('dialog').close()
     await new Promise((resolve) => setTimeout(resolve, 200))
     await refresh()
-    await momentAction('review', 1)
+    await reviewSession(1)
     assert(reviewState.list.filter((c) => c.elegido).length === 2, 'Borrador')
     await momentAction('save')
     assert(
       kept().length === 2 && data.memories.length === 2,
       'Confirmación ' + $('#error')?.textContent,
     )
+    assert(
+      $('dialog').open &&
+        $('form').elements.animo &&
+        document.querySelectorAll('.journalStrip img').length === 2,
+      'Diario tras la selección',
+    )
+    await snap('sessionDiary')
+    $('dialog').close()
     await momentAction('album')
     assert(
       kept().some((c) => c.titulo === 'Mi primer clip'),
@@ -994,7 +1002,7 @@
   }
   await send()
   assert(gameId === 1, 'creación')
-  assert(document.querySelector('[data-act=playGame]'), 'Jugar disponible')
+  assert(document.querySelector('[data-act=launchSetup]'), 'Configurar inicio')
   await action('playGame', 1)
   set('mode', 'steam')
   set('code', '1234')

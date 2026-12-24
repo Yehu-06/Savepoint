@@ -1160,3 +1160,41 @@ body[data-page='home'] .scene small {
 .goalOption:focus-within {
   border-color: var(--mint);
 }
+
+.notInstalled {
+  position: absolute;
+  bottom: 8px;
+  left: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #07121ded;
+  color: #e0e8ed;
+  font-size: 11px;
+}
+.bookcase.list .notInstalled {
+  display: none;
+}
+.journalStrip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.journalStrip img {
+  max-height: 92px;
+  max-width: 164px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+
+.releaseGroup {
+  border-top: 1px solid var(--edge);
+  margin-top: 8px;
+}
+.releaseGroup summary {
+  cursor: pointer;
+  padding: 16px 8px;
+  font-weight: 700;
+}
+.releaseGroup[open] summary {
+  color: var(--accent, #8be9d8);
+}

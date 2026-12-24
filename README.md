@@ -1,10 +1,10 @@
-# Savepoint · Vista previa 0.24.0
+# Savepoint · Vista previa 0.25.0
 
 Biblioteca personal de videojuegos para Windows x64. La aplicación funciona en local. Los catálogos de juegos y música, las muestras de Deezer y la sincronización opcional de logros de Steam requieren internet. Los juegos guardados se pueden consultar sin conexión.
 
 ## Abrir
 
-Desde el proyecto, abre dist\automatico\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\automatico\Savepoint-0.24.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
+Desde el proyecto, abre dist\diario\win-unpacked\Savepoint.exe conservando el resto de esa carpeta. También puedes utilizar el instalador dist\diario\Savepoint-0.25.0-Windows.exe. Los binarios de esta vista previa no llevan firma digital. Cierra la versión anterior antes de abrir otra.
 
 ## Jugar hoy
 
@@ -13,6 +13,12 @@ En el menú lateral, pulsa el icono de flechas cruzadas. «Mi biblioteca» utili
 ## Descubrir
 
 La brújula debajo de Biblioteca abre recomendaciones, deseados, filtros y precios de Steam para España. [Configuración de fuentes, pruebas y límites](DESCUBRIR.md).
+
+## Diario de partida
+
+**Jugar** aparece para instalaciones detectadas. Si falta un juego instalado, revisa la plataforma, carpeta y ejecutable en Ficha. Con el registro automático activado, Savepoint inicia el contador al lanzar el juego. Tras dos minutos sin señal del proceso o de Steam deja la sesión a cero para revisarla.
+
+Al terminar se abre la selección de clips si hay candidatos. El diario muestra la duración, las fotos y los vídeos guardados. Puedes valorar la sesión, añadir una nota e importar hasta seis capturas. El contador ya está guardado aunque cierres el diario. Vuelve desde **Sesiones → Diario**.
 
 ## Juego en segundo plano
 
@@ -45,12 +51,12 @@ En la aventura, pulsa su nombre para cambiar de partida o crear otra. El menú j
 5. Pulsa **Guardar recuerdo** para importar una foto o escribir una nota. En **Editar aventura** puedes dejar una pista para tu próxima sesión. **Revive tu aventura** muestra una presentación de las fotos en orden cronológico.
 6. En **Colecciones** añade personajes, relaciones entre juegos, logros, retos o música. La música se reproduce desde su ubicación original. Edita cada canción para asignar el nombre de una lista.
 
-## Trofeos · 0.11.0
+## Trofeos
 
 Abre **Trofeos** para ver la sala global. En **Mis vitrinas**, elige un juego o entra desde su ficha. Pulsa una pieza del podio para filtrar. El corazón guarda favoritos. En la lista puedes consultar el origen, el método y los recuerdos. **Sin spoilers** oculta texto e imágenes de metas pendientes.
 
 - Bronce desde el 30 %, plata desde el 10 % hasta menos del 30 % y oro por debajo del 10 %. Si Steam no facilita la rareza, el logro queda sin clasificar. Las categorías de Savepoint se identifican como estimadas.
-- Eclipse se desbloquea con todos los logros de un catálogo no vacío. Eclipse Plus requiere confirmación personal y, cuando hay catálogo, un Eclipse previo. Se conserva el historial al ampliarse el catálogo.
+- Eclipse exige todos los logros de Steam, incluidos los grupos de expansiones y actualizaciones. Si el juego carece de logros oficiales, se requieren todos los retos guardados de Savepoint. Para juegos identificados por AppID, abre la vitrina con conexión para comprobar el catálogo. Plus requiere Eclipse. Una ampliación conserva el historial y bloquea la visualización hasta completar los nuevos logros.
 - En **Generar logros**, especifica la edición y revisa los objetivos. En **Ajustes** puedes automatizarlo al abrir una vitrina sin Steam. Una generación se guarda de forma permanente. Si faltan fuentes, se proponen retos personales. Pulsa el objetivo para editarlo o retirar uno pendiente. Cambiar la definición desactiva su detector.
 - En **Marcar conseguido**, los datos son opcionales. Las fotos se guardan en la base. Los clips MP4 o WebM se vinculan por ruta. Conserva el original.
 - En Minecraft Java, pulsa **Vincular avances Java** y elige el JSON de tu jugador en saves / mundo / advancements. El archivo se lee al vincular y se vigila durante una sesión registrada. Usa la misma partida y mundo. Un archivo de otra persona o mundo produciría atribuciones incorrectas.
@@ -73,6 +79,8 @@ Consulta todas las cartas en **Recuerdos**. Al llegar la fecha, las pendientes d
 En Ajustes → Experiencia puedes elegir Animaciones de Savepoint. Activadas permite verlas incluso cuando Windows solicita movimiento reducido. Seguir a Windows es el ajuste predeterminado si no has elegido un modo y usa la preferencia del equipo. Reducir el movimiento desactiva los efectos. Si ya tenías marcada la antigua opción de reducir movimiento, se conserva. Ver presentación reproduce la introducción cuando las animaciones están habilitadas y no hay una sesión de juego activa. Para comprobar la animación ejecuta npm.cmd run test:motion. Las animaciones nuevas se reducen durante las sesiones de juego. Prueba los recorridos con npm.cmd run test:journey en una biblioteca temporal.
 
 ## Resonancia · música y recuerdos
+
+Pulsa **Usar en Inicio** en un álbum de la banda sonora para asociarlo al juego. Puedes volver a la selección automática desde el mismo álbum. La disponibilidad de las muestras depende de Deezer.
 
 Desde un juego, pulsa **Banda sonora**. También puedes abrir **Soundtrack** y elegir un juego en la parte superior. Al consultar Deezer, la aplicación envía el título para buscar álbumes. Comprueba el nombre del artista y el álbum. El buscador prioriza bandas sonoras, pero puede sugerir versiones de otros artistas. Puedes modificar la consulta y escoger otra edición del desplegable.
 

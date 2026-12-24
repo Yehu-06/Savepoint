@@ -266,6 +266,35 @@ function open(file, now = Date.now) {
       ),
       prefs: preferences(),
     }
+    const albumMap = ledger.meta('theme-albums') || {}
+    const groupMap = new Map()
+    const ids = new Map(state.steam.map((s) => [s.juego, s.datos.appid]))
+    for (const g of state.games) {
+      g.themeAlbum = albumMap[g.id]
+      const code = String(ids.get(g.id) || g.info.appid || '')
+      if (!code) continue
+      const cached = ledger.meta('release-' + code)
+      const groups = cached
+        ? new Map(cached.groups)
+        : require('./generated/achievement-groups.cjs').releaseGroups(code)
+      g.hasOfficial = (cached?.count || groups.size) > 0
+      groupMap.set(g.id, groups)
+    }
+    for (const m of state.medals)
+      if (m.source === 'steam') m.release = groupMap.get(m.juego)?.get(m.code)
+    const unlocked = new Set(
+      state.medals
+        .filter(
+          (m) =>
+            m.source === 'award' &&
+            m.tier === 'eclipse' &&
+            ledger.complete(m.juego),
+        )
+        .map((m) => m.juego),
+    )
+    state.medals = state.medals.filter(
+      (m) => m.source !== 'award' || unlocked.has(m.juego),
+    )
     const launchers = ledger.meta('launchers') || {}
     for (const g of state.games) g.launch = launchers[g.id]
     const hidden = removedIds()
@@ -308,19 +337,7 @@ function open(file, now = Date.now) {
       if (['plus', 'eclipse'].includes(origen))
         return ledger.reveal(juego, origen)
       const steam = one('SELECT juego FROM eclipses WHERE juego=?', juego)
-      const manual = JSON.parse(
-        one('SELECT info FROM juegos WHERE id=?', juego).info,
-      ).cien
-      if (
-        steam
-          ? origen !== 'steam'
-          : !manual ||
-            origen !== 'personal' ||
-            JSON.parse(
-              one('SELECT datos FROM steam WHERE juego=?', juego)?.datos ||
-                '{}',
-            ).entries?.length
-      )
+      if (origen !== 'steam' || !steam || !ledger.complete(juego))
         throw Error('Esta pieza sigue bloqueada.')
       run(
         'INSERT OR IGNORE INTO revelaciones VALUES(?,?,?)',
@@ -473,6 +490,26 @@ function open(file, now = Date.now) {
         id,
       )
       return id
+    },
+    journal({ id, nota, foto, photos = [] }) {
+      const s = one(
+        'SELECT aventura,fin FROM sesiones WHERE id=? AND fin IS NOT NULL',
+        id,
+      )
+      if (!s) throw Error('Sesión no disponible.')
+      if (!nota.trim() && !foto) return
+      transaction(() => {
+        for (const [index, image] of [foto, ...photos].entries()) {
+          actions.memory({
+            aventura: s.aventura,
+            fecha: s.fin,
+            nota: index ? '' : nota,
+            foto: image,
+          })
+          run('INSERT INTO fotos_sesion VALUES(last_insert_rowid(),?)', id)
+        }
+      })
+      return s.aventura
     },
     memory({ id, aventura, fecha, nota, foto }) {
       if (id && one('SELECT id FROM momentos WHERE recuerdo=?', id))
@@ -735,6 +772,12 @@ function open(file, now = Date.now) {
         id,
       )?.foto
     },
+    unconfirmed(id) {
+      run(
+        'UPDATE sesiones SET fin=inicio,revisar=1 WHERE id=? AND auto=1 AND fin IS NULL',
+        id,
+      )
+    },
     pulse() {
       run('UPDATE sesiones SET pulso=? WHERE fin IS NULL', now())
     },
@@ -744,6 +787,13 @@ function open(file, now = Date.now) {
         actions.memory(entry)
         run('INSERT INTO fotos_sesion VALUES(last_insert_rowid(),?)', session)
       })
+    },
+    launchPath(id) {
+      return (
+        one('SELECT aventura FROM elegidas WHERE juego=?', id)?.aventura ??
+        this.lastAdventure(id) ??
+        one('SELECT max(id) AS id FROM aventuras WHERE juego=?', id)?.id
+      )
     },
     registrations() {
       const hidden = removedIds(),

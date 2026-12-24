@@ -120,8 +120,25 @@ module.exports = function ledger({
     })
   const official = (id) =>
     !!one("SELECT 1 FROM medals WHERE juego=? AND source='steam'", id)
+  function localAllowed(id) {
+    const code = String(game(id).info.appid || '')
+    return !code || meta('release-' + code)?.count === 0
+  }
+  function complete(id) {
+    const source = official(id) ? 'steam' : 'local'
+    const counts = one(
+      'SELECT count(*) n,sum(done) done FROM medals WHERE juego=? AND source=?',
+      id,
+      source,
+    )
+    return (
+      counts.n > 0 &&
+      counts.n === counts.done &&
+      (source === 'steam' || localAllowed(id))
+    )
+  }
   function check(id) {
-    if (official(id)) return
+    if (official(id) || !localAllowed(id)) return
     const entries = all(
       "SELECT code,name,done,at FROM medals WHERE juego=? AND source='local'",
       id,
@@ -136,7 +153,7 @@ module.exports = function ledger({
       "SELECT id,detector FROM medals WHERE juego=? AND source='local' AND done=0",
       id,
     )
-    if (!goals.length) return
+    if (!goals.length) return check(id)
     const memory = one(
       'SELECT r.aventura FROM recuerdos r JOIN aventuras a ON a.id=r.aventura WHERE a.juego=? ORDER BY r.id DESC LIMIT 1',
       id,
@@ -290,6 +307,7 @@ module.exports = function ledger({
     create,
     importSteam,
     official,
+    complete,
     list: () =>
       all(
         'SELECT id,juego,source,code,name,description,icon,tier,pct,done,at,method,reference,favorite,adventure,note,difficulty,picture IS NOT NULL AS picture,clip IS NOT NULL AS clip FROM medals ORDER BY at DESC,id DESC',
@@ -332,7 +350,7 @@ module.exports = function ledger({
     plus(id) {
       game(id)
       if (
-        one("SELECT 1 FROM medals WHERE juego=? AND source!='award'", id) &&
+        !complete(id) ||
         !one("SELECT 1 FROM medals WHERE juego=? AND tier='eclipse'", id)
       )
         throw Error('Primero consigue el Eclipse.')
@@ -340,6 +358,7 @@ module.exports = function ledger({
     },
     reveal(id, tier) {
       if (
+        !complete(id) ||
         !['eclipse', 'plus'].includes(tier) ||
         !one('SELECT 1 FROM medals WHERE juego=? AND tier=?', id, tier)
       )

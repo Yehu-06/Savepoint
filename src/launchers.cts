@@ -100,7 +100,8 @@ async function registry(key: string, value: string) {
       ['query', key, '/v', value],
       { windowsHide: true, timeout: 3000 },
     )
-    return stdout.match(/REG_SZ\s+([a-z]:\\[^\r\n]+)/i)?.[1]?.trim()
+    const dir = stdout.match(/REG_SZ\s+([a-z]:[\\/][^\r\n]+)/i)?.[1]?.trim()
+    return dir ? path.normalize(dir) : undefined
   } catch {
     return undefined
   }
@@ -132,7 +133,13 @@ export async function installations() {
         if (!id) continue
         const content = await small(path.join(apps, name))
         const folder = content.match(/"installdir"\s+"([^"]+)"/i)?.[1]
-        if (folder && !folder.includes('..') && !/[\\/:]/.test(folder))
+        const flags = Number(content.match(/"StateFlags"\s+"(\d+)"/)?.[1] || 0)
+        if (
+          flags & 4 &&
+          folder &&
+          !folder.includes('..') &&
+          !/[\\/:]/.test(folder)
+        )
           roots.set('steam:' + id, path.join(apps, 'common', folder))
       }
     }

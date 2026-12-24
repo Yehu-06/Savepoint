@@ -372,7 +372,7 @@ function sessionRows(list) {
           (
             s,
           ) => `<article class="row line"><div><strong>${esc(game(pathFor(s.aventura).juego).titulo)} · ${esc(pathFor(s.aventura).nombre)}</strong><p>${when(s.inicio)} · ${local(s.inicio).slice(11, 16)} · ${s.auto ? 'Automática' : 'Manual'} ${s.revisar ? ' · Revisar cierre inesperado' : ''}</p></div>
- ${sessionClips(s)}${s.fin == null ? 'En curso' : clock(s.fin - s.inicio) + btn('session', 'Corregir', 'pencil', s.id)}</article>`,
+ ${sessionClips(s)}${s.fin == null ? 'En curso' : clock(s.fin - s.inicio) + btn('sessionDiary', 'Diario', 'images', s.id) + btn('session', 'Corregir', 'pencil', s.id)}</article>`,
         )
         .join('')
     : empty('Todavía no hay sesiones')
@@ -793,7 +793,7 @@ function settings() {
           `<article class="row line">${btn('open', g.titulo, '', g.id, 'link')}${btn('unlink', 'Desvincular', 'x', g.id)}</article>`,
       )
       .join('') +
-    `<p>Savepoint · 0.24.0</p>`
+    `<p>Savepoint · 0.25.0</p>`
   )
 }
 function tick() {
@@ -1035,6 +1035,69 @@ function editPath(a) {
 function removeButton(kind, id) {
   return id ? btn('remove-' + kind, 'Eliminar', 'trash-2', id, 'danger') : ''
 }
+function sessionDiary(id) {
+  const s = by(data.sessions, id)
+  if (!s?.fin || $('dialog').open) return
+  const a = pathFor(s.aventura),
+    g = game(a.juego)
+  const photos = data.memories.filter((m) => m.sesion === id && m.imagen)
+  const clipsSaved = kept().filter((c) => c.sesion === id)
+  const issue = data.moments.issues.find((x) => x.sesion === id)?.issue
+  modal(
+    'Diario · ' + esc(g.titulo),
+    '<div class="row"><strong>' +
+      esc(a.nombre) +
+      '</strong><b>' +
+      clock(s.fin - s.inicio) +
+      '</b></div><p>' +
+      when(s.inicio) +
+      ' · ' +
+      photos.length +
+      ' capturas · ' +
+      clipsSaved.length +
+      ' clips guardados</p>' +
+      '<div class="journalStrip">' +
+      photos.map((m) => photo('memory', m.id, '')).join('') +
+      clipsSaved.map(still).join('') +
+      '</div>' +
+      (s.revisar
+        ? '<p>La sesión necesita revisión. Comprueba el tiempo y el ejecutable en Ficha.</p>'
+        : '') +
+      (issue ? '<p>' + esc(issue) + '</p>' : '') +
+      (!data.moments.enabled || !data.moments.approved.includes(g.id)
+        ? '<p>Clips sorpresa sin activar para este juego. Puedes autorizarlos en Ficha → Configurar clips.</p>'
+        : data.moments.replay
+          ? '<p>Modo repetición activo. Para recibir propuestas automáticas, elige Clips sorpresa.</p>'
+          : '') +
+      select('animo', '¿Qué tal la sesión?', [
+        '',
+        'Genial',
+        'Bien',
+        'Normal',
+        'Regular',
+        'Mal',
+      ]) +
+      area('nota', '¿Qué quieres recordar de esta partida?', '') +
+      file('Añadir capturas · hasta seis').replace(
+        'type="file"',
+        'type="file" multiple',
+      ) +
+      '<p>El tiempo ya está guardado. Puedes cerrar sin escribir.</p>',
+    async (v) => {
+      await call('journal', {
+        id,
+        nota: [v.animo, v.nota].filter(Boolean).join('\n'),
+        photos: v.photos,
+        foto: v.foto,
+      })
+      notify('Sesión guardada en tu historia')
+    },
+    btn('session', 'Corregir tiempo', 'clock-3', id, 'link') +
+      (g.exe
+        ? btn('mc-permit', 'Configurar clips', 'video', g.id, 'link')
+        : ''),
+  )
+}
 function note(id, m, title = 'Guardar recuerdo') {
   modal(
     title,
@@ -1236,6 +1299,7 @@ async function action(key, id) {
   if (key === 'awards' || key === 'gallery') resetCollection()
   if (key === 'awards') roomId = 0
   if (key === 'gallery') {
+    call('achievementGroups', { id }).catch(() => {})
     if (data.steamOnline) call('prioritizeSteam', { id }).catch(() => {})
     roomId = id
     go('awards')
@@ -1470,6 +1534,8 @@ async function action(key, id) {
         photo('memory', id, 'full') + `<p>${esc(m.nota)}</p>`,
       )
     }
+    case 'sessionDiary':
+      return reviewSession(id)
     case 'session':
       return session(by(data.sessions, id))
     case 'card': {
@@ -1482,8 +1548,10 @@ async function action(key, id) {
     case 'launchSetup': {
       const g = game(id)
       const mode = g.launch?.mode || (g.info.appid ? 'steam' : 'local')
-      if (key === 'playGame' && (mode !== 'local' || g.exe))
-        return call('playGame', { id })
+      if (key === 'playGame' && (mode !== 'local' || g.exe)) {
+        await call('playGame', { id })
+        return refresh()
+      }
       return modal(
         'Iniciar · ' + esc(g.titulo),
         select(
@@ -1527,12 +1595,8 @@ async function action(key, id) {
       const was = active()
       await call('end', { id })
       await refresh()
-      if (
-        was &&
-        (pendingClips(was.id).length || data.moments.recording || reviewState)
-      )
-        return
-      return note(id, null, 'Sesión terminada · nota opcional')
+      if (was && !reviewState) await reviewSession(was.id)
+      return
     case 'favorite':
     case 'link':
     case 'unlink':
@@ -1580,6 +1644,14 @@ $('form').onsubmit = async (e) => {
     values[box.name] = box.checked
   form.inert = true
   try {
+    if (form.elements.foto?.multiple) {
+      const files = Array.from(form.elements.foto.files)
+      if (files.length > 6) throw Error('Elige hasta seis capturas.')
+      values.photos = []
+      for (const image of files.slice(1))
+        values.photos.push(await convert(image))
+      values.foto = files[0]
+    }
     if (values.foto) values.foto = await convert(values.foto)
     const memorySaved =
       Object.hasOwn(values, 'nota') &&

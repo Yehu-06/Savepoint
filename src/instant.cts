@@ -40,13 +40,26 @@ export function readPrice(html: string, title: string, url: string) {
   }
   const heading = normalize(value('og:title'))
   const game = heading.match(
-    /^comprar (.+) - pc(?: & mac)? \(steam\)(?: - (.+))?$/,
+    /^comprar (.+) - pc(?: & mac)? \((steam|gog\.com|rockstar|epic games|ubisoft connect|ea app|origin|battle\.net)\)(?: - (.+))?$/,
   )
   if (!game?.[1] || normalize(title) !== game[1] || value('url') !== url)
     throw Error(
-      'La ficha no coincide con este título, edición o plataforma de PC en Steam.',
+      'La ficha no coincide con este título, edición o plataforma de PC.',
     )
-  const region = game[2]
+  const store = game[2] || ''
+  const slug = store.replace(/[. ]/g, '-')
+  if (!url.includes('-' + slug + '/') && !url.includes('-' + slug + '-'))
+    throw Error('La plataforma no coincide.')
+  const drm =
+    (
+      {
+        'gog.com': 'GOG.com',
+        'ea app': 'EA App',
+        'epic games': 'Epic Games',
+        'ubisoft connect': 'Ubisoft Connect',
+      } as Record<string, string>
+    )[store] || store.charAt(0).toUpperCase() + store.slice(1)
+  const region = game[3]
   if (
     region &&
     !/^(?:europe|españa|spain|europa|global|worldwide)(?: & (?:usa|canada|uk))*$/.test(
@@ -75,7 +88,7 @@ export function readPrice(html: string, title: string, url: string) {
         .join(' · ')
     : 'sin región indicada'
   if (/^https?:\/\/schema\.org\/OutOfStock$/.test(availability))
-    return { checked, area, price: null }
+    return { checked, area, drm, price: null }
   const raw = value('price')
   if (
     !/^https?:\/\/schema\.org\/InStock$/.test(availability) ||
@@ -86,7 +99,7 @@ export function readPrice(html: string, title: string, url: string) {
     throw Error(
       'No se ha podido confirmar el precio en euros y la disponibilidad.',
     )
-  return { checked, area, price: Math.round(Number(raw) * 100) }
+  return { checked, area, drm, price: Math.round(Number(raw) * 100) }
 }
 export async function quote(input: string, title: string) {
   const url = productURL(input)

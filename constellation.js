@@ -97,7 +97,7 @@ function shelfFocus(g) {
   return `<section class="feature${g.titulo.length > 44 ? ' longName' : ''}" data-focus="${g.id}"><div class="sky">${backdrop(g, a)}${arcArt()}</div>
  <div class="featureCopy"><div class="eyebrow">${sign('memory')}${note ? 'ÚLTIMA NOTA' : esc(g.info.estado || 'MI COLECCIÓN')}</div>
  <h1>${esc(g.titulo)}</h1>${note ? '<blockquote>“' + esc(note) + '”</blockquote>' : '<p>' + esc(a.nombre) + '</p>'}
- ${!active() ? btn('playGame', 'Jugar', 'play', g.id, 'primary') : ''}${btn('open', note || gameTime(g) ? 'Volver a la aventura' : 'Abrir aventura', 'chevron-right', g.id, 'ghost')}</div></section>`
+ ${playButton(g)}${btn('open', note || gameTime(g) ? 'Volver a la aventura' : 'Abrir aventura', 'chevron-right', g.id, 'ghost')}</div></section>`
 }
 function arcArt() {
   return '<svg class="skyline" aria-hidden="true" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid slice"><g transform="rotate(-32 400 220)" fill="none" stroke="currentColor"><ellipse cx="400" cy="220" rx="493" ry="159" opacity=".38"/><ellipse cx="400" cy="220" rx="518" ry="180" stroke-dasharray="1 9" opacity=".6"/></g><path fill="currentColor" d="M253 133q2 13 14 14-12 1-14 14-2-13-14-14 12-1 14-14"/></svg>'
@@ -189,23 +189,16 @@ function shelfView(list) {
                 : ''
             const tile = poster(g, {
               picked: g.id === shelfId,
-              badge,
+              badge:
+                badge +
+                (g.install === 'missing'
+                  ? '<small class="notInstalled">No instalado</small>'
+                  : ''),
               elapsed,
               insight: hint || 'Empezar aventura',
             })
             return (
-              '<div class="gameSlot">' +
-              tile +
-              (!active()
-                ? btn(
-                    'playGame',
-                    'Jugar a ' + g.titulo,
-                    'play',
-                    g.id,
-                    'mini launchTile',
-                  )
-                : '') +
-              '</div>'
+              '<div class="gameSlot">' + tile + playButton(g, true) + '</div>'
             )
           },
           'tiles bookcase ' + layout(),

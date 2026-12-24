@@ -82,6 +82,7 @@ function musicRoom() {
   const body = album
     ? `<small>BANDA SONORA &nbsp; / &nbsp; DEEZER</small><h1>${esc(album.title)}</h1><p>${esc(album.artist)} · ${score.tracks.length} pistas</p><div class="actions">
  ${musicButton('first', 'Escuchar muestra', 'play', '', 'primary')}
+ ${g ? musicButton('themeAlbum', g.themeAlbum === album.id ? 'Usar selección automática' : 'Usar en Inicio', 'music') : ''}
  ${g ? btn('open', 'Ver juego', 'gamepad-2', g.id, 'ghost') : ''}</div>`
     : `<small>SAVEPOINT &nbsp; / &nbsp; SOUNDTRACK</small><h1>¿A qué suena<br><em>tu aventura?</em></h1><p>${g ? esc(g.titulo) : 'Encuentra la canción que te lleva de vuelta.'}</p>`
   const background = g?.fondo
@@ -304,6 +305,19 @@ previewAudio.addEventListener('timeupdate', () => {
     : '—'
 })
 async function musicAction(key, id) {
+  if (key === 'themeAlbum' && score.game && score.album) {
+    const g = game(score.game)
+    const album = g.themeAlbum === score.album.id ? null : score.album.id
+    if (album && !score.tracks.some((t) => t.available))
+      return notify('Este álbum no ofrece muestras.')
+    await call('themeAlbum', { id: g.id, album })
+    await refresh()
+    return notify(
+      album
+        ? 'Álbum seleccionado para Inicio y la aventura'
+        : 'Selección automática activada',
+    )
+  }
   if (key === 'album') return loadMusic(score.game, score.query, +id)
   if (key === 'online' || key === 'local' || key === 'saved') {
     if (key === 'online' && data.prefs.offline)

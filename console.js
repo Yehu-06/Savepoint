@@ -116,6 +116,23 @@ function backdrop(g, a) {
     )
   return '<img class="back" src="assets/odyssey.png" alt="">'
 }
+function playButton(g, mini = false) {
+  if (active()) return ''
+  const ready = g.install === 'installed'
+  if (mini)
+    return ready
+      ? btn('playGame', 'Jugar a ' + g.titulo, 'play', g.id, 'mini launchTile')
+      : ''
+  if (ready) return btn('playGame', 'Jugar', 'play', g.id, 'primary')
+  if (g.install === 'checking') return '<small>Comprobando instalación…</small>'
+  return btn(
+    'launchSetup',
+    g.install === 'missing' ? 'No instalado · Configurar' : 'Configurar inicio',
+    'settings',
+    g.id,
+    'ghost',
+  )
+}
 function front(g, a, home, fromHome = false) {
   const playing = active()
   const action = !g
@@ -123,7 +140,7 @@ function front(g, a, home, fromHome = false) {
       btn('manual', 'Añadir a mano', 'plus', '', 'ghost')
     : home
       ? btn('openPath', 'Abrir aventura', 'play', a.id, 'primary') +
-        btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost')
+        playButton(g)
       : playing
         ? playing.aventura === a.id
           ? btn('stop', 'Terminar sesión', 'square', a.id, 'primary')
@@ -134,14 +151,14 @@ function front(g, a, home, fromHome = false) {
               playing.aventura,
               'primary',
             )
-        : btn('playGame', 'Jugar', 'play', g.id, 'primary') +
+        : playButton(g) +
           btn('start', 'Registrar sesión', 'clock-3', a.id, 'ghost')
   if (g && !home) {
     const elapsed = total(sessions(a.id))
     return `<header class="scene gameScene ${fromHome ? 'homeScene homeDetail' : 'expedition'}${g.titulo.length > 44 ? ' longName' : ''}"><div class="${fromHome ? 'homeArt' : 'sky'}">${backdrop(g, a)}${fromHome ? '' : arcArt()}</div>${fromHome ? glints() : ''}
     <section><small>${sign('place')}${esc(g.info.estado || 'Mi aventura')}</small><h1>${esc(g.titulo)}</h1>
     <div class="pathName">${btn('journeys', a.nombre, 'chevron-down', g.id, 'link')}${elapsed ? ' · ' + duration(elapsed) : ''}</div>
-    <div class="actions">${action}${btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost')}${btn('moreGame', 'Más acciones', 'chevron-down', '', 'mini')}</div></section></header>`
+    <div class="actions">${action}${btn('moreGame', 'Más acciones', 'chevron-down', '', 'mini')}</div></section></header>`
   }
   const details = g
     ? [g.info.year, g.info.genero, g.info.tienda]
@@ -154,7 +171,7 @@ function front(g, a, home, fromHome = false) {
  <h1>${g ? esc(g.titulo) : 'Tu próxima<br><em>aventura.</em>'}</h1>
  <div class="spec">${details}</div>
  <p>${g ? esc(a.nombre) + (sessions(a.id).length ? '  ·  ' + duration(total(sessions(a.id))) : '') + (memories(a.id)[0]?.nota ? ' — ' + esc(memories(a.id)[0].nota.slice(0, 120)) : '') : 'Encuentra un juego y guarda tu propia historia.'}</p>
- <div class="actions">${action}${g && !home ? btn('note', 'Guardar recuerdo', 'image-plus', a.id, 'ghost') : ''}${g ? btn('music', 'Banda sonora', 'music', g.id, 'ghost') : ''}</div></section></header>`
+ <div class="actions">${action}${g ? btn('music', 'Banda sonora', 'music', g.id, 'ghost') : ''}</div></section></header>`
 }
 function coverArt(g) {
   if (g.imagen) return photo('game', g.id, 'back')

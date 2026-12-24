@@ -15,7 +15,7 @@ export function lookupIndex(urls: Iterable<string>) {
   const entries = new Map<string, Set<string>>()
   for (const url of urls) {
     const m =
-      /^https:\/\/www\.instant-gaming\.com\/es\/[1-9]\d{0,7}-comprar-([a-z0-9-]{1,250})-pc(?:-mac)?(?:-juego)?-steam(?:-(?:europe|global|worldwide|spain|europe-us-canada))?\/$/.exec(
+      /^https:\/\/www\.instant-gaming\.com\/es\/[1-9]\d{0,7}-comprar-([a-z0-9-]{1,250})-pc(?:-mac)?(?:-juego)?-(?:steam|gog-com|rockstar|epic-games|ubisoft-connect|ea-app|origin|battle-net)(?:-(?:europe|global|worldwide|spain|europe-us-canada))?\/$/.exec(
         url,
       )
     if (!m?.[1]) continue
@@ -27,6 +27,13 @@ export function lookupIndex(urls: Iterable<string>) {
   return {
     size: entries.size,
     urls: () => Array.from(entries.values()).flatMap((s) => Array.from(s)),
+    candidates(title: string) {
+      return [...(entries.get(key(title)) || [])]
+        .sort(
+          (a, b) => Number(b.includes('-steam')) - Number(a.includes('-steam')),
+        )
+        .slice(0, 4)
+    },
     find(title: string) {
       const candidates = entries.get(key(title))
       return candidates?.size === 1 ? Array.from(candidates)[0] : undefined
@@ -95,7 +102,7 @@ export function productIndex(file: string, paused: () => boolean) {
         if (paused()) return
         products.push(
           ...(await sitemap(name, controller.signal, 20000000)).filter((x) =>
-            x.includes('-steam'),
+            x.includes('-pc-'),
           ),
         )
       }
@@ -118,7 +125,7 @@ export function productIndex(file: string, paused: () => boolean) {
         })
         await loading
       }
-      return cache?.find(title)
+      return cache?.candidates(title) ?? []
     },
     close() {
       controller.abort()

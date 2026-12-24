@@ -177,7 +177,7 @@ function musicService(request = fetch) {
     ['hades ii', 3649264232],
     ['undertale', 413934252],
   ])
-  async function theme(title) {
+  async function theme(title, exclude = []) {
     const q = normal(title).replace(
       / (?:ultimate edition|deluxe edition|game of the year edition)$/,
       '',
@@ -186,7 +186,7 @@ function musicService(request = fetch) {
     const id = signature.get(
       q.replace(/ (?:special|ultimate|standard|definitive) edition$/, ''),
     )
-    if (id) {
+    if (id && !exclude.includes(id)) {
       const t = await get('track/' + id).catch(() => null)
       if (t?.id === id && t.preview && t.album)
         return {
@@ -202,8 +202,7 @@ function musicService(request = fetch) {
           },
         }
     }
-    // Never substitute a different recording for a known signature.
-    if (id) return null
+
     const avoid =
       /\b(?:tribute|covers?|karaoke|remix|lo fi|lofi|lullaby|piano version|fanmade|8 bit|metal version|instrumental version)\b/
     const albums = (
@@ -225,22 +224,36 @@ function musicService(request = fetch) {
         )
           return false
         const base = name
+          .replace(
+            /^(?:original |official )?(?:video game |game )?(?:soundtrack|score) (?:from |of |for )?/,
+            '',
+          )
           .replace(/^(?:the music of|music from|music of|songs from) /, '')
           .split(
             / (?:original|official|sound ?track|ost|music from|game soundtrack|volume|vol)\b/,
           )[0]
         return (
-          (base === q || base === q + ' the game') &&
+          (base === q ||
+            base === q + ' the game' ||
+            base === q + ' game' ||
+            base === q + ' video game' ||
+            base === q + ' the original' ||
+            base === q + ' original motion picture') &&
           /sound ?track|\bost\b|original score|original game music|music from|volume alpha/.test(
             name,
           )
         )
       })
-      .slice(0, 3)
+      .slice(0, 5)
     const results = await Promise.allSettled(
       albums.map(async (album) =>
         (await tracks(album.id))
-          .filter((t) => t.available && !avoid.test(normal(t.title)))
+          .filter(
+            (t) =>
+              !exclude.includes(t.id) &&
+              t.available &&
+              !avoid.test(normal(t.title)),
+          )
           .map((t) => ({ ...t, album })),
       ),
     )

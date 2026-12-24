@@ -13,7 +13,9 @@ const sizeText = (b) =>
     : (b / 1024 ** 2).toFixed(1) + ' MB'
 const clipTime = (c) => local(c.fecha).slice(11, 19)
 const clipLength = (c) =>
-  '00:' + String(Math.floor(c.ms / 1000)).padStart(2, '0')
+  String(Math.floor(c.ms / 60000)).padStart(2, '0') +
+  ':' +
+  String(Math.floor(c.ms / 1000) % 60).padStart(2, '0')
 const clipOffset = (c) =>
   'Minuto ' + Math.max(0, Math.floor((c.fecha - c.inicio) / 60000))
 const still = (c) =>
@@ -260,7 +262,7 @@ function switchClip(id, play) {
 async function reviewMoments(id) {
   if (active() || $('dialog').open || reviewState) return
   const list = pendingClips(id).map((c) => ({ ...c }))
-  if (!list.length) return
+  if (!list.length) return sessionDiary(id)
   const c = list[0],
     s = by(data.sessions, id),
     g = game(c.juego)
@@ -406,6 +408,7 @@ async function momentAction(key, id) {
     leaveReview()
     $('dialog').close()
     await refresh()
+    if (r.diary) sessionDiary(r.id)
     if (key === 'save') {
       markMemory()
       notify('Recuerdos guardados')
@@ -422,6 +425,10 @@ async function momentAction(key, id) {
     $('form').inert = false
   }
 }
+async function reviewSession(id) {
+  await reviewMoments(id)
+  if (reviewState?.id === id) reviewState.diary = true
+}
 function inviteMoments() {
   if (
     !queuedReview ||
@@ -433,7 +440,7 @@ function inviteMoments() {
     return
   const id = queuedReview
   queuedReview = null
-  reviewMoments(id).catch((e) => notify(e.message))
+  reviewSession(id).catch((e) => notify(e.message))
 }
 window.addEventListener('DOMContentLoaded', () => {
   bridge.onMoments(async (id) => {
@@ -443,7 +450,9 @@ window.addEventListener('DOMContentLoaded', () => {
   })
   $('dialog').addEventListener('close', () => {
     if (!$('dialog').open) {
+      const diary = reviewState?.diary && reviewState.id
       leaveReview()
+      if (diary) sessionDiary(diary)
       inviteMoments()
     }
   })

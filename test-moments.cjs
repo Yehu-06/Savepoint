@@ -80,10 +80,10 @@ function choices(rows, n) {
 }
 test('Reloj estable y pausado fuera de foco, sin compensar esperas', () => {
   const p = planner(() => 0)
-  for (let n = 0; n < 40; n++) assert.equal(p.tick(1000, true), 0)
+  for (let n = 0; n < 6; n++) assert.equal(p.tick(1000, true), 0)
   for (let n = 0; n < 900; n++) assert.equal(p.tick(1000, false), 0)
   assert.equal(p.tick(120000, true), 0)
-  for (let n = 0; n < 8; n++) assert.equal(p.tick(1000, true), 0)
+  for (let n = 0; n < 5; n++) assert.equal(p.tick(1000, true), 0)
   assert.equal(p.tick(1000, true), 16000)
   const gaps = []
   let last = 0
@@ -92,8 +92,8 @@ test('Reloj estable y pausado fuera de foco, sin compensar esperas', () => {
       gaps.push(n - last)
       last = n
     }
-  assert.equal(gaps[0], 180)
-  assert.equal(gaps.at(-1), 480)
+  assert.equal(gaps[0], 90)
+  assert.equal(gaps.at(-1), 240)
 })
 test('25 fragmentos conservan primero, último y cuatro intermedios sin duplicados', (t) => {
   const x = fixture(t)

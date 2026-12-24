@@ -3,6 +3,7 @@ const explore = (() => {
     busy = false,
     focus,
     section = 0,
+    visibleCount = 12,
     filters = {},
     sort = 'Afinidad',
     error = '',
@@ -211,6 +212,28 @@ const explore = (() => {
       esc(error || result.warning || '') +
       '</p>'
   }
+  const checkedPrices = new Map()
+  async function fillPrices(rows, container) {
+    const missing = rows
+      .filter(
+        (r) =>
+          !offer(r) && Date.now() - (checkedPrices.get(r.id) || 0) > 600000,
+      )
+      .slice(0, 12)
+    if (!missing.length) return
+    for (const r of missing) checkedPrices.set(r.id, Date.now())
+    const offers = await call('steamPrice', { ids: missing.map((r) => r.id) })
+    for (const row of missing) {
+      const o = offers?.[row.id]
+      if (!o) continue
+      row.offers = [o]
+      row.checked = o.at
+      const tag = container.querySelector(
+        '.dsOpen[data-id="' + row.id + '"] .dsPrice',
+      )
+      if (tag) tag.outerHTML = prices(row)
+    }
+  }
   function paint() {
     const dest = $('#discover')
     if (!dest) return
@@ -289,7 +312,7 @@ const explore = (() => {
           ? card(rows[0], true) +
             '<div class="dsGrid">' +
             rows
-              .slice(1)
+              .slice(1, visibleCount)
               .map((r) => card(r))
               .join('') +
             '</div>'
@@ -300,9 +323,11 @@ const explore = (() => {
                 : 'Prueba otra selección o carga más juegos.',
             )) +
       '<div class="dsFoot">' +
-      (!local && (result.more || error)
-        ? action('more', busy ? 'Consultando Steam…' : 'Cargar más juegos')
-        : '') +
+      (rows.length > visibleCount
+        ? action('expand', 'Mostrar 12 más')
+        : !local && (result.more || error)
+          ? action('more', busy ? 'Consultando Steam…' : 'Cargar más juegos')
+          : '') +
       '<p>La afinidad es una estimación. ' +
       (!data.games.length
         ? 'Empieza con las reseñas y se adapta a tus elecciones. '
@@ -310,6 +335,8 @@ const explore = (() => {
       'Precios de Steam para España. ' +
       (result.times ? 'Duración de IGDB.' : '') +
       '</p></div>'
+    if (!local && !busy)
+      fillPrices(rows.slice(0, visibleCount), dest).catch(() => {})
   }
   async function load(more = false) {
     if (more && busy) return
@@ -384,7 +411,9 @@ const explore = (() => {
       if (!box.isConnected) return
       output.textContent = value
         ? (value.price === null ? 'Agotado' : euro(value.price)) +
-          ' · Steam PC · ' +
+          ' · ' +
+          (value.drm || 'Steam') +
+          ' PC · ' +
           value.area +
           ' · ' +
           new Date(value.checked).toLocaleString('es-ES')
@@ -478,7 +507,7 @@ const explore = (() => {
         shopRow('Steam', lowest) +
         '<section class="igPrice" id="instantQuote" data-game="' +
         r.id +
-        '"><b>Instant Gaming</b><output aria-live="polite"></output><details><summary>Vincular ficha</summary><label>URL española del mismo juego de PC en Steam<input type="url" autocomplete="off" maxlength="720" placeholder="https://www.instant-gaming.com/es/…"></label><p>Savepoint busca por nombre en el índice público y guarda el precio una hora. Puedes indicar otra ficha si falta una coincidencia. El precio publicado puede variar con los impuestos. Comprueba la región.</p><div class="actions">' +
+        '"><b>Instant Gaming</b><output aria-live="polite"></output><details><summary>Vincular ficha</summary><label>URL española del mismo juego de PC<input type="url" autocomplete="off" maxlength="720" placeholder="https://www.instant-gaming.com/es/…"></label><p>Savepoint busca por nombre en el índice público y guarda el precio una hora. Puedes indicar otra ficha si falta una coincidencia. El precio publicado puede variar con los impuestos. Comprueba la región.</p><div class="actions">' +
         action('checkIG', 'Consultar precio', r.id) +
         action('unlinkIG', 'Desvincular', r.id) +
         '</div></details></section>' +
@@ -506,6 +535,23 @@ const explore = (() => {
           (!o.expiry || o.expiry > Date.now()),
       )
       details(r)
+      const current = $('#instantQuote')
+      if (!r.offers.length && !active() && !data.prefs.offline)
+        call('steamPrice', { ids: [id] })
+          .then((offers) => {
+            const o = offers?.[id]
+            if (!o) return
+            r.offers = [o]
+            r.checked = o.at
+            if (current?.isConnected) {
+              const row = $('.dsDeal')
+              if (row) {
+                row.querySelector('span').textContent = 'Steam · España'
+                row.lastElementChild.textContent = euro(o.price)
+              }
+            }
+          })
+          .catch(() => {})
       return displayInstant(id)
     }
     if (k === 'next') {
@@ -518,8 +564,13 @@ const explore = (() => {
       sort = 'Afinidad'
       return go('discover')
     }
+    if (k === 'expand') {
+      visibleCount += 12
+      return paint()
+    }
     if (k === 'more') return load(true)
     if (k === 'section') {
+      visibleCount = 12
       section = id
       return paint()
     }

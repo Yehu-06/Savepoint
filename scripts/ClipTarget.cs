@@ -20,7 +20,7 @@ class Target:Form{
  timer.Tick+=(o,e)=>{
 
  if(live&&frames%100==0)System.IO.File.AppendAllText("focus.log",sw.ElapsedMilliseconds+" foreground="+(GetForegroundWindow()==Handle)+" active="+(ActiveForm==this)+" visible="+Visible+Environment.NewLine);
- if(sw.Elapsed.TotalSeconds>28)Close();
+ if(sw.Elapsed.TotalSeconds>(Environment.GetEnvironmentVariable("TEST_DIARY")=="1"?60:28))Close();
  if(!second&&sw.Elapsed.TotalSeconds>2&&Environment.GetEnvironmentVariable("TEST_SWITCH")=="1"){
  second=true;new Form{Text="Cambio de ventana",BackColor=Color.Red}.Show();
  }

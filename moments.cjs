@@ -15,7 +15,7 @@ const attempt = (fn, fallback) => {
 function planner(random = Math.random) {
   const between = (a, b) => Math.floor(a + random() * (b - a + 1)) * 1000
   let age = 0,
-    wait = between(45, 90),
+    wait = between(8, 24),
     stable = 0
   return {
     tick(elapsed, valid) {
@@ -28,7 +28,7 @@ function planner(random = Math.random) {
       age += elapsed
       wait -= elapsed
       if (wait > 0) return 0
-      wait = age < 1200000 ? between(180, 360) : between(480, 900)
+      wait = age < 1200000 ? between(90, 210) : between(240, 480)
       return between(16, 29)
     },
   }
@@ -499,6 +499,13 @@ function service(
       for (const value of lines) {
         state.plan.tick(0, false)
         state.window = /^\d+:\d+$/.test(value) ? value : null
+        if (state.window && !state.seenWindow && !state.duration) {
+          state.seenWindow = true
+          m.issue(
+            state.id,
+            'No hubo tiempo suficiente para completar un clip de 15 segundos en primer plano.',
+          )
+        }
       }
     })
     child.once('error', () => {})
@@ -786,7 +793,7 @@ function service(
         s.id,
         current.duration
           ? null
-          : 'No hubo suficiente tiempo en una ventana compatible.',
+          : 'Windows no reconoció la ventana en primer plano. Comprueba el .exe en Ficha y prueba el modo ventana sin bordes.',
       )
       backoff = 0
       failed = 0
@@ -823,6 +830,7 @@ function service(
   }
   return {
     sync,
+    finishing: (id) => (busy?.id === id ? busy.ready : Promise.resolve()),
     replay,
     snapshot,
     media,

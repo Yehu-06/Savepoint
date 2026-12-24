@@ -10,7 +10,7 @@ export interface Link {
 }
 export interface SessionStore {
   links(): Link[]
-  active(): { aventura: number; auto: number } | undefined
+  active(): { aventura: number; auto: number; id?: number } | undefined
   target(id: number): { id: number } | undefined
   lastAdventure(id: number): number | undefined
   start(id: number, auto: boolean): void
@@ -18,27 +18,32 @@ export interface SessionStore {
 }
 export function tracker(
   db: SessionStore,
-  changed: () => void,
+  changed: (ended?: number) => void,
   enabled = () => true,
 ) {
   const ignored = new Set<number>()
   let misses = 0
-  function sample(paths: string[]) {
+  let pending: number | undefined
+  function sample(paths: string[], runningIds: number[] = []) {
     const present = new Set(paths.map((p) => p.toLowerCase()))
     const running = present.size
       ? db.links().filter((g) => present.has(g.exe.toLowerCase()))
       : []
-    const ids = new Set(running.map((g) => g.id))
+    const ids = new Set([...runningIds, ...running.map((g) => g.id)])
     for (const id of ignored) if (!ids.has(id)) ignored.delete(id)
     const active = db.active()
+    if (!active?.auto) pending = undefined
     if (active) {
       if (!active.auto) return
       const target = db.target(active.aventura)
-      if (target && ids.has(target.id)) misses = 0
+      if (target && ids.has(target.id)) {
+        misses = 0
+        pending = undefined
+      } else if (target?.id === pending) return
       else if (++misses >= 2) {
         db.end(active.aventura)
         misses = 0
-        changed()
+        changed(active.id)
       }
       return
     }
@@ -52,7 +57,21 @@ export function tracker(
   }
   return {
     sample,
+    launch(game: number, adventure: number) {
+      if (db.active()) throw Error('Ya hay una sesión activa.')
+      ignored.delete(game)
+      db.start(adventure, true)
+      pending = game
+      misses = 0
+      changed()
+    },
+    waiting: (id: number) => pending === id,
+    reset() {
+      pending = undefined
+      misses = 0
+    },
     ignore(id: number) {
+      pending = undefined
       const game = db.target(id)
       if (game) ignored.add(game.id)
     },
@@ -64,8 +83,9 @@ export function monitor(
   receive: (paths: string[]) => void,
   failed: () => void,
   roots: string[] = [],
+  steamId?: string,
 ) {
-  if (!links.length && !roots.length) return undefined
+  if (!links.length && !roots.length && !steamId) return undefined
   const base = path
     .dirname(__dirname)
     .replace(/app\.asar$/i, 'app.asar.unpacked')
@@ -111,6 +131,7 @@ export function monitor(
   proc.stdin.end(
     [
       ...new Set(links.map((g) => path.parse(g.exe).name)),
+      ...(steamId ? ['#' + steamId] : []),
       ...roots.map((root) => '@' + root),
     ]
       .map((name) => Buffer.from(name).toString('base64'))

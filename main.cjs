@@ -16,6 +16,7 @@ const fs = require('node:fs')
 const { tracker, monitor } = require('./generated/tracker.cjs')
 const { accepts } = require('./generated/ipc.cjs')
 const test = process.argv.includes('--prueba')
+const liveTrial = test && !app.isPackaged && process.argv.includes('--sesion')
 const keys = {
   client: process.env.SAVEPOINT_IGDB_ID,
   secret: process.env.SAVEPOINT_IGDB_SECRET,
@@ -82,28 +83,13 @@ async function launch() {
         file,
     )
   db = require('./store.cjs')(test ? ':memory:' : file)
-  function readyReview(id) {
-    if (!win || win.isDestroyed()) return
-    const invite = () => {
-      if (!win.isDestroyed()) win.webContents.send('moments-ready', id)
-    }
-    if (win.isVisible() && !win.isMinimized()) invite()
-    else if (!test) {
-      const { Notification } = require('electron')
-      if (Notification.isSupported()) {
-        const notification = new Notification({
-          title: 'Savepoint · Momentos por elegir',
-          body: 'Tu partida tiene clips para revisar.',
-          silent: true,
-        })
-        notification.on('click', () => {
-          show()
-          invite()
-        })
-        notification.show()
-      }
-      update()
-    }
+  async function closeDiary(id) {
+    if (liveTrial) console.log('fin del proceso', id)
+    if ((test && !liveTrial) || !id) return
+    await moments.finishing(id)
+    if (quitting || !win || win.isDestroyed()) return
+    if (!db.active()) show()
+    win.webContents.send('moments-ready', id)
   }
   moments = require('./moments.cjs').service(db, {
     base: path.join(path.dirname(file), 'Savepoint-Clips'),
@@ -113,7 +99,7 @@ async function launch() {
         : __dirname,
       'WindowClip.exe',
     ),
-    notify: readyReview,
+    notify: () => update(),
     onClip: (id) => services.memory(id),
     update,
   })
@@ -130,6 +116,7 @@ async function launch() {
     })
     powerMonitor.on('suspend', () => {
       suspended = true
+      stopLaunch()
       restart()
       moments.lock(true)
       const session = db.active()
@@ -244,10 +231,61 @@ async function launch() {
       if (!quitting) announceMedia(error.message)
     }
   }
+  let installs = new Map(),
+    launching,
+    waitLaunch,
+    refreshing = false,
+    lastScan = 0
+  async function inspectGames(games) {
+    const dirs = games.some((g) => ['steam', 'epic'].includes(platform(g).mode))
+      ? await launchers.installations()
+      : new Map()
+    const result = new Map()
+    for (const g of games) {
+      if (quitting) return result
+      const spec = platform(g)
+      const exe =
+        g.exe &&
+        launchers.validGame(g.exe) &&
+        (await fs.promises.stat(g.exe).catch(() => null))?.isFile()
+          ? g.exe
+          : null
+      let dir = g.launch?.folder || dirs.get(spec.mode + ':' + spec.code)
+      if (!dir && spec.mode === 'gog')
+        dir = await launchers.gogFolder(spec.code)
+      if (
+        !dir ||
+        !launchers.validFolder(dir) ||
+        !(await fs.promises.stat(dir).catch(() => null))?.isDirectory()
+      )
+        dir = null
+      const installed = spec.mode === 'local' ? !!exe : !!(dir || exe)
+      result.set(g.id, {
+        exe,
+        dir,
+        status: installed
+          ? 'installed'
+          : spec.mode === 'local' && !g.exe
+            ? 'setup'
+            : 'missing',
+      })
+    }
+    return result
+  }
+  function stopLaunch() {
+    clearTimeout(waitLaunch)
+    launching = null
+    watcher.reset()
+  }
   const watcher = tracker(
     db,
-    () => {
+    (ended) => {
+      if (ended) stopLaunch()
       syncShortcut()
+      if (ended) {
+        closeDiary(ended)
+        restart()
+      }
       update(
         db.active() ? 'Juego detectado · sesión iniciada' : 'Sesión guardada',
       )
@@ -260,10 +298,11 @@ async function launch() {
     const token = ++scan
     monitorError = false
     detected = null
-    if (test || suspended || quitting || db.preferences().detect === false)
-      return
+    if ((test && !liveTrial) || suspended || quitting) return
     const games = db.registrations()
     const links = db.links().filter((g) => launchers.validGame(g.exe))
+    const focus = launching
+    const steamId = focus?.mode === 'steam' ? focus.code : undefined
     const roots = new Map()
     const pending = new Map()
     function failed() {
@@ -275,6 +314,7 @@ async function launch() {
     }
     function listen() {
       stop?.()
+      if (db.preferences().detect === false && !focus) return
       stop = monitor(
         links,
         (paths) => {
@@ -297,7 +337,11 @@ async function launch() {
               db.links().some((x) => x.exe.toLowerCase() === file.toLowerCase())
             )
               continue
+            if (g.exe && g.exe.toLowerCase() !== file.toLowerCase())
+              db.moments.permit(g.id, false)
             db.link(g.id, file)
+            if (db.active() && db.target(db.active().aventura)?.id === g.id)
+              syncShortcut()
             roots.delete(root)
             setImmediate(() => {
               if (token === scan && !quitting) {
@@ -316,31 +360,52 @@ async function launch() {
             detected = found?.id
             trayMenu()
           }
-          watcher.sample(paths.filter(launchers.validGame))
+          watcher.sample(
+            paths.filter(launchers.validGame),
+            steamId && paths.includes('#' + steamId) ? [focus.id] : [],
+          )
+          if (focus && !watcher.waiting(focus.id)) clearTimeout(waitLaunch)
         },
         failed,
         [...roots.keys()],
+        steamId,
       )
     }
     listen()
-    if (!games.some((g) => !g.exe && !g.launch?.ignore)) return
     ;(async () => {
-      const dirs = await launchers.installations()
+      const next = await inspectGames(games)
+      if (token !== scan || quitting) return
+      const changed =
+        next.size !== installs.size ||
+        games.some((g) => installs.get(g.id)?.status !== next.get(g.id)?.status)
+      installs = next
+      lastScan = Date.now()
       for (const game of games) {
-        if (token !== scan || quitting) return
-        if (game.exe || game.launch?.ignore) continue
-        const spec = platform(game)
-        let dir = game.launch?.folder || dirs.get(spec.mode + ':' + spec.code)
-        if (!dir && spec.mode === 'gog')
-          dir = await launchers.gogFolder(spec.code)
-        if (!dir || !launchers.validFolder(dir)) continue
+        const { dir, exe } = next.get(game.id)
+        if (exe || game.launch?.ignore || !dir) continue
         const root = path.resolve(dir).toLowerCase() + path.sep
         roots.set(root, roots.has(root) ? null : game)
       }
-      if (token === scan && !quitting && roots.size) listen()
+      if (roots.size) listen()
+      if (changed) update()
     })().catch(failed)
   }
   restart()
+  if (!test) {
+    const scanTimer = setInterval(() => {
+      if (
+        !quitting &&
+        !suspended &&
+        !db.active() &&
+        Date.now() - lastScan > 55000
+      )
+        restart()
+    }, 60000)
+    app.once('will-quit', () => {
+      clearInterval(scanTimer)
+      clearTimeout(waitLaunch)
+    })
+  }
   const capture = require('./capture.cjs')(
     db,
     path.join(
@@ -698,8 +763,36 @@ async function launch() {
     }
   })
   const checkingPrices = new Set()
+  const achController = new AbortController()
+  app.once('will-quit', () => achController.abort())
+  const checkingGroups = new Set()
+  async function checkGroups(id) {
+    if (
+      test ||
+      db.active() ||
+      db.preferences().offline ||
+      checkingGroups.has(id)
+    )
+      return
+    const code = String(db.ledger.game(id).info.appid || '')
+    const key = 'release-' + code
+    if (!code || Date.now() - db.ledger.meta(key)?.at < 86400000) return
+    checkingGroups.add(id)
+    try {
+      const data = await require('./generated/achievement-groups.cjs').inspect(
+        code,
+        achController.signal,
+      )
+      if (!data || quitting) return
+      db.ledger.set(key, { ...data, at: Date.now() })
+      if (!data.count) db.ledger.detect(id)
+      update()
+    } finally {
+      checkingGroups.delete(id)
+    }
+  }
   const priceIndex = require('./generated/instant-index.cjs').productIndex(
-    path.join(app.getPath('userData'), 'instant-products-v1.txt'),
+    path.join(app.getPath('userData'), 'instant-products-v2.txt'),
     () => quitting || db.preferences().offline || !!db.active(),
   )
   app.once('will-quit', () => priceIndex.close())
@@ -727,10 +820,22 @@ async function launch() {
       throw Error('Consulta en pausa durante una partida o en modo local.')
     checkingPrices.add(id)
     try {
-      const matched = product || (await priceIndex.find(row.name))
-      if (quitting || !matched || db.preferences().offline || db.active())
+      const candidates = product ? [product] : await priceIndex.find(row.name)
+      let answer, lastError
+      for (const matched of candidates) {
+        if (quitting || db.preferences().offline || db.active()) return null
+        try {
+          const checked = await quote(matched, row.name)
+          answer = checked
+          if (checked.price !== null) break
+        } catch (e) {
+          lastError = e
+        }
+      }
+      if (!answer) {
+        if (lastError) throw lastError
         return null
-      const answer = await quote(matched, row.name)
+      }
       const result = { ...answer, name: row.name }
       if (
         !quitting &&
@@ -744,6 +849,19 @@ async function launch() {
     }
   }
   async function handle(action, p = {}) {
+    if (action === 'themeAlbum') {
+      db.ledger.game(p.id)
+      db.ledger.set('theme-albums', {
+        ...db.ledger.meta('theme-albums'),
+        [p.id]: p.album,
+      })
+      return
+    }
+    if (action === 'achievementGroups') return checkGroups(p.id)
+    if (action === 'steamPrice')
+      return !db.active() && !db.preferences().offline
+        ? discover.refreshOffers(p.ids)
+        : null
     if (action === 'instantPrice') return instantPrice(p.id, p.url)
     if (test && action === 'discoverTest')
       return process.argv.includes('--descubrir')
@@ -773,11 +891,44 @@ async function launch() {
         if (!g) throw Error('Juego no disponible.')
         const spec = platform(g)
         if (action === 'playGame') {
-          if (test || db.active())
+          if ((test && (!liveTrial || p.id !== 1)) || db.active())
             throw Error('Termina primero la sesión activa.')
-          await launchers.play(spec, g.exe, (url) =>
-            require('electron').shell.openExternal(url),
-          )
+          if (refreshing) throw Error('Ya se está iniciando un juego.')
+          refreshing = true
+          try {
+            const info = (await inspectGames([g])).get(g.id)
+            if (info?.status !== 'installed') {
+              restart()
+              throw Error(
+                'Instalación no encontrada. Comprueba la carpeta o el ejecutable en Ficha.',
+              )
+            }
+            if (db.active()) throw Error('Ya hay una sesión activa.')
+            await launchers.play(spec, info.exe, (url) =>
+              require('electron').shell.openExternal(url),
+            )
+            if (!db.active() && db.preferences().sessionsAuto !== false) {
+              launching = { id: g.id, ...spec }
+              watcher.launch(g.id, db.launchPath(g.id))
+              if (liveTrial)
+                console.log('Sesión activa desde clic', db.active()?.id)
+              restart()
+              waitLaunch = setTimeout(() => {
+                if (!watcher.waiting(g.id) || !db.active()) return
+                const s = db.active()
+                db.unconfirmed(s.id)
+                stopLaunch()
+                syncShortcut()
+                restart()
+                closeDiary(s.id)
+                update(
+                  'No se confirmó el proceso. Revisa el tiempo y vincula su .exe en Ficha.',
+                )
+              }, 120000)
+            }
+          } finally {
+            refreshing = false
+          }
           if (db.preferences().minimizePlay !== false) win.minimize()
           return
         }
@@ -840,7 +991,17 @@ async function launch() {
     }
     if (action === 'trophyModel')
       return fs.promises.readFile(path.join(__dirname, 'assets', 'eclipse.glb'))
-    if (action === 'cardTheme') return music.theme(p.query)
+    if (action === 'cardTheme') {
+      const album = p.id && db.ledger.meta('theme-albums')?.[p.id]
+      if (album) {
+        const tracks = await music.tracks(album).catch(() => [])
+        const song = tracks
+          .filter((t) => t.available && !p.exclude?.includes(t.id))
+          .sort((a, b) => b.popularity - a.popularity)[0]
+        if (song) return song
+      }
+      return music.theme(p.query, p.exclude)
+    }
     if (action === 'deezer') {
       if (!Number.isSafeInteger(p.id) || p.id < 1)
         throw Error('Pista no válida')
@@ -855,6 +1016,14 @@ async function launch() {
       action === 'trialProgress' &&
       process.argv.includes('--museo')
     ) {
+      if (p === 57)
+        for (let id = 3; id <= 6; id++)
+          db.saveSteam(id, {
+            date: Date.now(),
+            entries: [
+              { code: 'all', name: 'Final', done: true, at: Date.now() },
+            ],
+          })
       db.saveSteam(1, {
         date: Date.now(),
         entries: Array.from({ length: 57 }, (_, i) => ({
@@ -1102,6 +1271,11 @@ async function launch() {
     if (action === 'state') {
       const state = db.snapshot(),
         momentsState = moments.snapshot()
+      for (const g of state.games)
+        g.install =
+          test && !liveTrial
+            ? 'setup'
+            : installs.get(g.id)?.status || 'checking'
       const hidden = new Set(state.removedGames.map((g) => g.id))
       momentsState.clips = momentsState.clips.filter(
         (c) => !hidden.has(c.juego),
@@ -1207,7 +1381,12 @@ async function launch() {
       restart()
       return
     }
-    if (action === 'end') watcher.ignore(p.id)
+    const ending = action === 'end' ? db.active()?.id : null
+    if (action === 'end') {
+      watcher.ignore(p.id)
+      stopLaunch()
+      restart()
+    }
     if (!Object.hasOwn(db.actions, action)) throw Error('Acción desconocida')
     const resumeSteam =
       action === 'prefs' &&
@@ -1218,8 +1397,10 @@ async function launch() {
     if (action === 'game') restart()
     if (resumeSteam)
       steam.refresh().catch(() => update('No se pudo actualizar Steam.'))
+    if (action === 'journal' && result) services.memory(result)
     if (action === 'memory') services.memory(p.aventura)
     if (['start', 'end', 'game'].includes(action)) syncShortcut()
+    if (ending) await moments.finishing(ending)
     return result
   }
   function applyPrefs(p) {
@@ -1236,8 +1417,14 @@ async function launch() {
       })
     db.actions.prefs(p)
     const s = db.active()
-    if (s?.auto && (p.detect === false || p.sessionsAuto === false))
+    if (
+      s?.auto &&
+      ((old.detect !== false && p.detect === false) ||
+        (old.sessionsAuto !== false && p.sessionsAuto === false))
+    ) {
       db.end(s.aventura)
+      stopLaunch()
+    }
     if (old.detect !== p.detect) restart()
     syncShortcut()
   }
@@ -1256,6 +1443,7 @@ async function launch() {
     try {
       return { data: await handle(action, p) }
     } catch (err) {
+      if (liveTrial) console.error(action, err.message)
       return {
         error: err.message.includes('UNIQUE')
           ? 'Ya existe ese nombre o hay una sesión activa.'
@@ -1265,7 +1453,51 @@ async function launch() {
   })
   if (test)
     win.webContents.on('console-message', (event) => console.log(event.message))
+  if (liveTrial) {
+    const dir = fs.mkdtempSync(path.join(app.getPath('userData'), 'diary-')),
+      exe = path.join(dir, 'Target.exe')
+    require('node:child_process').execFileSync(
+      path.join(
+        process.env.SystemRoot,
+        'Microsoft.NET/Framework64/v4.0.30319/csc.exe',
+      ),
+      [
+        '/nologo',
+        '/target:winexe',
+        '/out:' + exe,
+        path.resolve(__dirname, 'scripts/ClipTarget.cs'),
+      ],
+      { windowsHide: true },
+    )
+    db.actions.prefs({ offline: true, mute: true, skipIntro: true })
+    db.actions.game({
+      titulo: 'Prueba de diario',
+      nombre: 'Mi aventura',
+      info: {},
+    })
+    db.link(1, exe)
+    if (process.argv.includes('--captura')) {
+      process.env.TEST_DIARY = '1'
+      moments.permit(1, true)
+      moments.settings({ enabled: true, replay: 0 })
+    }
+    restart()
+  }
   await win.loadFile('index.html')
+  if (liveTrial) {
+    win.webContents.on('render-process-gone', (_event, info) =>
+      console.log('renderer', info),
+    )
+    show()
+    await win.webContents.executeJavaScript(
+      fs.readFileSync(path.join(__dirname, 'scripts/diary-live.js'), 'utf8'),
+    )
+    if (!db.snapshot().memories.some((m) => m.sesion === 1))
+      throw Error('Falta el diario')
+    console.log('Diario guardado en SQLite')
+    app.quit()
+    return
+  }
   if (test) {
     // The motion smoke test verifies the system preference before starting the intro.
     await win.webContents.executeJavaScript(
@@ -1288,6 +1520,7 @@ else {
     .whenReady()
     .then(launch)
     .catch((e) => {
+      if (liveTrial) console.log('Estado final', db?.active()?.id)
       if (test) console.error(e)
       if (!test) dialog.showErrorBox('No se pudo abrir Savepoint', e.message)
       app.exit(1)

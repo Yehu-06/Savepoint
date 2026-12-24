@@ -81,6 +81,30 @@ function providers({ client, secret, request = fetch } = {}) {
       .filter((r) => r.type === 0 && validId(r.id))
       .map((r) => r.id)
   }
+  async function priceBatch(ids) {
+    if (!ids.length || ids.length > 12 || !ids.every(validId)) return {}
+    const reply = await json(
+      'https://store.steampowered.com/api/appdetails?appids=' +
+        ids.join(',') +
+        '&cc=ES&filters=price_overview',
+    )
+    return Object.fromEntries(
+      ids.map((id) => [id, priceValue(id, reply[id]?.data?.price_overview)]),
+    )
+  }
+  function priceValue(id, p) {
+    if (p?.currency !== 'EUR' || !Number.isSafeInteger(p.final) || p.final < 0)
+      return
+    return {
+      name: 'Steam',
+      price: p.final,
+      original: p.initial,
+      cut: p.discount_percent,
+      at: Date.now(),
+      drm: 'Steam',
+      url: 'https://store.steampowered.com/app/' + id + '/',
+    }
+  }
   async function game(id) {
     const r = await json(
       'https://store.steampowered.com/api/appdetails?appids=' +
@@ -187,6 +211,7 @@ function providers({ client, secret, request = fetch } = {}) {
   return {
     featured,
     game,
+    priceBatch,
 
     times: client && secret && times,
     close() {
@@ -319,6 +344,24 @@ function discovery(store, api, art) {
     mark(id, op) {
       if (!cache.has(id)) throw Error('Juego desconocido')
       store.mark(id, op)
+    },
+    async refreshOffers(ids) {
+      const known = [...new Set(ids)].filter((id) => cache.has(id))
+      if (!known.length || closed) return {}
+      const offers = await api.priceBatch(known).catch(() => ({}))
+      if (closed) return {}
+      const values = {}
+      for (const id of known) {
+        const row = cache.get(id),
+          offer = offers[id]
+        if (!row || !offer) continue
+        const fresh = { ...row, checked: offer.at, offers: [offer] }
+        cache.set(id, fresh)
+        store.put(fresh)
+        const { url, ...value } = offer
+        values[id] = value
+      }
+      return values
     },
     lookup: (id) => cache.get(id),
     link(id, shop) {

@@ -227,6 +227,58 @@ test('Índice por título, edición, tienda, región y ambigüedad', () => {
   assert.equal(index.find('Luna™'), urls[0])
   assert.equal(index.find('Luna Deluxe'), urls[2])
   assert.equal(index.find('Luna 2'), undefined)
+  assert.deepEqual(index.candidates('Luna 2'), [urls[4], urls[5]])
   assert.equal(index.find('Otro'), undefined)
   assert.equal(index.find('Luna 3'), undefined)
+})
+
+test('Se verifica el DRM de PC y se descartan regiones incompatibles', () => {
+  const { readPrice } = require('./generated/instant.cjs')
+  for (const [suffix, drm] of [
+    ['gog-com', 'GOG.com'],
+    ['rockstar', 'Rockstar'],
+  ]) {
+    const url =
+      'https://www.instant-gaming.com/es/1-comprar-luna-pc-juego-' +
+      suffix +
+      '/'
+    const html =
+      '<meta property="og:title" content="Comprar Luna - PC (' +
+      drm +
+      ')"><meta itemprop="url" content="' +
+      url +
+      '"><meta itemprop="availability" content="https://schema.org/InStock"><meta itemprop="price" content="10.99"><meta itemprop="priceCurrency" content="EUR">'
+    assert.equal(readPrice(html, 'Luna', url).drm, drm)
+    assert.throws(() =>
+      readPrice(html.replace(')"', ') - North America"'), 'Luna', url),
+    )
+  }
+})
+
+test('Actualización conjunta de precios españoles solo para fichas conocidas', async () => {
+  let calls = 0
+  const api = providers({
+    request: async (url) => {
+      calls++
+      assert.match(url, /appids=2,3&cc=ES&filters=price_overview/)
+      return new Response(
+        JSON.stringify({
+          2: { data: { price_overview: { currency: 'EUR', final: 325 } } },
+          3: { data: { price_overview: { currency: 'USD', final: 199 } } },
+        }),
+      )
+    },
+  })
+  const db = open(':memory:')
+  db.discovery.put(row)
+  db.discovery.put({ ...row, id: 3, name: 'Otra' })
+  const radar = discovery(db.discovery, api)
+  radar.list()
+  const fresh = await radar.refreshOffers([2, 3, 4])
+  assert.equal(fresh[2].price, 325)
+  assert.equal(fresh[3], undefined)
+  assert.equal(calls, 1)
+  assert.equal(accepts('steamPrice', { ids: Array(13).fill(2) }), false)
+  radar.close()
+  db.close()
 })

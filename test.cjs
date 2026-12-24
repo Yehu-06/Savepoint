@@ -554,14 +554,9 @@ test('El puente rechaza operaciones desconocidas, datos inválidos y pruebas fue
   assert.equal(accepts('pin', { juego: 1, aventura: null }), true)
 })
 
-test('Sin catálogo solo es posible el Plus personal y nunca se duplica', (t) => {
+test('Sin catálogo no se concede Eclipse ni Plus', (t) => {
   const { db } = example(t)
-  db.ledger.plus(1)
-  db.ledger.plus(1)
-  assert.deepEqual(
-    db.ledger.list().map((x) => x.tier),
-    ['plus'],
-  )
+  assert.throws(() => db.ledger.plus(1))
   assert.equal(db.snapshot().eclipses.length, 0)
   assert.throws(() => db.ledger.reveal(1, 'eclipse'))
 })
@@ -582,6 +577,12 @@ test('Steam conserva fecha y rareza al ganar, excluye edición manual y aguanta 
   assert.equal(first.tier, 'gold')
   assert.equal(db.ledger.list().find((x) => x.id === id).pct, 6)
   assert.equal(db.ledger.list().filter((x) => x.tier === 'eclipse').length, 1)
+  assert.throws(() => db.ledger.plus(1))
+  assert.equal(
+    db.snapshot().medals.some((x) => x.tier === 'eclipse'),
+    false,
+  )
+  save(70, true, [{ code: 'b', name: 'B', done: true }])
   db.ledger.plus(1)
   assert.equal(db.ledger.list().length, 4)
 })
@@ -1361,4 +1362,80 @@ test('Actualización de seguimiento con copia legible y preferencias persistente
     'Prueba',
   )
   backup.close()
+})
+
+test('Jugar abre inmediatamente y espera al lanzador sin duplicar la sesión', (t) => {
+  const { db, advance } = example(t)
+  const changes = []
+  const w = tracker(db, (id) => changes.push(id))
+  w.launch(1, db.launchPath(1))
+  const s = db.active()
+  assert.equal(s.inicio, 100000)
+  for (let i = 0; i < 5; i++) {
+    advance(3000)
+    w.sample([])
+  }
+  assert.equal(db.active().id, s.id)
+  assert.throws(() => w.launch(1, 2))
+  w.sample([], [1])
+  assert.equal(w.waiting(1), false)
+  db.link(1, 'D:\\Prueba\\Juego.exe')
+  w.sample(['D:\\Prueba\\Juego.exe'])
+  advance(5000)
+  w.sample([])
+  w.sample([])
+  assert.deepEqual(changes, [undefined, s.id])
+  assert.equal(db.snapshot().sessions.length, 1)
+  db.actions.journal({ id: s.id, nota: 'Genial' })
+  const m = db.snapshot().memories[0]
+  assert.equal(m.sesion, s.id)
+  assert.equal(m.aventura, s.aventura)
+  assert.equal(m.fecha, 120000)
+})
+test('Agrupación por códigos oficiales, independiente del idioma y orden', () => {
+  const { releaseGroups } = require('./generated/achievement-groups.cjs')
+  const terraria = releaseGroups('105600')
+  assert.equal(terraria.size, 137)
+  assert.equal(new Set(terraria.values()).size, 5)
+  assert.match(terraria.get('BENCHED'), /1\.4\.0\.1/)
+  assert.match(terraria.get('BOOK_WORM'), /1\.4\.5\.0/)
+  const cyber = releaseGroups('1091500')
+  assert.equal(
+    [...cyber.values()].filter((x) => x.startsWith('DLC')).length,
+    13,
+  )
+  assert.equal(cyber.size, 57)
+  const groups = [
+    ['Base', 0, 'MAIN'],
+    ['Extra', 99, 'BONUS'],
+  ].map(([name, dlcappid, code], id) => ({
+    id,
+    name,
+    archived: false,
+    ispublic: true,
+    developeronly: false,
+    dlcappid,
+    order: id,
+    achievements: [{ api_name: code }],
+  }))
+  const result = releaseGroups(
+    '123',
+    JSON.stringify({ appid: 123, language: 'english', groups }),
+  )
+  assert.equal(result.get('BONUS'), 'DLC · Extra')
+})
+test('La selección musical puede saltar una muestra fallida del mismo álbum', async () => {
+  const service = require('./music.cjs').musicService(async (url) => ({
+    ok: true,
+    json: async () => ({
+      data: url.includes('search/album')
+        ? [{ id: 1, title: 'Orbital (Original Game Soundtrack)' }]
+        : [
+            { id: 8, title: 'Main Theme', preview: 'a' },
+            { id: 9, title: 'Dawn', preview: 'b' },
+          ],
+    }),
+  }))
+  assert.equal((await service.theme('Orbital', [8])).id, 9)
+  assert.equal(await service.theme('Orbital', [8, 9]), null)
 })

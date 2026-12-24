@@ -5,6 +5,9 @@ const commands = {
   discoverMore: [],
   discoverSignal: ['id'],
   discoverShop: ['id'],
+  themeAlbum: ['id'],
+  achievementGroups: ['id'],
+  steamPrice: [],
   instantPrice: ['id'],
   momentSettings: [],
   momentFolder: [],
@@ -61,6 +64,7 @@ const commands = {
   game: [],
   adventure: [],
   memory: ['aventura'],
+  journal: ['id'],
   session: ['id', 'aventura'],
   card: ['juego'],
 } as const
@@ -101,6 +105,13 @@ export function accepts(
   for (const field of commands[action as Command])
     if (!id(p[field])) return false
   if (p.id !== undefined && !id(p.id)) return false
+  if (action === 'themeAlbum') return p.album === null || id(p.album)
+  if (
+    action === 'cardTheme' &&
+    p.exclude !== undefined &&
+    (!Array.isArray(p.exclude) || p.exclude.length > 4 || !p.exclude.every(id))
+  )
+    return false
   if (['search', 'albums', 'cardTheme'].includes(action))
     return typeof p.query === 'string' && p.query.length <= 512
   if (action === 'configureLaunch')
@@ -113,6 +124,13 @@ export function accepts(
     return (
       typeof p.signal === 'string' &&
       ['', 'wish', 'hide', 'played', 'like'].includes(p.signal)
+    )
+  if (action === 'steamPrice')
+    return (
+      Array.isArray(p.ids) &&
+      p.ids.length > 0 &&
+      p.ids.length <= 12 &&
+      p.ids.every(id)
     )
   if (action === 'instantPrice')
     return (
@@ -216,6 +234,19 @@ export function accepts(
       )
         return false
   }
+  if (action === 'journal')
+    return (
+      typeof p.nota === 'string' &&
+      p.nota.length <= 4000 &&
+      (p.photos === undefined ||
+        (Array.isArray(p.photos) &&
+          p.photos.length <= 5 &&
+          p.photos.every(
+            (v) => typeof v === 'string' && v.length <= 5000000,
+          ))) &&
+      (p.foto === undefined ||
+        (typeof p.foto === 'string' && p.foto.length <= 5000000))
+    )
   if (action === 'game' && (!record(p.info) || typeof p.titulo !== 'string'))
     return false
   if (

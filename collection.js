@@ -118,6 +118,41 @@ function filtered(items) {
 }
 function medalRows() {
   const list = filtered(trophies(roomId))
+  if (roomId && list.some((m) => m.release)) {
+    const buckets = new Map()
+    for (const m of list) {
+      const key =
+        m.release ||
+        (m.source === 'award'
+          ? 'Distinciones'
+          : m.source === 'local'
+            ? 'Savepoint'
+            : 'Sin clasificar')
+      if (!buckets.has(key)) buckets.set(key, [])
+      buckets.get(key).push(m)
+    }
+    return [...buckets]
+      .sort(([a], [b]) =>
+        a === 'Juego base'
+          ? -1
+          : b === 'Juego base'
+            ? 1
+            : a.localeCompare(b, 'es', { numeric: true }),
+      )
+      .map(
+        ([key, rows]) =>
+          '<details class="releaseGroup"><summary>' +
+          esc(key) +
+          ' · ' +
+          rows.filter((m) => m.done).length +
+          ' / ' +
+          rows.length +
+          '</summary>' +
+          rows.map((m) => trophyLine(m, false)).join('') +
+          '</details>',
+      )
+      .join('')
+  }
   return (
     `<p>${list.length} resultados</p>` +
     list
@@ -215,8 +250,8 @@ function displayRoom(g) {
   return `<div class="vaultPage showcase hall-${r.theme}"><div class="hallTools">${btn('awards', 'Sala de trofeos', 'arrow-left')}<div class="actions">${btn('roomReturn', 'Ficha del juego', 'gamepad-2')}${btn('roomEdit', 'Personalizar', 'sliders-horizontal')}${btn('roomPost', 'Postal', 'camera')}</div></div>
  <div class="shelf">${data.games.map((x) => `<button data-act="gallery" data-id="${x.id}" aria-pressed="${x.id === g.id}">${x.imagen ? photo('game', x.id) : icon('gamepad-2')}${esc(x.titulo)}</button>`).join('')}</div>
  ${podium(items, g.titulo, total ? `<strong>${won} / ${total}</strong> · ${hasSteam ? 'Steam' : 'Savepoint'} ${p.hidePct ? '' : ' · ' + pct.toLocaleString('es-ES') + ' %'}<progress value="${won}" max="${total}"></progress>` : 'Sin catálogo')}
- <div class="actions vButtons">${controls}${!plus && (!total || awards.some((x) => x.tier === 'eclipse')) ? btn('pr-plus', 'Conceder Eclipse Plus', 'sparkles') : ''}
- ${!collection && !hasSteam ? btn('pr-generate', 'Generar logros', 'plus', g.id, 'primary') : ''}
+ <div class="actions vButtons">${controls}${!plus && awards.some((x) => x.tier === 'eclipse') ? btn('pr-plus', 'Conceder Eclipse Plus', 'sparkles') : ''}
+ ${g.hasOfficial && !hasSteam ? '<p>Sincroniza los logros de Steam para obtener Eclipse.</p>' : ''}${!collection && !hasSteam && !g.hasOfficial ? btn('pr-generate', 'Generar logros', 'plus', g.id, 'primary') : ''}
  ${collection && !hasSteam && /^project zomboid$/i.test(g.titulo.trim()) && !data.medals.some((m) => m.juego === g.id && (m.source === 'award' || m.code.startsWith('knox-'))) ? btn('pr-upgrade', 'Actualizar retos de Knox', 'sparkles', g.id, 'primary') : ''}
  ${steamGameStatus(g.id)}
  ${collection && !hasSteam && /^minecraft\b/i.test(g.titulo) && !/bedrock/i.test(collection.edition + ' ' + g.titulo) && (/java/i.test(collection.edition + ' ' + g.titulo) || collection.linked) ? btn('pr-advances', collection.linked ? 'Desvincular avances' : 'Vincular avances Java', 'link') : ''}</div>
